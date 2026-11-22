@@ -195,30 +195,14 @@ function renderAlert(container, type, message) {
 function initProfileSettings() {
   const toggleBtn = document.getElementById('toggleProfileEditBtn');
   const editSection = document.getElementById('profileEditSection');
-  const toggleIcon = document.getElementById('toggleProfileEditIcon');
-  const toggleText = document.getElementById('toggleProfileEditText');
 
-  // 1. Accordion Toggle
+  // 1. Accordion Toggle (delegate to idempotent toggleProfileAccordion)
   if (toggleBtn && editSection) {
-    toggleBtn.addEventListener('click', () => {
-      const isHidden = (editSection.style.display === 'none' || editSection.style.display === '');
-      if (isHidden) {
-        editSection.style.display = 'block';
-        editSection.classList.add('accordion-revealed');
-        if (toggleIcon) toggleIcon.textContent = '✕';
-        if (toggleText) toggleText.textContent = 'Close Editing';
-        toggleBtn.classList.remove('btn-secondary');
-        toggleBtn.classList.add('btn-primary');
-        editSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } else {
-        editSection.style.display = 'none';
-        editSection.classList.remove('accordion-revealed');
-        if (toggleIcon) toggleIcon.textContent = '✏️';
-        if (toggleText) toggleText.textContent = 'Update Profile & Security';
-        toggleBtn.classList.remove('btn-primary');
-        toggleBtn.classList.add('btn-secondary');
+    toggleBtn.onclick = function() {
+      if (typeof toggleProfileAccordion === 'function') {
+        toggleProfileAccordion();
       }
-    });
+    };
   }
 
   // 2. Display Name Form AJAX Handler (Zero Page Reload)
@@ -226,7 +210,8 @@ function initProfileSettings() {
   const nameAlertBox = document.getElementById('nameAlertBox');
   const saveNameBtn = document.getElementById('saveNameBtn');
 
-  if (nameForm) {
+  if (nameForm && !nameForm.dataset.bound) {
+    nameForm.dataset.bound = 'true';
     nameForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nameInput = document.getElementById('name');
@@ -290,7 +275,8 @@ function initProfileSettings() {
   const passwordAlertBox = document.getElementById('passwordAlertBox');
   const changePasswordBtn = document.getElementById('changePasswordBtn');
 
-  if (passwordForm) {
+  if (passwordForm && !passwordForm.dataset.bound) {
+    passwordForm.dataset.bound = 'true';
     passwordForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const currentPwdInput = document.getElementById('current_password');

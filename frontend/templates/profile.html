@@ -34,7 +34,7 @@
     
     <!-- Action Trigger in place of Description -->
     <div style="margin-top: auto; padding-top: 0.5rem;">
-      <button type="button" id="toggleProfileEditBtn" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: 0.5rem; font-weight: 600; padding: 0.7rem 1rem;">
+      <button type="button" id="toggleProfileEditBtn" onclick="toggleProfileAccordion()" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: 0.5rem; font-weight: 600; padding: 0.7rem 1rem;">
         <span id="toggleProfileEditIcon">✏️</span> <span id="toggleProfileEditText">Update Profile & Security</span>
       </button>
     </div>
@@ -121,4 +121,201 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/**
+ * Toggles the profile editing accordion open and closed.
+ * Exposed globally so onclick works immediately without cache latency.
+ */
+function toggleProfileAccordion() {
+  var editSection = document.getElementById('profileEditSection');
+  var toggleBtn = document.getElementById('toggleProfileEditBtn');
+  var toggleIcon = document.getElementById('toggleProfileEditIcon');
+  var toggleText = document.getElementById('toggleProfileEditText');
+  if (!editSection) return;
+
+  var isHidden = (editSection.style.display === 'none' || editSection.style.display === '');
+  if (isHidden) {
+    editSection.style.display = 'block';
+    editSection.classList.add('accordion-revealed');
+    if (toggleIcon) toggleIcon.textContent = '✕';
+    if (toggleText) toggleText.textContent = 'Close Editing';
+    if (toggleBtn) {
+      toggleBtn.classList.remove('btn-secondary');
+      toggleBtn.classList.add('btn-primary');
+    }
+    editSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else {
+    editSection.style.display = 'none';
+    editSection.classList.remove('accordion-revealed');
+    if (toggleIcon) toggleIcon.textContent = '✏️';
+    if (toggleText) toggleText.textContent = 'Update Profile & Security';
+    if (toggleBtn) {
+      toggleBtn.classList.remove('btn-primary');
+      toggleBtn.classList.add('btn-secondary');
+    }
+  }
+}
+
+/**
+ * Escapes HTML characters to prevent XSS in dynamic DOM insertions.
+ */
+function escapeProfileHtml(str) {
+  if (!str) return '';
+  var div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/**
+ * Renders an alert inside a container element with dismiss capability.
+ */
+function renderProfileAlert(container, type, message) {
+  if (!container) return;
+  var icon = (type === 'success') ? '✓' : '⚠';
+  container.innerHTML = 
+    '<div class="alert alert-' + type + '" style="margin-bottom: 0;">' +
+      '<span>' + icon + ' ' + escapeProfileHtml(message) + '</span>' +
+      '<button type="button" class="alert-close" aria-label="Close">&times;</button>' +
+    '</div>';
+  container.style.display = 'block';
+
+  var closeBtn = container.querySelector('.alert-close');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function() {
+      container.style.display = 'none';
+      container.innerHTML = '';
+    });
+  }
+}
+
+// Bind AJAX submission handlers immediately upon page load
+(function bindProfileAjaxForms() {
+  // 1. Display Name Form
+  var nameForm = document.getElementById('profileNameForm');
+  var nameAlertBox = document.getElementById('nameAlertBox');
+  var saveNameBtn = document.getElementById('saveNameBtn');
+
+  if (nameForm && !nameForm.dataset.bound) {
+    nameForm.dataset.bound = 'true';
+    nameForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var nameInput = document.getElementById('name');
+      var newName = nameInput ? nameInput.value.trim() : '';
+
+      if (!newName) {
+        renderProfileAlert(nameAlertBox, 'danger', 'Display name cannot be empty or solely whitespace.');
+        return;
+      }
+
+      var origText = saveNameBtn ? saveNameBtn.textContent : 'Save Changes';
+      if (saveNameBtn) {
+        saveNameBtn.disabled = true;
+        saveNameBtn.textContent = 'Saving...';
+      }
+
+      try {
+        var response = await fetch('/api/auth/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: newName })
+        });
+        var data = await response.json().catch(function() { return {}; });
+
+        if (response.ok) {
+          renderProfileAlert(nameAlertBox, 'success', 'Profile display name updated successfully.');
+          var updatedName = data.name || newName;
+          var nameHeader = document.getElementById('userDisplayNameHeader');
+          if (nameHeader) nameHeader.textContent = updatedName;
+
+          var avatarCircle = document.getElementById('userAvatarCircle');
+          if (avatarCircle && updatedName) {
+            avatarCircle.textContent = updatedName.charAt(0).toUpperCase();
+          }
+
+          var navBadge = document.getElementById('navUserBadge');
+          if (navBadge) {
+            navBadge.textContent = '👤 ' + updatedName;
+          }
+        } else {
+          renderProfileAlert(nameAlertBox, 'danger', data.detail || 'Failed to update profile display name.');
+        }
+      } catch (err) {
+        renderProfileAlert(nameAlertBox, 'danger', 'A network error occurred while updating profile.');
+      } finally {
+        if (saveNameBtn) {
+          saveNameBtn.disabled = false;
+          saveNameBtn.textContent = origText;
+        }
+      }
+    });
+  }
+
+  // 2. Password Change Form
+  var passwordForm = document.getElementById('profilePasswordForm');
+  var passwordAlertBox = document.getElementById('passwordAlertBox');
+  var changePasswordBtn = document.getElementById('changePasswordBtn');
+
+  if (passwordForm && !passwordForm.dataset.bound) {
+    passwordForm.dataset.bound = 'true';
+    passwordForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var currentPwdInput = document.getElementById('current_password');
+      var newPwdInput = document.getElementById('new_password');
+      var confirmPwdInput = document.getElementById('confirm_password');
+
+      var currentPassword = currentPwdInput ? currentPwdInput.value : '';
+      var newPassword = newPwdInput ? newPwdInput.value : '';
+      var confirmPassword = confirmPwdInput ? confirmPwdInput.value : '';
+
+      if (!currentPassword) {
+        renderProfileAlert(passwordAlertBox, 'danger', 'Please enter your current password.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        renderProfileAlert(passwordAlertBox, 'danger', 'New password and confirmation do not match.');
+        return;
+      }
+      if (newPassword.length < 6) {
+        renderProfileAlert(passwordAlertBox, 'danger', 'New password must be at least 6 characters long.');
+        return;
+      }
+
+      var origText = changePasswordBtn ? changePasswordBtn.textContent : 'Change Password';
+      if (changePasswordBtn) {
+        changePasswordBtn.disabled = true;
+        changePasswordBtn.textContent = 'Updating...';
+      }
+
+      try {
+        var response = await fetch('/api/auth/change-password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword
+          })
+        });
+        var data = await response.json().catch(function() { return {}; });
+
+        if (response.ok) {
+          renderProfileAlert(passwordAlertBox, 'success', data.message || 'Password updated successfully.');
+          passwordForm.reset();
+        } else {
+          renderProfileAlert(passwordAlertBox, 'danger', data.detail || 'Failed to update password.');
+        }
+      } catch (err) {
+        renderProfileAlert(passwordAlertBox, 'danger', 'A network error occurred while changing password.');
+      } finally {
+        if (changePasswordBtn) {
+          changePasswordBtn.disabled = false;
+          changePasswordBtn.textContent = origText;
+        }
+      }
+    });
+  }
+})();
+</script>
 {% endblock %}
