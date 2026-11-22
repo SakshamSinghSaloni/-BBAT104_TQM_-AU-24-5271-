@@ -230,7 +230,7 @@ All 12 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **TC-MAN-10** | Integrity | Question Fetch Answer Hiding | Inspect browser network payload | Question prompts and options present; `correct_answer` completely omitted. | **PASS** |
 | **TC-MAN-11** | Evaluation | Quiz Submission & Auto-Grading | Submit correct responses | Auto-graded in $<100\text{ ms}$; scorecard renders `100.0%` with point badges. | **PASS** |
 | **TC-MAN-12** | Integrity | Duplicate Submission Block | Re-submit `/submit` payload | Intercepted; redirected with alert: `Participant has already submitted.` | **PASS** |
-| **TC-MAN-13** | Identity & Security | Profile Update & Password Lifecycle | Update name to `Prof. Alexander Bell`, change password | Name persists across views; blank name rejected; password updates and authenticates. | **PASS** |
+| **TC-MAN-13** | Identity & Security | Profile Update & Password Lifecycle | Toggle accordion, update name via AJAX, change password | 2×2 stats grid renders cleanly; zero full-page reload on updates; live DOM sync for avatar & navbar; invalid inputs rejected with inline alerts. | **PASS** |
 
 ---
 

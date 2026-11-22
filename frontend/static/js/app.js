@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initFlashDismiss();
   initDoubleSubmitPrevention();
   initQuestionTypeSwitcher();
+  initProfileSettings();
 });
 
 /**
@@ -84,6 +85,9 @@ function initFlashDismiss() {
  */
 function initDoubleSubmitPrevention() {
   document.querySelectorAll('form').forEach((form) => {
+    // Skip AJAX-managed profile update forms
+    if (form.id === 'profileNameForm' || form.id === 'profilePasswordForm') return;
+
     form.addEventListener('submit', () => {
       const submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn && !form.hasAttribute('data-confirm')) {
@@ -147,4 +151,204 @@ function initQuestionTypeSwitcher() {
 
   typeSelect.addEventListener('change', updateVisibility);
   updateVisibility();
+}
+
+/**
+ * Escapes HTML characters to prevent XSS in dynamic DOM insertions.
+ */
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/**
+ * Helper to render an alert inside a container element with dismiss capability.
+ */
+function renderAlert(container, type, message) {
+  if (!container) return;
+  const icon = (type === 'success') ? '✓' : '⚠';
+  container.innerHTML = `
+    <div class="alert alert-${type}" style="margin-bottom: 0;">
+      <span>${icon} ${escapeHtml(message)}</span>
+      <button type="button" class="alert-close" aria-label="Close">&times;</button>
+    </div>
+  `;
+  container.style.display = 'block';
+
+  const closeBtn = container.querySelector('.alert-close');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      container.style.display = 'none';
+      container.innerHTML = '';
+    });
+  }
+}
+
+/**
+ * Instructor Profile Page:
+ * - Progressive disclosure accordion toggle for edit forms.
+ * - Asynchronous AJAX submissions for name update and password change (zero full-page reloads).
+ * - Real-time DOM updates for profile name, avatar initial, and navbar badge.
+ */
+function initProfileSettings() {
+  const toggleBtn = document.getElementById('toggleProfileEditBtn');
+  const editSection = document.getElementById('profileEditSection');
+  const toggleIcon = document.getElementById('toggleProfileEditIcon');
+  const toggleText = document.getElementById('toggleProfileEditText');
+
+  // 1. Accordion Toggle
+  if (toggleBtn && editSection) {
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = (editSection.style.display === 'none' || editSection.style.display === '');
+      if (isHidden) {
+        editSection.style.display = 'block';
+        editSection.classList.add('accordion-revealed');
+        if (toggleIcon) toggleIcon.textContent = '✕';
+        if (toggleText) toggleText.textContent = 'Close Editing';
+        toggleBtn.classList.remove('btn-secondary');
+        toggleBtn.classList.add('btn-primary');
+        editSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else {
+        editSection.style.display = 'none';
+        editSection.classList.remove('accordion-revealed');
+        if (toggleIcon) toggleIcon.textContent = '✏️';
+        if (toggleText) toggleText.textContent = 'Update Profile & Security';
+        toggleBtn.classList.remove('btn-primary');
+        toggleBtn.classList.add('btn-secondary');
+      }
+    });
+  }
+
+  // 2. Display Name Form AJAX Handler (Zero Page Reload)
+  const nameForm = document.getElementById('profileNameForm');
+  const nameAlertBox = document.getElementById('nameAlertBox');
+  const saveNameBtn = document.getElementById('saveNameBtn');
+
+  if (nameForm) {
+    nameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById('name');
+      const newName = nameInput ? nameInput.value.trim() : '';
+
+      if (!newName) {
+        renderAlert(nameAlertBox, 'danger', 'Display name cannot be empty or solely whitespace.');
+        return;
+      }
+
+      const origText = saveNameBtn ? saveNameBtn.textContent : 'Save Changes';
+      if (saveNameBtn) {
+        saveNameBtn.disabled = true;
+        saveNameBtn.textContent = 'Saving...';
+      }
+
+      try {
+        const response = await fetch('/api/auth/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name: newName }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (response.ok) {
+          renderAlert(nameAlertBox, 'success', 'Profile display name updated successfully.');
+
+          // Live DOM updates across the page without reloading
+          const updatedName = data.name || newName;
+          const nameHeader = document.getElementById('userDisplayNameHeader');
+          if (nameHeader) nameHeader.textContent = updatedName;
+
+          const avatarCircle = document.getElementById('userAvatarCircle');
+          if (avatarCircle && updatedName) {
+            avatarCircle.textContent = updatedName.charAt(0).toUpperCase();
+          }
+
+          const navBadge = document.getElementById('navUserBadge');
+          if (navBadge) {
+            navBadge.textContent = '👤 ' + updatedName;
+          }
+        } else {
+          renderAlert(nameAlertBox, 'danger', data.detail || 'Failed to update profile display name.');
+        }
+      } catch (err) {
+        renderAlert(nameAlertBox, 'danger', 'A network error occurred while updating profile.');
+      } finally {
+        if (saveNameBtn) {
+          saveNameBtn.disabled = false;
+          saveNameBtn.textContent = origText;
+        }
+      }
+    });
+  }
+
+  // 3. Password Change Form AJAX Handler (Zero Page Reload)
+  const passwordForm = document.getElementById('profilePasswordForm');
+  const passwordAlertBox = document.getElementById('passwordAlertBox');
+  const changePasswordBtn = document.getElementById('changePasswordBtn');
+
+  if (passwordForm) {
+    passwordForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPwdInput = document.getElementById('current_password');
+      const newPwdInput = document.getElementById('new_password');
+      const confirmPwdInput = document.getElementById('confirm_password');
+
+      const currentPassword = currentPwdInput ? currentPwdInput.value : '';
+      const newPassword = newPwdInput ? newPwdInput.value : '';
+      const confirmPassword = confirmPwdInput ? confirmPwdInput.value : '';
+
+      // Client-side validations
+      if (!currentPassword) {
+        renderAlert(passwordAlertBox, 'danger', 'Please enter your current password.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        renderAlert(passwordAlertBox, 'danger', 'New password and confirmation do not match.');
+        return;
+      }
+      if (newPassword.length < 6) {
+        renderAlert(passwordAlertBox, 'danger', 'New password must be at least 6 characters long.');
+        return;
+      }
+
+      const origText = changePasswordBtn ? changePasswordBtn.textContent : 'Change Password';
+      if (changePasswordBtn) {
+        changePasswordBtn.disabled = true;
+        changePasswordBtn.textContent = 'Updating...';
+      }
+
+      try {
+        const response = await fetch('/api/auth/change-password', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+          }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (response.ok) {
+          renderAlert(passwordAlertBox, 'success', data.message || 'Password updated successfully.');
+          passwordForm.reset();
+        } else {
+          renderAlert(passwordAlertBox, 'danger', data.detail || 'Failed to update password.');
+        }
+      } catch (err) {
+        renderAlert(passwordAlertBox, 'danger', 'A network error occurred while changing password.');
+      } finally {
+        if (changePasswordBtn) {
+          changePasswordBtn.disabled = false;
+          changePasswordBtn.textContent = origText;
+        }
+      }
+    });
+  }
 }

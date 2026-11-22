@@ -171,13 +171,16 @@ All test scenarios utilize clean, generic data to validate production readiness.
 - **Preconditions:** Instructor is authenticated and on `/dashboard`.
 - **Steps:**
   1. Click on the user badge `👤 {Name}` in the navigation bar.
-  2. Verify redirection to `/profile` displaying Account Overview, role badge, member-since date, and teaching impact stats.
-  3. Under "Edit Display Name", update name to `Prof. Alexander Bell` and submit form.
-  4. Verify green success flash banner: `Profile display name updated successfully.` and navbar badge updates immediately.
-  5. Attempt to save an empty/whitespace name `   `. Verify rejection with red danger alert.
-  6. Under "Security & Password", update password to a valid new string ($\ge 6$ characters).
-  7. Log out and verify successful re-authentication with new credentials.
-- **Expected Outcome:** Profile settings reflect updates dynamically, input sanitization rejects blank names, and password updates verify current credentials.
+  2. Verify redirection to `/profile` displaying Account Overview, role badge, member-since date, `✏️ Update Profile & Security` button, and the responsive 2×2 teaching impact stats grid (Quizzes Authored, Active Sessions, Students Enrolled, Assessments Graded).
+  3. Verify that "Edit Display Name" and "Security & Password" cards are cleanly hidden by default in the progressive disclosure accordion.
+  4. Click `✏️ Update Profile & Security`. Verify that the editing section reveals smoothly with an animation and the button toggles to `✕ Close Editing`.
+  5. Under "Edit Display Name", update name to `Prof. Alexander Bell` and click `Save Changes`.
+  6. Verify zero full-page reload: inline green success alert `✓ Profile display name updated successfully.` appears, avatar initial updates to `A`, header name updates to `Prof. Alexander Bell`, and top navbar user badge updates immediately to `👤 Prof. Alexander Bell`.
+  7. Attempt to submit an empty or whitespace-only name `   `. Verify zero reload and inline red alert `Display name cannot be empty or solely whitespace.`
+  8. Under "Security & Password", test mismatched passwords and verify inline red alert `New password and confirmation do not match.`
+  9. Enter valid current and new password ($\ge 6$ characters). Click `Change Password`. Verify zero reload, inline green success alert `✓ Password updated successfully.`, and form fields clear automatically.
+  10. Log out and verify successful re-authentication with the new password.
+- **Expected Outcome:** Profile settings reflect updates dynamically via asynchronous AJAX without full page reloads, progressive disclosure keeps the UI clutter-free, and input validation guards data integrity.
 - **Status:** **PASS**
 
 ---
