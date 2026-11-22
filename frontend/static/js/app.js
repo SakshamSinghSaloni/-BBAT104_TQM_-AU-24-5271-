@@ -196,13 +196,30 @@ function initProfileSettings() {
   const toggleBtn = document.getElementById('toggleProfileEditBtn');
   const editSection = document.getElementById('profileEditSection');
 
-  // 1. Accordion Toggle (delegate to idempotent toggleProfileAccordion)
+  // 1. Accordion Toggle
   if (toggleBtn && editSection) {
-    toggleBtn.onclick = function() {
-      if (typeof toggleProfileAccordion === 'function') {
-        toggleProfileAccordion();
+    const toggleIcon = document.getElementById('toggleProfileEditIcon');
+    const toggleText = document.getElementById('toggleProfileEditText');
+
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = (editSection.style.display === 'none' || editSection.style.display === '');
+      if (isHidden) {
+        editSection.style.display = 'block';
+        editSection.classList.add('accordion-revealed');
+        if (toggleIcon) toggleIcon.textContent = '✕';
+        if (toggleText) toggleText.textContent = 'Close Editing';
+        toggleBtn.classList.remove('btn-secondary');
+        toggleBtn.classList.add('btn-primary');
+        editSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else {
+        editSection.style.display = 'none';
+        editSection.classList.remove('accordion-revealed');
+        if (toggleIcon) toggleIcon.textContent = '✏️';
+        if (toggleText) toggleText.textContent = 'Update Profile & Security';
+        toggleBtn.classList.remove('btn-primary');
+        toggleBtn.classList.add('btn-secondary');
       }
-    };
+    });
   }
 
   // 2. Display Name Form AJAX Handler (Zero Page Reload)

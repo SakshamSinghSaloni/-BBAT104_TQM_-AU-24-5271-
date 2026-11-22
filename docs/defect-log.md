@@ -31,6 +31,7 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-006** | High | Stage 6 | Validation | Unhandled Pydantic `ValidationError` leaking raw HTTP 500 | **CLOSED** |
 | **DEF-007** | Medium | Stage 6 | Test Harness | Python 3.13 Windows asyncio loopback socketpair hanging in sandbox | **CLOSED** |
 | **DEF-008** | High | Stage 6 | Repository | Missing `list_by_quiz_id` alias and dictionary key indexing mismatch | **CLOSED** |
+| **DEF-009** | Medium | Post-Stage 8 | Frontend / Asset Pipeline | Static asset cache invalidation and stale script execution on profile toggle | **CLOSED** |
 
 ---
 
@@ -305,6 +306,40 @@ Corrective Action / Resolution:
 
 Verification:
 All 10 session integration tests in `tests/test_sessions.py` pass cleanly.
+Status: CLOSED (Verified)
+================================================================================
+```
+
+```
+================================================================================
+DEFECT RECORD DEF-009
+================================================================================
+Title:          Static Asset Cache Invalidation & Stale Script Execution on Profile Toggle
+Severity:       Medium (P3)
+Category:       Frontend Asset Pipeline & Client Caching
+Stage Found:    Post-Stage 8 (Teacher Profile Hardening)
+Stage Resolved: Post-Stage 8
+Traceability:   VoS-18, FR-15, NFR-REL-01
+
+Description:
+Upon navigating to `/profile`, clicking the "Update Profile & Security" button
+did not expand the editing accordion.
+
+Root Cause (5-Whys):
+1. Why did the button do nothing? The click event listener was not attached to `#toggleProfileEditBtn`.
+2. Why was the listener not attached? The browser executed an outdated, cached version of `app.js`.
+3. Why did the browser execute the cached `app.js`? The `<script>` tag in `base.html` lacked a cache-busting query parameter.
+4. Why did the hotfix fail architectural review? An emergency hotfix placed inline `onclick` handlers and duplicate `<script>` in `profile.html`, which violated CSP Level 3 and the DRY principle.
+5. Root Cause: Lack of automated HTTP `Cache-Control` revalidation headers on static assets and absence of strict Separation of Concerns (SoC) enforcement.
+
+Corrective Action / Resolution:
+1. Architectural Refactor: Removed all inline `onclick` attributes and duplicate `<script>` blocks from `profile.html`, restoring pure semantic HTML.
+2. Single Source of Truth: Centralized all DOM event delegation and AJAX form submissions exclusively within `frontend/static/js/app.js`.
+3. Automated Asset Pipeline: Implemented FastAPI middleware adding `Cache-Control: no-cache, must-revalidate` for all `/static/` endpoints.
+4. Security Hardening: Ensured full compliance with strict Content Security Policy (CSP Level 3).
+
+Verification:
+All 66 automated pytest tests pass cleanly; browser revalidation verified with automated cache-control headers.
 Status: CLOSED (Verified)
 ================================================================================
 ```

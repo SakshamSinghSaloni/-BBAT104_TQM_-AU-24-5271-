@@ -15,7 +15,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -48,6 +48,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Automated Cache-Control for Static Assets (DEF-009 Prevention)
+@app.middleware("http")
+async def add_cache_control_headers(request: Request, call_next):
+    """
+    Ensure static assets are served with revalidation headers so browsers
+    instantly reflect asset updates without serving stale JavaScript or CSS.
+    """
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return response
 
 # Mount static assets
 if STATIC_DIR.exists():

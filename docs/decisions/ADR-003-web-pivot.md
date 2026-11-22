@@ -30,3 +30,16 @@ We pivot the user-facing interface from separate PySide6 desktop clients to a **
 - **Negative / Trade-offs:**
   - Removed desktop Qt native widgets in favor of web standards.
   - Requires Jinja2 templating and form parsing dependencies (`python-multipart`).
+
+---
+
+## Amendment (2026-11-22): Client-Side Asset Pipeline & Strict CSP Compliance
+
+Following the resolution of DEF-009, architectural constraints for client-side assets are formally codified:
+1. **Strict Separation of Concerns & CSP Compliance:**
+   - HTML templates (`frontend/templates/`) must remain pure presentation markup.
+   - Inline event handlers (`onclick`, `onsubmit`, `onchange`) and embedded `<script>` blocks in Jinja2 templates are strictly prohibited to comply with Content Security Policy (CSP Level 3).
+2. **Single Source of Truth (SSOT):**
+   - 100% of interactive DOM manipulation, progressive disclosure accordions, and asynchronous AJAX handlers must reside in `frontend/static/js/app.js`.
+3. **Automated Static Asset Cache Management:**
+   - FastAPI server applies `Cache-Control: no-cache, must-revalidate` middleware to all `/static/` asset requests, ensuring immediate client revalidation without stale script execution.
