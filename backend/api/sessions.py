@@ -13,11 +13,14 @@ from backend.middleware.auth import get_current_user
 from backend.models import (
     ParticipantJoin,
     ParticipantResponse,
+    PowerupActivationPayload,
     QuizSubmissionPayload,
     SessionCreate,
     SessionResponse,
+    SingleAnswerPayload,
     StudentQuizResult,
 )
+from backend.services.game_service import GameService
 from backend.services.session_service import SessionService
 
 router = APIRouter(prefix="/api/sessions", tags=["Sessions"])
@@ -164,4 +167,60 @@ def submit_quiz_answers(
         session_code=session_code,
         participant_id=payload.participant_id,
         answers=payload.answers,
+    )
+
+
+@router.post("/{session_code}/answer", response_model=Dict[str, Any])
+def submit_single_answer(
+    session_code: str,
+    payload: SingleAnswerPayload,
+    db: Session = Depends(get_db),
+):
+    """
+    Submit an individual question answer for real-time grading, streak tracking,
+    and powerup drops (Learning Mode).
+    """
+    service = GameService(db)
+    return service.process_single_answer(
+        session_code=session_code,
+        participant_id=payload.participant_id,
+        question_id=payload.question_id,
+        chosen_answer=payload.answer_text,
+        question_index=payload.question_index,
+        is_retry=payload.is_retry,
+    )
+
+
+@router.post("/{session_code}/powerup", response_model=Dict[str, Any])
+def activate_powerup(
+    session_code: str,
+    payload: PowerupActivationPayload,
+    db: Session = Depends(get_db),
+):
+    """
+    Activate a powerup from inventory (50:50, Second Chance, Double Surge).
+    Strictly forbidden in Assessment Mode.
+    """
+    service = GameService(db)
+    return service.activate_powerup(
+        session_code=session_code,
+        participant_id=payload.participant_id,
+        powerup_slug=payload.powerup,
+        current_question_id=payload.current_question_id,
+        current_question_index=payload.current_question_index,
+        is_final_round=payload.is_final_round,
+    )
+
+
+@router.get("/{session_code}/game-status", response_model=Dict[str, Any])
+def get_game_status(
+    session_code: str,
+    participant_id: int,
+    db: Session = Depends(get_db),
+):
+    """Fetch live game state, streak, and inventory for a participant."""
+    service = GameService(db)
+    return service.get_game_status(
+        session_code=session_code,
+        participant_id=participant_id,
     )

@@ -310,6 +310,24 @@ class QuizSubmissionPayload(BaseModel):
     answers: List[AnswerSubmission] = Field(..., min_length=1)
 
 
+class SingleAnswerPayload(BaseModel):
+    """Payload for submitting an individual question answer in learning/interactive mode."""
+    participant_id: int = Field(..., ge=1)
+    question_id: int = Field(..., ge=1)
+    answer_text: str = Field(..., max_length=2000)
+    question_index: int = Field(default=0, ge=0)
+    is_retry: bool = Field(default=False)
+
+
+class PowerupActivationPayload(BaseModel):
+    """Payload for activating a powerup from inventory."""
+    participant_id: int = Field(..., ge=1)
+    powerup: str = Field(..., max_length=50)
+    current_question_id: Optional[int] = None
+    current_question_index: int = Field(default=0, ge=0)
+    is_final_round: bool = Field(default=False)
+
+
 class SubmissionDetailResponse(BaseModel):
     """Graded result for a single question."""
     question_id: int

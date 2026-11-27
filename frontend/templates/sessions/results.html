@@ -11,7 +11,8 @@
     <h1 class="page-title">Session Analytics & Leaderboard</h1>
     <p class="page-subtitle">
       Quiz: <strong>{{ results.quiz_title }}</strong> &bull; Session Code: <code>{{ results.session_code }}</code> &bull;
-      Status: <span class="badge {% if results.status == 'active' %}badge-active{% else %}badge-ended{% endif %}">{{ results.status }}</span>
+      Status: <span class="badge {% if results.status == 'active' %}badge-active{% else %}badge-ended{% endif %}">{{ results.status }}</span> &bull;
+      Mode: <span class="badge badge-secondary">{% if results.quiz_mode == 'learning' %}🎓 Learning{% else %}📋 Assessment{% endif %}</span>
     </p>
   </div>
   {% if results.status == 'active' %}
@@ -59,6 +60,11 @@
           <th>Roll Number / ID</th>
           <th>Score</th>
           <th>Percentage</th>
+          {% if results.quiz_mode == 'learning' %}
+          <th>Peak Streak</th>
+          <th>Powerups</th>
+          <th>Retries</th>
+          {% endif %}
           <th>Status</th>
         </tr>
       </thead>
@@ -80,6 +86,11 @@
               {{ p.percentage }}%
             </span>
           </td>
+          {% if results.quiz_mode == 'learning' %}
+          <td><span class="badge badge-secondary">🔥 {{ p.peak_streak }}</span></td>
+          <td><span class="badge badge-primary">{{ p.powerups_used }} used</span></td>
+          <td><span class="badge badge-warning">{{ p.retries }}</span></td>
+          {% endif %}
           <td>
             {% if p.has_submitted %}
               <span class="badge badge-active">Submitted</span>

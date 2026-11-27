@@ -261,6 +261,7 @@ class SessionService:
             scores.append(p_score)
             pct = round((p_score / max_score * 100), 1) if max_score > 0 else 0.0
 
+            gs = p.game_state or {}
             participant_results.append({
                 "participant_id": p.id,
                 "student_name": p.student_name,
@@ -270,6 +271,9 @@ class SessionService:
                 "percentage": pct,
                 "has_submitted": has_submitted,
                 "joined_at": p.joined_at,
+                "peak_streak": gs.get("peak_streak", 0),
+                "powerups_used": gs.get("powerups_used_count", 0),
+                "retries": gs.get("retries_count", 0),
             })
 
         # Sort leaderboard descending by score
@@ -302,6 +306,7 @@ class SessionService:
             "ended_at": session.ended_at,
             "quiz_id": quiz["id"] if quiz else session.quiz_id,
             "quiz_title": quiz["title"] if quiz else "Unknown Quiz",
+            "quiz_mode": quiz.get("mode", "assessment") if quiz else "assessment",
             "total_participants": len(participants),
             "total_submissions": len([p for p in participant_results if p["has_submitted"]]),
             "max_score": max_score,

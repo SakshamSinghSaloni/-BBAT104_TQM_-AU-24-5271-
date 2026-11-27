@@ -100,7 +100,7 @@ def get_take_quiz(
         )
 
     quiz = session.quiz
-    questions = session_service.get_questions_for_student(clean_code)
+    questions = session_service.get_questions_for_student(clean_code, participant_id=participant_id)
 
     return templates.TemplateResponse(
         request=request,
@@ -110,6 +110,7 @@ def get_take_quiz(
             "current_user": None,
             "session": session,
             "quiz": quiz,
+            "quiz_mode": getattr(quiz, "mode", "assessment") if quiz else "assessment",
             "participant": participant,
             "questions": questions,
         },
@@ -225,4 +226,71 @@ def get_student_results(
             "session_code": clean_code,
             "result": result,
         },
+    )
+
+
+# =============================================================================
+# Learning Mode AJAX Fetch Endpoints
+# =============================================================================
+
+@router.post("/session/{session_code}/answer")
+async def post_single_answer_ajax(
+    session_code: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """AJAX endpoint for evaluating a single question and updating game state."""
+    from backend.services.game_service import GameService
+
+    data = await request.json()
+    clean_code = session_code.strip().upper()
+    service = GameService(db)
+
+    return service.process_single_answer(
+        session_code=clean_code,
+        participant_id=int(data["participant_id"]),
+        question_id=int(data["question_id"]),
+        chosen_answer=str(data.get("answer_text", "")),
+        question_index=int(data.get("question_index", 0)),
+        is_retry=bool(data.get("is_retry", False)),
+    )
+
+
+@router.post("/session/{session_code}/powerup")
+async def post_powerup_ajax(
+    session_code: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """AJAX endpoint for activating a powerup from student inventory."""
+    from backend.services.game_service import GameService
+
+    data = await request.json()
+    clean_code = session_code.strip().upper()
+    service = GameService(db)
+
+    return service.activate_powerup(
+        session_code=clean_code,
+        participant_id=int(data["participant_id"]),
+        powerup_slug=str(data["powerup"]),
+        current_question_id=int(data["current_question_id"]) if data.get("current_question_id") else None,
+        current_question_index=int(data.get("current_question_index", 0)),
+        is_final_round=bool(data.get("is_final_round", False)),
+    )
+
+
+@router.get("/session/{session_code}/game-status")
+def get_game_status_ajax(
+    session_code: str,
+    participant_id: int,
+    db: Session = Depends(get_db),
+):
+    """AJAX endpoint for retrieving current streak, inventory, and cooldowns."""
+    from backend.services.game_service import GameService
+
+    clean_code = session_code.strip().upper()
+    service = GameService(db)
+    return service.get_game_status(
+        session_code=clean_code,
+        participant_id=participant_id,
     )

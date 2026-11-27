@@ -56,7 +56,12 @@
         {% for s in sessions %}
         <tr>
           <td><code style="font-weight: 700; font-size: 1rem; color: var(--primary);">{{ s.session_code }}</code></td>
-          <td><strong>{{ s.quiz.title if s.quiz else 'Quiz #' ~ s.quiz_id }}</strong></td>
+          <td>
+            <strong>{{ s.quiz.title if s.quiz else 'Quiz #' ~ s.quiz_id }}</strong>
+            {% if s.quiz and s.quiz.mode == 'learning' %}
+              <span class="badge badge-secondary" style="font-size: 0.72rem; padding: 2px 6px;">🎓 Learning</span>
+            {% endif %}
+          </td>
           <td>
             {% if s.status == 'active' %}
               <span class="badge badge-active">Active</span>
@@ -109,6 +114,9 @@
         <tr>
           <td>
             <strong>{{ q.title }}</strong>
+            {% if q.mode == 'learning' %}
+              <span class="badge badge-secondary" style="font-size: 0.72rem; padding: 2px 6px;">🎓 Learning</span>
+            {% endif %}
             {% if q.description %}
               <div style="font-size: 0.82rem; color: var(--text-muted);">{{ q.description }}</div>
             {% endif %}

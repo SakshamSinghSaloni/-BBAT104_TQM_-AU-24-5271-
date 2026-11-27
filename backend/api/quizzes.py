@@ -20,7 +20,9 @@ def create_quiz(quiz_in: QuizCreate, db: Session = Depends(get_db)):
     """Create a new quiz with input validation and duplicate prevention."""
     service = QuizService(db)
     try:
-        return service.create_quiz(title=quiz_in.title, description=quiz_in.description)
+        return service.create_quiz(
+            title=quiz_in.title, description=quiz_in.description, mode=quiz_in.mode
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
@@ -53,7 +55,10 @@ def update_quiz(
     service = QuizService(db)
     try:
         updated = service.update_quiz(
-            quiz_id=quiz_id, title=quiz_in.title, description=quiz_in.description
+            quiz_id=quiz_id,
+            title=quiz_in.title,
+            description=quiz_in.description,
+            mode=quiz_in.mode,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))

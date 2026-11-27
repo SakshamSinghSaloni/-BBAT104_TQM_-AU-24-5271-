@@ -26,6 +26,26 @@
         <textarea id="description" name="description" class="form-control" rows="3" placeholder="Instructions or syllabus topics covered..."></textarea>
       </div>
 
+      <div class="form-group">
+        <label class="form-label">Assessment Mode <span style="color:var(--danger)">*</span></label>
+        <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.4rem;">
+          <label style="display:flex; align-items:flex-start; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
+            <input type="radio" name="mode" value="assessment" checked style="margin-top:0.2rem;">
+            <div>
+              <strong>📋 Assessment Mode (Standard Summative)</strong>
+              <div style="font-size:0.8rem; color:var(--text-muted);">Proctored exam with randomized options, single submission, and no in-quiz retries or powerups.</div>
+            </div>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
+            <input type="radio" name="mode" value="learning" style="margin-top:0.2rem;">
+            <div>
+              <strong>🎓 Learning Mode (Formative & Gamified)</strong>
+              <div style="font-size:0.8rem; color:var(--text-muted);">Interactive runner with streak tracking (🔥), powerup drops every 3 correct answers, and spaced retrieval second chance.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
       <button type="submit" class="btn btn-primary" style="width: 100%;">
         + Add Quiz
       </button>
@@ -58,6 +78,7 @@
         <tr>
           <th>ID</th>
           <th>Title & Description</th>
+          <th>Mode</th>
           <th>Questions</th>
           <th>Created</th>
           <th style="text-align: right;">Actions</th>
@@ -71,6 +92,13 @@
             <strong style="font-size: 1rem;">{{ q.title }}</strong>
             {% if q.description %}
               <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem;">{{ q.description }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if q.mode == 'learning' %}
+              <span class="badge badge-secondary">🎓 Learning</span>
+            {% else %}
+              <span class="badge badge-primary">📋 Assessment</span>
             {% endif %}
           </td>
           <td>

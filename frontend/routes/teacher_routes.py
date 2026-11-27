@@ -112,6 +112,7 @@ def create_quiz_form(
     request: Request,
     title: str = Form(...),
     description: Optional[str] = Form(None),
+    mode: str = Form("assessment"),
     current_user=Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
@@ -122,8 +123,10 @@ def create_quiz_form(
 
     quiz_service = QuizService(db)
     try:
-        quiz_in = QuizCreate(title=title, description=description)
-        quiz_service.create_quiz(title=quiz_in.title, description=quiz_in.description)
+        quiz_in = QuizCreate(title=title, description=description, mode=mode)
+        quiz_service.create_quiz(
+            title=quiz_in.title, description=quiz_in.description, mode=quiz_in.mode
+        )
         return RedirectResponse(url="/quizzes", status_code=status.HTTP_303_SEE_OTHER)
     except (HTTPException, ValueError, ValidationError) as e:
         if isinstance(e, ValidationError):

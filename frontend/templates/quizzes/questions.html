@@ -9,7 +9,7 @@
       <a href="/quizzes" style="color: var(--primary); font-size: 0.88rem; text-decoration: none;">&larr; Back to Quiz Library</a>
     </div>
     <h1 class="page-title">{{ quiz.title }}</h1>
-    <p class="page-subtitle">{{ quiz.description or 'No description provided' }} &bull; {{ questions|length }} questions (Total Points: {{ total_points }})</p>
+    <p class="page-subtitle">{{ quiz.description or 'No description provided' }} &bull; {{ questions|length }} questions (Total Points: {{ total_points }}) &bull; Mode: <span class="badge badge-secondary">{% if quiz.mode == 'learning' %}🎓 Learning{% else %}📋 Assessment{% endif %}</span></p>
   </div>
   <div>
     <form action="/quizzes/{{ quiz.id }}/sessions" method="post" style="display:inline;">
