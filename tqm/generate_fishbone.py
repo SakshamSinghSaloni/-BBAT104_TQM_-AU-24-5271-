@@ -16,20 +16,20 @@ OUTPUT_FILE = OUTPUT_DIR / "ishikawa_fishbone.png"
 def generate_fishbone():
     plt.rcParams["font.sans-serif"] = "DejaVu Sans"
 
-    fig, ax = plt.subplots(figsize=(14, 8), dpi=300)
-    ax.set_xlim(-1, 13)
+    fig, ax = plt.subplots(figsize=(15, 8.5), dpi=300)
+    ax.set_xlim(-1.2, 13)
     ax.set_ylim(-1, 9)
     ax.axis("off")
 
     # Central Spine (Horizontal line from left to right)
     spine_x = [0.5, 9.8]
     spine_y = [4.0, 4.0]
-    ax.plot(spine_x, spine_y, color="#1e3a8a", linewidth=4.5, zorder=2)
+    ax.plot(spine_x, spine_y, color="#1e3a8a", linewidth=5, zorder=2)
 
     # Fish Head (Problem Statement Box on the right)
     head_box = patches.FancyBboxPatch(
         (9.8, 2.7),
-        2.8,
+        2.9,
         2.6,
         boxstyle="round,pad=0.2",
         facecolor="#ef4444",
@@ -39,19 +39,19 @@ def generate_fishbone():
     )
     ax.add_patch(head_box)
     ax.text(
-        11.2,
+        11.25,
         4.0,
         "EFFECT:\nDuplicate Entries\nin Online\nAssessments",
         ha="center",
         va="center",
         color="#ffffff",
-        fontsize=11.5,
+        fontsize=12,
         fontweight="bold",
         linespacing=1.3,
     )
 
     # 6 Branches (3 Top, 3 Bottom)
-    # Format: (Branch Label, Branch Start (x,y), Rib End (x,y), Sub-causes [(text, sub_x, sub_y)])
+    # 4 subcauses per 6M category matching fishbone.md exactly
     branches = [
         # TOP 3 BRANCHES
         {
@@ -59,9 +59,10 @@ def generate_fishbone():
             "start": (2.2, 4.0),
             "end": (1.0, 7.5),
             "subcauses": [
-                ("Double-clicking Submit", 1.4, 6.7),
-                ("Multiple Browser Tabs", 1.8, 5.8),
-                ("Accidental Copy-Paste", 2.1, 4.9),
+                ("Double-clicking Submit", 1.17, 7.0),
+                ("Multiple Browser Tabs", 1.45, 6.2),
+                ("Impatient Retries (Lag)", 1.72, 5.4),
+                ("Accidental Copy-Paste", 2.00, 4.6),
             ],
             "color": "#2563eb",
             "y_offset": 0.4,
@@ -71,9 +72,10 @@ def generate_fishbone():
             "start": (5.2, 4.0),
             "end": (4.0, 7.5),
             "subcauses": [
-                ("Missing Search-Before-Add", 4.4, 6.7),
-                ("Lack of Poka-Yoke Dialogs", 4.8, 5.8),
-                ("Non-Idempotent APIs", 5.1, 4.9),
+                ("Missing Search-Before-Add", 4.17, 7.0),
+                ("Lack of Poka-Yoke Dialogs", 4.45, 6.2),
+                ("Non-Idempotent APIs", 4.72, 5.4),
+                ("No Atomic DB Transactions", 5.00, 4.6),
             ],
             "color": "#0284c7",
             "y_offset": 0.4,
@@ -83,9 +85,10 @@ def generate_fishbone():
             "start": (8.2, 4.0),
             "end": (7.0, 7.5),
             "subcauses": [
-                ("Network Latency Delays", 7.4, 6.7),
-                ("Unthrottled Endpoints", 7.8, 5.8),
-                ("No Atomic DB Isolation", 8.1, 4.9),
+                ("Network Latency & Server Lag", 7.17, 7.0),
+                ("Unthrottled Endpoints", 7.45, 6.2),
+                ("SQLite Concurrency Locks", 7.72, 5.4),
+                ("Async Event Loop Freezes", 8.00, 4.6),
             ],
             "color": "#059669",
             "y_offset": 0.4,
@@ -96,9 +99,10 @@ def generate_fishbone():
             "start": (2.2, 4.0),
             "end": (1.0, 0.5),
             "subcauses": [
-                ("Untrimmed Whitespaces", 1.4, 1.3),
-                ("Case Variations (A vs a)", 1.8, 2.2),
-                ("Blank / Empty Payloads", 2.1, 3.1),
+                ("Untrimmed Whitespaces", 1.17, 1.0),
+                ("Case Variations (A vs a)", 1.45, 1.8),
+                ("Blank / Empty Payloads", 1.72, 2.6),
+                ("Inconsistent MCQ Options", 2.00, 3.4),
             ],
             "color": "#d97706",
             "y_offset": -0.4,
@@ -108,9 +112,10 @@ def generate_fishbone():
             "start": (5.2, 4.0),
             "end": (4.0, 0.5),
             "subcauses": [
-                ("Missing Uniqueness Tests", 4.4, 1.3),
-                ("Incomplete Schema Check", 4.8, 2.2),
-                ("Single-Threaded Mocks", 5.1, 3.1),
+                ("Missing Concurrency Tests", 4.17, 1.0),
+                ("Incomplete Schema Check", 4.45, 1.8),
+                ("Single-Threaded Mocks", 4.72, 2.6),
+                ("Unvalidated UI Form Assertions", 5.00, 3.4),
             ],
             "color": "#7c3aed",
             "y_offset": -0.4,
@@ -120,9 +125,10 @@ def generate_fishbone():
             "start": (8.2, 4.0),
             "end": (7.0, 0.5),
             "subcauses": [
-                ("Simultaneous Exam Starts", 7.4, 1.3),
-                ("Campus Wi-Fi Dropouts", 7.8, 2.2),
-                ("Cross-Browser Form Quirks", 8.1, 3.1),
+                ("Simultaneous Exam Starts", 7.17, 1.0),
+                ("Campus Wi-Fi Dropouts", 7.45, 1.8),
+                ("Cross-Browser Form Quirks", 7.72, 2.6),
+                ("Restricted Sandboxes", 8.00, 3.4),
             ],
             "color": "#db2777",
             "y_offset": -0.4,
@@ -133,34 +139,34 @@ def generate_fishbone():
         # Draw main diagonal branch line
         bx = [b["start"][0], b["end"][0]]
         by = [b["start"][1], b["end"][1]]
-        ax.plot(bx, by, color=b["color"], linewidth=3, zorder=2)
+        ax.plot(bx, by, color=b["color"], linewidth=3.2, zorder=2)
 
-        # Draw Branch Category Header Box
+        # Draw Branch Category Header Box (enhanced readability & size)
         header_patch = patches.FancyBboxPatch(
-            (b["end"][0] - 0.9, b["end"][1] - 0.25 + b["y_offset"] * 0.4),
-            1.8,
-            0.55,
+            (b["end"][0] - 1.05, b["end"][1] - 0.28 + b["y_offset"] * 0.4),
+            2.1,
+            0.62,
             boxstyle="round,pad=0.15",
             facecolor=b["color"],
             edgecolor="#0f172a",
-            linewidth=1.2,
+            linewidth=1.4,
             zorder=4,
         )
         ax.add_patch(header_patch)
         ax.text(
             b["end"][0],
-            b["end"][1] + b["y_offset"] * 0.4 + 0.02,
+            b["end"][1] + b["y_offset"] * 0.4 + 0.03,
             b["name"],
             ha="center",
             va="center",
             color="#ffffff",
-            fontsize=9.5,
+            fontsize=10.5,
             fontweight="bold",
         )
 
         # Draw horizontal sub-cause ribs and text
         for text, sx, sy in b["subcauses"]:
-            rib_len = 1.3
+            rib_len = 1.15
             ax.plot([sx - rib_len, sx], [sy, sy], color=b["color"], linewidth=1.5, linestyle="--", zorder=2)
             ax.text(
                 sx - rib_len - 0.05,
@@ -176,9 +182,9 @@ def generate_fishbone():
     # Title Banner
     plt.title(
         "Ishikawa (Fishbone) Cause-and-Effect Diagram: Root Causes of Duplicate Entries",
-        fontsize=14,
+        fontsize=14.5,
         fontweight="bold",
-        pad=15,
+        pad=16,
         color="#0f172a",
     )
 
