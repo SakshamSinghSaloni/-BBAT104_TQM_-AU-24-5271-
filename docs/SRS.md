@@ -168,8 +168,9 @@ flowchart TD
 
 ## 6. Data Model & Integrity Constraints
 
-| Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 4) |
+| Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 1) |
 | :--- | :--- | :--- | :--- |
+| `users` | `id` (INTEGER PK AUTO) | None | `email` (TEXT UNIQUE NOT NULL) |
 | `quizzes` | `id` (INTEGER PK AUTO) | None | `title` (TEXT UNIQUE NOT NULL) |
 | `questions` | `id` (INTEGER PK AUTO) | `quiz_id` $\rightarrow$ `quizzes(id)` ON DELETE CASCADE | `CONSTRAINT uq_quiz_question_text UNIQUE (quiz_id, question_text)` |
 | `sessions` | `id` (INTEGER PK AUTO) | `quiz_id` $\rightarrow$ `quizzes(id)` ON DELETE CASCADE | `session_code` (TEXT UNIQUE NOT NULL) |

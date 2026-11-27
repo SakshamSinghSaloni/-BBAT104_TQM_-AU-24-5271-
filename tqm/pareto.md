@@ -31,6 +31,8 @@ The empirical defects logged during the project lifecycle (`DEF-001` through `DE
 | **5** | **Environment & Harness Boundary** | `DEF-007` | 1 | $12.5\%$ | $100.0\%$ | Useful Many |
 | **Total** | — | — | **8** | **100.0%** | — | — |
 
+> **Scoping Note:** `DEF-009` (*Instructor Profile Name Modification Bypass & CSP Violation*) was identified during post-Stage 8 security hardening and is tracked in `docs/defect-log.md`. It is excluded from this baseline Stage 8 analysis; including it would not alter the *Vital Few* classification (which remains dominated by Interface Mismatch and Input Validation at $> 60\%$).
+
 ---
 
 ## 3. High-Resolution Pareto Chart

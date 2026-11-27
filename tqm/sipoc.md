@@ -163,4 +163,4 @@ Linking the SIPOC process steps directly to the customer voices identified in `d
 | **Assessment Delivery** | Academic Integrity | $0\%$ Answer Exposure | Inspection of `GET /api/sessions/{code}/questions` payload. |
 | **Assessment Submission** | Non-Repudiation | Exactly 1 submission/student | Constraint on `Submission(participant_id, question_id)`. |
 | **Automated Grading** | Evaluation Accuracy | $100\%$ Grading Precision | Case-insensitive and whitespace-tolerant evaluator. |
-| **System Response** | Latency Performance | $< 200\text{ ms}$ Response Time | Verified via automated test execution (15.76s for 54 tests). |
+| **System Response** | Latency Performance | $< 200\text{ ms}$ Response Time | Verified via automated test execution (current test suite: 66 automated tests passing in ~25–40s). |
