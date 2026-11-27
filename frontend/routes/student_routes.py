@@ -217,6 +217,9 @@ def get_student_results(
         details=details,
     )
 
+    game_state = participant.game_state or {}
+    quiz_mode = getattr(session.quiz, "mode", "assessment") if session.quiz else "assessment"
+
     return templates.TemplateResponse(
         request=request,
         name="student/results.html",
@@ -225,6 +228,8 @@ def get_student_results(
             "current_user": None,
             "session_code": clean_code,
             "result": result,
+            "quiz_mode": quiz_mode,
+            "game_state": game_state,
         },
     )
 

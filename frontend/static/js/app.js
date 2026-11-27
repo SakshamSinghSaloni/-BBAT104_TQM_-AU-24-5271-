@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initDoubleSubmitPrevention();
   initQuestionTypeSwitcher();
   initProfileSettings();
+  initLearningRunner();
 });
 
 /**
@@ -354,4 +355,674 @@ function initProfileSettings() {
       }
     });
   }
+}
+
+/* ==========================================================================
+   Learning Mode: Interactive Stepper, Audio Synthesizer, & Powerup Engine
+   ========================================================================== */
+
+/**
+ * Web Audio Synthesizer
+ * Generates lightweight, synthesized audio tones using standard AudioContext.
+ * Zero external MP3 downloads required.
+ */
+class QuizAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = (localStorage.getItem('quiz_sound_enabled') !== 'false');
+  }
+
+  _getCtx() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  toggle() {
+    this.enabled = !this.enabled;
+    localStorage.setItem('quiz_sound_enabled', this.enabled ? 'true' : 'false');
+    return this.enabled;
+  }
+
+  playTone(freq, duration, type = 'sine', startTimeOffset = 0) {
+    if (!this.enabled) return;
+    try {
+      const ctx = this._getCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startTimeOffset);
+
+      gain.gain.setValueAtTime(0.12, ctx.currentTime + startTimeOffset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTimeOffset + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(ctx.currentTime + startTimeOffset);
+      osc.stop(ctx.currentTime + startTimeOffset + duration);
+    } catch (e) {
+      // Graceful fallback if audio is restricted by browser policy
+    }
+  }
+
+  playSuccess() {
+    // Pleasant ascending chord: C5 (523Hz), E5 (659Hz), G5 (784Hz)
+    this.playTone(523.25, 0.12, 'triangle', 0);
+    this.playTone(659.25, 0.12, 'triangle', 0.1);
+    this.playTone(783.99, 0.25, 'triangle', 0.2);
+  }
+
+  playError() {
+    // Soft low descending tone: Eb3 (155Hz) -> C3 (130Hz)
+    this.playTone(180, 0.15, 'sawtooth', 0);
+    this.playTone(135, 0.25, 'sawtooth', 0.12);
+  }
+
+  playPowerupUnlock() {
+    // Sparkling celebratory chime: G5 -> C6 -> E6 -> G6
+    this.playTone(783.99, 0.08, 'sine', 0);
+    this.playTone(1046.50, 0.08, 'sine', 0.08);
+    this.playTone(1318.51, 0.08, 'sine', 0.16);
+    this.playTone(1567.98, 0.28, 'sine', 0.24);
+  }
+
+  playDoubleSurge() {
+    // Ascending power sweep
+    this.playTone(320, 0.1, 'sine', 0);
+    this.playTone(480, 0.1, 'sine', 0.08);
+    this.playTone(640, 0.25, 'triangle', 0.16);
+  }
+}
+
+/**
+ * Initializes the Learning Mode question stepper, real-time AJAX grading,
+ * powerup inventory dock, and Spaced Retrieval Second Chance modal.
+ */
+function initLearningRunner() {
+  const runnerApp = document.getElementById('learningRunnerApp');
+  if (!runnerApp) return;
+
+  const sessionCode = runnerApp.dataset.sessionCode;
+  const participantId = parseInt(runnerApp.dataset.participantId, 10);
+  const totalQuestions = parseInt(runnerApp.dataset.totalQuestions, 10);
+
+  const audio = new QuizAudioEngine();
+  let currentStep = 0;
+  let activeSurge = false;
+
+  // UI Elements
+  const progressBar = document.getElementById('learningProgressBar');
+  const streakCountSpan = document.getElementById('streakCount');
+  const streakBadge = document.getElementById('streakBadge');
+  const powerupNotice = document.getElementById('powerupNotice');
+  const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+  // Powerup Buttons
+  const btnFiftyFifty = document.getElementById('btnFiftyFifty');
+  const btnDoubleSurge = document.getElementById('btnDoubleSurge');
+  const btnSecondChance = document.getElementById('btnSecondChance');
+  const countFiftyFifty = document.getElementById('countFiftyFifty');
+  const countDoubleSurge = document.getElementById('countDoubleSurge');
+  const countSecondChance = document.getElementById('countSecondChance');
+
+  // Completion Elements
+  const learningCompleteCard = document.getElementById('learningCompleteCard');
+  const finalRedemptionPrompt = document.getElementById('finalRedemptionPrompt');
+  const btnFinalRedemption = document.getElementById('btnFinalRedemption');
+
+  // Redemption Modal Elements
+  const redemptionModal = document.getElementById('redemptionModal');
+  const redemptionPrompt = document.getElementById('redemptionQuestionPrompt');
+  const redemptionOptionsContainer = document.getElementById('redemptionOptionsContainer');
+  const redemptionFeedback = document.getElementById('redemptionFeedback');
+  const redemptionSubmitBtn = document.getElementById('redemptionSubmitBtn');
+  const redemptionCancelBtn = document.getElementById('redemptionCancelBtn');
+
+  let activeRedemptionData = null;
+
+  // Initialize Sound Toggle
+  if (soundToggleBtn) {
+    soundToggleBtn.textContent = audio.enabled ? '🔊 Sound ON' : '🔇 Sound OFF';
+    soundToggleBtn.addEventListener('click', () => {
+      const isEnabled = audio.toggle();
+      soundToggleBtn.textContent = isEnabled ? '🔊 Sound ON' : '🔇 Sound OFF';
+    });
+  }
+
+  function updateProgressBar() {
+    if (progressBar && totalQuestions > 0) {
+      const pct = Math.min(100, Math.round((currentStep / totalQuestions) * 100));
+      progressBar.style.width = `${pct}%`;
+    }
+  }
+
+  function triggerStreakAnimation() {
+    if (streakBadge) {
+      streakBadge.classList.remove('streak-bump');
+      void streakBadge.offsetWidth; // Trigger reflow
+      streakBadge.classList.add('streak-bump');
+    }
+  }
+
+  function showPowerupNotice(message) {
+    if (!powerupNotice) return;
+    powerupNotice.textContent = message;
+    powerupNotice.style.display = 'inline-block';
+    setTimeout(() => {
+      powerupNotice.style.display = 'none';
+      powerupNotice.textContent = '';
+    }, 4500);
+  }
+
+  /**
+   * Refreshes live powerup inventory, streak, and button states from server.
+   */
+  async function refreshGameStatus() {
+    try {
+      const res = await fetch(`/session/${sessionCode}/game-status?participant_id=${participantId}`);
+      if (!res.ok) return;
+      const status = await res.json();
+
+      // 1. Streak Counter
+      if (streakCountSpan) {
+        streakCountSpan.textContent = status.streak || 0;
+      }
+
+      // 2. Count Inventory
+      const inv = status.inventory || [];
+      const fiftyCount = inv.filter((p) => p === 'fifty_fifty').length;
+      const surgeCount = inv.filter((p) => p === 'double_surge').length;
+      const secondChanceCount = inv.filter((p) => p === 'second_chance').length;
+
+      if (countFiftyFifty) countFiftyFifty.textContent = fiftyCount;
+      if (countDoubleSurge) countDoubleSurge.textContent = surgeCount;
+      if (countSecondChance) countSecondChance.textContent = secondChanceCount;
+
+      // Current Question Type check
+      const currentCard = document.getElementById(`stepCard_${currentStep}`);
+      const isMcq = currentCard && currentCard.dataset.questionType === 'mcq';
+
+      // 50:50 Availability
+      if (btnFiftyFifty) {
+        btnFiftyFifty.disabled = (fiftyCount === 0 || !isMcq);
+      }
+
+      // Double Surge Availability
+      if (btnDoubleSurge) {
+        if (activeSurge || status.active_multiplier > 1) {
+          btnDoubleSurge.classList.add('surge-active');
+          btnDoubleSurge.disabled = true;
+        } else {
+          btnDoubleSurge.classList.remove('surge-active');
+          btnDoubleSurge.disabled = (surgeCount === 0);
+        }
+      }
+
+      // Second Chance Availability (enforcing 3-question cooldown)
+      if (btnSecondChance) {
+        if (status.second_chance_ready) {
+          btnSecondChance.disabled = false;
+          btnSecondChance.classList.add('second-chance-ready');
+          btnSecondChance.title = 'Second Chance Ready! Click to redeem a previously missed question.';
+        } else if (secondChanceCount > 0) {
+          btnSecondChance.disabled = true;
+          btnSecondChance.classList.remove('second-chance-ready');
+          btnSecondChance.title = 'Second Chance on cooldown: unlocks 3 questions after a missed answer.';
+        } else {
+          btnSecondChance.disabled = true;
+          btnSecondChance.classList.remove('second-chance-ready');
+          btnSecondChance.title = 'Second Chance powerup (unlocks every 3 correct answers)';
+        }
+      }
+
+      // Check Final Redemption prompt if quiz is complete
+      if (currentStep >= totalQuestions && finalRedemptionPrompt) {
+        if (secondChanceCount > 0 && status.missed_questions_count > 0) {
+          finalRedemptionPrompt.style.display = 'block';
+        } else {
+          finalRedemptionPrompt.style.display = 'none';
+        }
+      }
+    } catch (err) {
+      // Network error suppression
+    }
+  }
+
+  /**
+   * Handle Single Question Submission
+   */
+  async function submitStepAnswer(stepIndex) {
+    const card = document.getElementById(`stepCard_${stepIndex}`);
+    if (!card) return;
+
+    const questionId = parseInt(card.dataset.questionId, 10);
+    const questionType = card.dataset.questionType;
+    let chosenAnswer = '';
+
+    if (questionType === 'mcq' || questionType === 'true_false') {
+      const checked = card.querySelector(`input[name="learning_q_${questionId}"]:checked`);
+      if (!checked) {
+        alert('Please select an answer option before checking.');
+        return;
+      }
+      chosenAnswer = checked.value;
+    } else {
+      const textInput = card.querySelector('.short-answer-field');
+      chosenAnswer = textInput ? textInput.value.trim() : '';
+      if (!chosenAnswer) {
+        alert('Please type an answer before checking.');
+        return;
+      }
+    }
+
+    const submitBtn = document.getElementById(`submitBtn_${stepIndex}`);
+    const nextBtn = document.getElementById(`nextBtn_${stepIndex}`);
+    const feedbackBox = document.getElementById(`feedback_${stepIndex}`);
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Checking...';
+    }
+
+    try {
+      const res = await fetch(`/session/${sessionCode}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participant_id: participantId,
+          question_id: questionId,
+          answer_text: chosenAnswer,
+          question_index: stepIndex,
+          is_retry: false,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || 'Error evaluating answer.');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Answer & Check →';
+        }
+        return;
+      }
+
+      // Disable inputs on this card to prevent edits
+      card.querySelectorAll('input').forEach((input) => {
+        input.disabled = true;
+      });
+
+      // Hide Submit, Reveal Next
+      if (submitBtn) submitBtn.style.display = 'none';
+      if (nextBtn) nextBtn.style.display = 'inline-block';
+
+      // Render Feedback & Audio
+      if (data.is_correct) {
+        audio.playSuccess();
+        triggerStreakAnimation();
+
+        const ptsText = data.points_awarded > 0 ? ` (+${data.points_awarded} pts)` : '';
+        feedbackBox.className = 'feedback-box feedback-correct';
+        feedbackBox.innerHTML = `<span>✓ Correct! Well done.${ptsText}</span>`;
+        feedbackBox.style.display = 'flex';
+
+        if (data.powerup_awarded) {
+          audio.playPowerupUnlock();
+          const powerupLabels = {
+            fifty_fifty: '🎯 50:50',
+            double_surge: '⚡ Double Surge',
+            second_chance: '🛡️ Second Chance',
+          };
+          const name = powerupLabels[data.powerup_awarded] || data.powerup_awarded;
+          showPowerupNotice(`🎉 Streak Reward! Unlocked ${name}!`);
+        }
+      } else {
+        audio.playError();
+        feedbackBox.className = 'feedback-box feedback-incorrect';
+        feedbackBox.innerHTML = `<span>✕ Incorrect. Question logged for spaced retrieval recovery.</span>`;
+        feedbackBox.style.display = 'flex';
+      }
+
+      // Reset local surge state
+      activeSurge = false;
+      const surgeBadge = document.getElementById(`surgeBadge_${stepIndex}`);
+      if (surgeBadge) surgeBadge.style.display = 'none';
+
+      // Refresh status dock
+      await refreshGameStatus();
+    } catch (err) {
+      alert('A network error occurred while submitting your answer.');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Answer & Check →';
+      }
+    }
+  }
+
+  /**
+   * Advance to the next question step or complete quiz.
+   */
+  function advanceStep(stepIndex) {
+    const currentCard = document.getElementById(`stepCard_${stepIndex}`);
+    if (currentCard) currentCard.style.display = 'none';
+
+    currentStep = stepIndex + 1;
+    updateProgressBar();
+
+    if (currentStep < totalQuestions) {
+      const nextCard = document.getElementById(`stepCard_${currentStep}`);
+      if (nextCard) {
+        nextCard.style.display = 'block';
+        nextCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      refreshGameStatus();
+    } else {
+      // All questions answered
+      const questionsContainer = document.getElementById('learningQuestionsContainer');
+      if (questionsContainer) questionsContainer.style.display = 'none';
+      if (learningCompleteCard) {
+        learningCompleteCard.style.display = 'block';
+        learningCompleteCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      refreshGameStatus();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Attach Step Button Listeners (CSP Level 3 Compliant)
+  // --------------------------------------------------------------------------
+  document.querySelectorAll('.btn-submit-step').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const stepIdx = parseInt(btn.dataset.stepIndex, 10);
+      submitStepAnswer(stepIdx);
+    });
+  });
+
+  document.querySelectorAll('.btn-next-step').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const stepIdx = parseInt(btn.dataset.stepIndex, 10);
+      advanceStep(stepIdx);
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // Powerup 1: 50:50 Distractor Elimination
+  // --------------------------------------------------------------------------
+  if (btnFiftyFifty) {
+    btnFiftyFifty.addEventListener('click', async () => {
+      const currentCard = document.getElementById(`stepCard_${currentStep}`);
+      if (!currentCard) return;
+
+      const questionId = parseInt(currentCard.dataset.questionId, 10);
+      btnFiftyFifty.disabled = true;
+
+      try {
+        const res = await fetch(`/session/${sessionCode}/powerup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            participant_id: participantId,
+            powerup: 'fifty_fifty',
+            current_question_id: questionId,
+            current_question_index: currentStep,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.detail || 'Could not activate 50:50.');
+          await refreshGameStatus();
+          return;
+        }
+
+        audio.playPowerupUnlock();
+
+        // Mark eliminated choices on active card
+        const eliminated = data.eliminated_options || [];
+        eliminated.forEach((optText) => {
+          const optLabel = currentCard.querySelector(`.option-label[data-option-value="${optText}"]`);
+          if (optLabel) {
+            optLabel.classList.add('eliminated');
+            const radio = optLabel.querySelector('input[type="radio"]');
+            if (radio) {
+              radio.disabled = true;
+              radio.checked = false;
+            }
+          }
+        });
+
+        await refreshGameStatus();
+      } catch (err) {
+        alert('Network error activating 50:50.');
+        await refreshGameStatus();
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Powerup 2: Double Surge (2× Multiplier)
+  // --------------------------------------------------------------------------
+  if (btnDoubleSurge) {
+    btnDoubleSurge.addEventListener('click', async () => {
+      const currentCard = document.getElementById(`stepCard_${currentStep}`);
+      if (!currentCard) return;
+
+      const questionId = parseInt(currentCard.dataset.questionId, 10);
+      btnDoubleSurge.disabled = true;
+
+      try {
+        const res = await fetch(`/session/${sessionCode}/powerup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            participant_id: participantId,
+            powerup: 'double_surge',
+            current_question_id: questionId,
+            current_question_index: currentStep,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.detail || 'Could not activate Double Surge.');
+          await refreshGameStatus();
+          return;
+        }
+
+        audio.playDoubleSurge();
+        activeSurge = true;
+
+        const surgeBadge = document.getElementById(`surgeBadge_${currentStep}`);
+        if (surgeBadge) surgeBadge.style.display = 'inline-block';
+
+        btnDoubleSurge.classList.add('surge-active');
+        await refreshGameStatus();
+      } catch (err) {
+        alert('Network error activating Double Surge.');
+        await refreshGameStatus();
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Powerup 3: Spaced Retrieval Second Chance & Final Redemption
+  // --------------------------------------------------------------------------
+  async function triggerSecondChance(isFinal = false) {
+    const currentCard = document.getElementById(`stepCard_${currentStep}`);
+    const currentQId = currentCard ? parseInt(currentCard.dataset.questionId, 10) : null;
+
+    try {
+      const res = await fetch(`/session/${sessionCode}/powerup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participant_id: participantId,
+          powerup: 'second_chance',
+          current_question_id: currentQId,
+          current_question_index: currentStep,
+          is_final_round: isFinal,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || 'Could not activate Second Chance.');
+        await refreshGameStatus();
+        return;
+      }
+
+      audio.playPowerupUnlock();
+      activeRedemptionData = data.retry_question;
+
+      // Render Modal Content
+      if (redemptionPrompt) {
+        redemptionPrompt.textContent = activeRedemptionData.question_text;
+      }
+
+      if (redemptionOptionsContainer) {
+        redemptionOptionsContainer.innerHTML = '';
+        const opts = activeRedemptionData.options || [];
+
+        if (activeRedemptionData.question_type === 'mcq' || activeRedemptionData.question_type === 'true_false') {
+          const choices = (opts && opts.length > 0) ? opts : ['True', 'False'];
+          choices.forEach((opt) => {
+            const label = document.createElement('label');
+            label.className = 'option-label';
+            label.innerHTML = `
+              <input type="radio" name="redemptionOption" value="${escapeHtml(opt)}">
+              <span>${escapeHtml(opt)}</span>
+            `;
+            redemptionOptionsContainer.appendChild(label);
+          });
+        } else {
+          redemptionOptionsContainer.innerHTML = `
+            <div class="form-group">
+              <input type="text" id="redemptionTextInput" class="form-control" placeholder="Type your retry answer here..." autocomplete="off">
+            </div>
+          `;
+        }
+      }
+
+      if (redemptionFeedback) {
+        redemptionFeedback.style.display = 'none';
+        redemptionFeedback.innerHTML = '';
+      }
+
+      if (redemptionSubmitBtn) {
+        redemptionSubmitBtn.disabled = false;
+        redemptionSubmitBtn.textContent = 'Submit Redemption Answer';
+      }
+
+      if (redemptionModal) {
+        redemptionModal.classList.add('open');
+      }
+    } catch (err) {
+      alert('Network error activating Second Chance.');
+    }
+  }
+
+  if (btnSecondChance) {
+    btnSecondChance.addEventListener('click', () => triggerSecondChance(false));
+  }
+
+  if (btnFinalRedemption) {
+    btnFinalRedemption.addEventListener('click', () => triggerSecondChance(true));
+  }
+
+  if (redemptionCancelBtn && redemptionModal) {
+    redemptionCancelBtn.addEventListener('click', () => {
+      redemptionModal.classList.remove('open');
+      activeRedemptionData = null;
+      refreshGameStatus();
+    });
+  }
+
+  // Handle Redemption Submit
+  if (redemptionSubmitBtn) {
+    redemptionSubmitBtn.addEventListener('click', async () => {
+      if (!activeRedemptionData) return;
+
+      let chosen = '';
+      if (activeRedemptionData.question_type === 'mcq' || activeRedemptionData.question_type === 'true_false') {
+        const checked = redemptionOptionsContainer.querySelector('input[name="redemptionOption"]:checked');
+        if (!checked) {
+          alert('Please choose an answer for your redemption attempt.');
+          return;
+        }
+        chosen = checked.value;
+      } else {
+        const textIn = document.getElementById('redemptionTextInput');
+        chosen = textIn ? textIn.value.trim() : '';
+        if (!chosen) {
+          alert('Please type an answer for your redemption attempt.');
+          return;
+        }
+      }
+
+      redemptionSubmitBtn.disabled = true;
+      redemptionSubmitBtn.textContent = 'Grading...';
+
+      try {
+        const res = await fetch(`/session/${sessionCode}/answer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            participant_id: participantId,
+            question_id: activeRedemptionData.id,
+            answer_text: chosen,
+            question_index: currentStep,
+            is_retry: true,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.detail || 'Error evaluating redemption answer.');
+          redemptionSubmitBtn.disabled = false;
+          redemptionSubmitBtn.textContent = 'Submit Redemption Answer';
+          return;
+        }
+
+        if (data.is_correct) {
+          audio.playSuccess();
+          triggerStreakAnimation();
+          redemptionFeedback.className = 'feedback-box feedback-correct';
+          redemptionFeedback.innerHTML = `<span>✓ Redeemed! Correct answer. Points restored (+${data.points_awarded} pts).</span>`;
+        } else {
+          audio.playError();
+          redemptionFeedback.className = 'feedback-box feedback-incorrect';
+          redemptionFeedback.innerHTML = `<span>✕ Redemption Missed.</span>`;
+        }
+        redemptionFeedback.style.display = 'flex';
+
+        // Disable modal options
+        redemptionOptionsContainer.querySelectorAll('input').forEach((inp) => {
+          inp.disabled = true;
+        });
+
+        // Close after brief delay
+        setTimeout(() => {
+          if (redemptionModal) redemptionModal.classList.remove('open');
+          activeRedemptionData = null;
+          refreshGameStatus();
+        }, 1800);
+      } catch (err) {
+        alert('Network error submitting redemption answer.');
+        redemptionSubmitBtn.disabled = false;
+        redemptionSubmitBtn.textContent = 'Submit Redemption Answer';
+      }
+    });
+  }
+
+  // Initial load
+  updateProgressBar();
+  refreshGameStatus();
 }

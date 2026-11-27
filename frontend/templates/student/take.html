@@ -3,11 +3,18 @@
 {% block title %}Take Quiz — {{ quiz.title }}{% endblock %}
 
 {% block content %}
-<div class="card" style="background: #1e293b; color: #fff; margin-bottom: 2rem;">
+<div class="card" style="background: #1e293b; color: #fff; margin-bottom: 1.5rem;">
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <span class="badge badge-active" style="margin-bottom: 0.4rem;">Live Session: {{ session.session_code }}</span>
-      <h1 style="font-size: 1.5rem; font-weight: 700; color: #fff;">{{ quiz.title }}</h1>
+      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
+        <span class="badge badge-active">Live Session: {{ session.session_code }}</span>
+        {% if quiz_mode == 'learning' %}
+          <span class="badge badge-secondary" style="background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4);">🎓 Learning Mode</span>
+        {% else %}
+          <span class="badge badge-secondary" style="background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4);">📋 Assessment Mode</span>
+        {% endif %}
+      </div>
+      <h1 style="font-size: 1.45rem; font-weight: 700; color: #fff;">{{ quiz.title }}</h1>
       <p style="color: #94a3b8; font-size: 0.88rem; margin-top: 0.2rem;">
         Candidate: <strong>{{ participant.student_name }}</strong> (Roll No. <code>{{ participant.student_identifier }}</code>)
       </p>
@@ -19,6 +26,169 @@
   </div>
 </div>
 
+{% if quiz_mode == 'learning' %}
+<!-- ========================================================================
+     LEARNING MODE: Interactive Gamified Stepper with Streaks & Powerups
+     ======================================================================== -->
+<div id="learningRunnerApp"
+     data-session-code="{{ session.session_code }}"
+     data-participant-id="{{ participant.id }}"
+     data-total-questions="{{ questions|length }}">
+
+  <!-- Progress Bar -->
+  <div class="runner-progress-wrapper" aria-label="Assessment Progress">
+    <div class="runner-progress-bar" id="learningProgressBar" style="width: 0%;"></div>
+  </div>
+
+  <!-- Interactive Powerup & Streak Dock -->
+  <div class="learning-dock" id="learningDock">
+    <div class="learning-dock-left">
+      <div class="streak-badge" id="streakBadge" title="Consecutive correct answers. Reach 3 to unlock a powerup!">
+        🔥 Streak: <span id="streakCount">0</span> / 3
+      </div>
+      <span id="powerupNotice" style="display:none; font-weight:600; font-size:0.86rem; color:#fde047;"></span>
+    </div>
+    <div class="learning-dock-right">
+      <div class="powerup-inventory" aria-label="Powerup Inventory">
+        <button type="button" class="powerup-btn" id="btnFiftyFifty" data-powerup="fifty_fifty" disabled title="50:50 — Eliminate 2 incorrect distractors">
+          🎯 50:50 (<span id="countFiftyFifty">0</span>)
+        </button>
+        <button type="button" class="powerup-btn" id="btnDoubleSurge" data-powerup="double_surge" disabled title="Double Surge — 2× Points on this question">
+          ⚡ Double Surge (<span id="countDoubleSurge">0</span>)
+        </button>
+        <button type="button" class="powerup-btn" id="btnSecondChance" data-powerup="second_chance" disabled title="Second Chance — Spaced Retrieval retry on a previously missed question (3-question cooldown)">
+          🛡️ Second Chance (<span id="countSecondChance">0</span>)
+        </button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="soundToggleBtn" aria-label="Toggle Sound Effects" style="font-size:0.8rem; padding: 0.35rem 0.65rem;">
+        🔊 Sound ON
+      </button>
+    </div>
+  </div>
+
+  <!-- Question Stepper Container -->
+  <div id="learningQuestionsContainer">
+    {% for q in questions %}
+    <div class="card learning-question-card"
+         id="stepCard_{{ loop.index0 }}"
+         data-question-id="{{ q.id }}"
+         data-question-index="{{ loop.index0 }}"
+         data-points="{{ q.points }}"
+         data-question-type="{{ q.question_type }}"
+         style="display: {% if loop.first %}block{% else %}none{% endif %}; margin-bottom: 1.5rem;">
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <span class="badge badge-secondary">Question {{ loop.index }} of {{ questions|length }}</span>
+        <div>
+          <span class="badge badge-warning surge-badge" id="surgeBadge_{{ loop.index0 }}" style="display:none; margin-right: 0.4rem;">⚡ 2× DOUBLE SURGE ACTIVE</span>
+          <span class="badge badge-secondary" id="pointsBadge_{{ loop.index0 }}" style="font-weight: 600;">{{ q.points }} pt{% if q.points > 1 %}s{% endif %}</span>
+        </div>
+      </div>
+
+      <h2 style="font-size: 1.15rem; font-weight: 600; margin-bottom: 1.25rem; color: var(--text-main);">
+        {{ q.question_text }}
+      </h2>
+
+      {% if q.question_type == 'mcq' and q.options %}
+        <div class="options-wrapper" id="optionsWrapper_{{ loop.index0 }}" style="display: flex; flex-direction: column;">
+          {% for opt in q.options %}
+          <label class="option-label" data-option-value="{{ opt }}">
+            <input type="radio" name="learning_q_{{ q.id }}" value="{{ opt }}">
+            <span>{{ opt }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      {% elif q.question_type == 'true_false' %}
+        <div class="options-wrapper" id="optionsWrapper_{{ loop.index0 }}" style="display: flex; flex-direction: column;">
+          <label class="option-label" data-option-value="True">
+            <input type="radio" name="learning_q_{{ q.id }}" value="True">
+            <span>True</span>
+          </label>
+          <label class="option-label" data-option-value="False">
+            <input type="radio" name="learning_q_{{ q.id }}" value="False">
+            <span>False</span>
+          </label>
+        </div>
+      {% else %}
+        <div class="form-group" style="margin-top: 0.5rem;">
+          <input type="text" id="shortAnswerInput_{{ loop.index0 }}" class="form-control short-answer-field" placeholder="Type your answer here..." autocomplete="off">
+          <div class="form-hint">Answer comparison is case-insensitive.</div>
+        </div>
+      {% endif %}
+
+      <!-- Feedback Banner (Appears after answer submission) -->
+      <div class="feedback-container" id="feedback_{{ loop.index0 }}" style="display:none;"></div>
+
+      <!-- Action Buttons -->
+      <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" class="btn btn-primary btn-submit-step" id="submitBtn_{{ loop.index0 }}" data-step-index="{{ loop.index0 }}">
+          Submit Answer & Check &rarr;
+        </button>
+        <button type="button" class="btn btn-success btn-next-step" id="nextBtn_{{ loop.index0 }}" data-step-index="{{ loop.index0 }}" style="display:none;">
+          {% if loop.last %}Complete Assessment &rarr;{% else %}Next Question &rarr;{% endif %}
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Quiz Completed Summary View (Shown at the end of Learning Runner) -->
+  <div class="card" id="learningCompleteCard" style="display:none; text-align:center; padding: 2.5rem 1.5rem;">
+    <div style="font-size: 3rem; margin-bottom: 0.75rem;">🎓</div>
+    <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">Assessment Completed!</h2>
+    <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">
+      You have successfully answered all questions in this Learning Mode session.
+    </p>
+
+    <!-- Final Redemption Round Opportunity (if student has Second Chance left) -->
+    <div id="finalRedemptionPrompt" style="display:none; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 1.25rem; margin: 0 auto 1.75rem auto; max-width: 500px; text-align: left;">
+      <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom: 0.4rem;">
+        <span style="font-size: 1.3rem;">🛡️</span>
+        <strong style="color: #92400e; font-size: 1rem;">Final Redemption Round Available!</strong>
+      </div>
+      <p style="color: #78350f; font-size: 0.88rem; margin-bottom: 0.85rem;">
+        You hold an unused Second Chance powerup and have previously missed questions. You can redeem one now before viewing your final grade!
+      </p>
+      <button type="button" class="btn btn-warning btn-sm" id="btnFinalRedemption">
+        Use Second Chance Now &rarr;
+      </button>
+    </div>
+
+    <div>
+      <a href="/session/{{ session.session_code }}/results?participant_id={{ participant.id }}" class="btn btn-primary btn-lg" id="viewResultsBtn" style="min-width: 240px;">
+        View Final Results & Leaderboard &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Spaced Retrieval Second Chance Modal -->
+  <div class="modal-overlay" id="redemptionModal" aria-hidden="true">
+    <div class="modal-box" style="max-width: 580px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+        <span style="font-size: 1.2rem;">🛡️</span>
+        <div>
+          <div style="font-size: 1.1rem; font-weight: 700;">Second Chance — Spaced Retrieval</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 400;">Reshuffled options &bull; Single-submission integrity</div>
+        </div>
+      </div>
+      <div class="modal-body" id="redemptionModalBody" style="margin-bottom: 1.25rem;">
+        <div id="redemptionQuestionPrompt" style="font-weight: 600; font-size: 1.05rem; margin-bottom: 1rem; color: var(--text-main);"></div>
+        <div id="redemptionOptionsContainer" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+        <div id="redemptionFeedback" style="display:none; margin-top: 1rem;"></div>
+      </div>
+      <div class="modal-actions" style="border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+        <button type="button" class="btn btn-secondary btn-sm" id="redemptionCancelBtn">Close</button>
+        <button type="button" class="btn btn-primary btn-sm" id="redemptionSubmitBtn">Submit Redemption Answer</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% else %}
+<!-- ========================================================================
+     ASSESSMENT MODE: Strict Proctored Summative Exam
+     ======================================================================== -->
 <form action="/session/{{ session.session_code }}/submit" method="post" id="quizSubmitForm" data-confirm="Are you ready to submit your assessment? Once submitted, answers cannot be edited." data-confirm-title="Submit Assessment (Poka-Yoke)">
   <input type="hidden" name="participant_id" value="{{ participant.id }}">
 
@@ -68,4 +238,6 @@
     </button>
   </div>
 </form>
+{% endif %}
+
 {% endblock %}

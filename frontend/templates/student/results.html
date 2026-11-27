@@ -9,6 +9,11 @@
     <span class="badge {% if result.percentage >= 50 %}badge-active{% else %}badge-ended{% endif %}" style="margin-bottom: 0.75rem;">
       Evaluation Complete
     </span>
+    {% if quiz_mode == 'learning' %}
+      <span class="badge badge-secondary" style="margin-bottom: 0.75rem; background: rgba(59, 130, 246, 0.15); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3);">
+        🎓 Learning Mode
+      </span>
+    {% endif %}
 
     <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.25rem;">
       {{ result.student_name }}
@@ -17,7 +22,7 @@
       Roll Number: <code>{{ result.student_identifier }}</code> &bull; Session: <code>{{ session_code }}</code>
     </p>
 
-    <div style="display: flex; justify-content: center; gap: 2rem; margin-bottom: 1.5rem;">
+    <div style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 2rem; margin-bottom: 1.5rem;">
       <div>
         <div style="font-size: 2.8rem; font-weight: 800; color: {% if result.percentage >= 50 %}var(--success){% else %}var(--danger){% endif %}; line-height: 1;">
           {{ result.total_score }} <span style="font-size: 1.5rem; color: var(--text-muted); font-weight: 400;">/ {{ result.max_score }}</span>
@@ -31,6 +36,22 @@
         </div>
         <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-top: 0.4rem; font-weight: 600;">Accuracy Rate</div>
       </div>
+
+      {% if quiz_mode == 'learning' %}
+      <div style="border-left: 1px solid var(--border-color); padding-left: 2rem;">
+        <div style="font-size: 2.2rem; font-weight: 800; color: #f97316; line-height: 1;">
+          🔥 {{ game_state.get('peak_streak', 0) }}
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-top: 0.4rem; font-weight: 600;">Peak Streak</div>
+      </div>
+
+      <div style="border-left: 1px solid var(--border-color); padding-left: 2rem;">
+        <div style="font-size: 2.2rem; font-weight: 800; color: var(--primary); line-height: 1;">
+          {{ game_state.get('powerups_used_count', 0) }}
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-top: 0.4rem; font-weight: 600;">Powerups Used</div>
+      </div>
+      {% endif %}
     </div>
 
     <div style="margin-top: 1.5rem;">
