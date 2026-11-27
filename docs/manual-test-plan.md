@@ -183,13 +183,38 @@ All test scenarios utilize clean, generic data to validate production readiness.
 - **Expected Outcome:** Profile settings reflect updates dynamically via asynchronous AJAX without full page reloads, progressive disclosure keeps the UI clutter-free, and input validation guards data integrity.
 - **Status:** **PASS**
 
+#### TC-MAN-14: Learning Mode Streaks & Powerup Inventory Dock
+- **Category:** Gamification & Formative Assessment
+- **Preconditions:** Active session created from a Learning Mode quiz. Student has joined and is on `/session/{code}/take`.
+- **Steps:**
+  1. Verify top dock displays `🎓 Learning Mode`, `🔥 Streak: 0 / 3`, and powerup buttons (`🎯 50:50`, `⚡ Double Surge`, `🛡️ Second Chance`) disabled at count `0`.
+  2. Submit 1st correct answer. Verify green feedback banner appears, pleasant success chime plays, and streak increments to `🔥 1 / 3` with flame bump animation.
+  3. Submit 2nd correct answer. Verify streak increments to `🔥 2 / 3`.
+  4. Submit 3rd correct answer.
+- **Expected Outcome:** Reaching threshold of 3 triggers powerup drop: celebratory chime plays, unlock notice `🎉 Streak Reward! Unlocked [Powerup]!` appears, streak counter resets to `0 / 3`, and the corresponding inventory badge increments to `(1)`.
+- **Status:** **PASS**
+
+#### TC-MAN-15: Spaced Retrieval Second Chance & Cooldown Enforcement
+- **Category:** Error Recovery & Relational Integrity
+- **Preconditions:** Student is in a Learning Mode session with a `Second Chance` powerup in inventory.
+- **Steps:**
+  1. Intentionally answer Question 1 incorrectly. Verify red feedback banner displays: `✕ Incorrect. Question logged for spaced retrieval recovery.`
+  2. Observe the `🛡️ Second Chance` button in the dock: it remains disabled with tooltip indicating cooldown active (requires 3-question gap).
+  3. Answer Questions 2 and 3 correctly. Second Chance button remains disabled (gap < 3).
+  4. Advance to Question 4 (gap = 3 questions). Observe that the Second Chance button glows green with a pulsing animation (`Ready!`).
+  5. Click `🛡️ Second Chance`.
+  6. In the modal, verify that Question 1 prompt appears with deterministically reshuffled options.
+  7. Select the correct answer and click `Submit Redemption Answer`.
+- **Expected Outcome:** Modal displays `✓ Redeemed! Correct answer. Points restored.`, closes after 1.8s, restores points on scorecard, and updates the existing `Submission` row in SQLite without inserting a duplicate row (Q06 compliance).
+- **Status:** **PASS**
+
 ---
 
 ## 4. Verification Summary
 
 | Metric | Target | Verified Actual |
 |--------|--------|-----------------|
-| **Automated Tests** | $\ge 45$ | **66 Passing (100%)** |
-| **Manual Test Cases** | $\ge 10$ | **13 Executed & Verified (100% Pass)** |
+| **Automated Tests** | $\ge 45$ | **84 Passing (100%)** |
+| **Manual Test Cases** | $\ge 10$ | **15 Executed & Verified (100% Pass)** |
 | **Duplicate Prevention Layers** | 4 Tiers | **Storage, Pre-Add, Service, and UI Modals Verified** |
 | **Cross-Browser Styling** | Responsive | **Consistent rendering across desktop & mobile viewport sizes** |

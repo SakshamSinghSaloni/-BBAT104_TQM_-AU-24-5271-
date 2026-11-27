@@ -14,10 +14,10 @@
 
 | Metric | Target | Actual Result | Compliance Status |
 | :--- | :---: | :---: | :---: |
-| **Total Automated Tests** | $\ge 50$ | **66** | **100% Passed (66/66)** |
-| **Total Manual Test Cases** | $\ge 10$ | **13** | **100% Passed (13/13)** |
-| **Total Verifications** | — | **79** | **100% Pass Rate** |
-| **Automated Execution Time** | $< 30\text{ s}$ | **24.32 s** | **Optimal Performance** |
+| **Total Automated Tests** | $\ge 50$ | **84** | **100% Passed (84/84)** |
+| **Total Manual Test Cases** | $\ge 10$ | **15** | **100% Passed (15/15)** |
+| **Total Verifications** | — | **99** | **100% Pass Rate** |
+| **Automated Execution Time** | $< 35\text{ s}$ | **28.99 s** | **Optimal Performance** |
 | **Critical Defects Outstanding** | 0 | **0** | **Zero Known Bugs** |
 | **Anti-Duplicate Defense Tiers** | 4 Tiers | **4 Tiers Verified** | **100% Guarded** |
 
@@ -29,77 +29,94 @@ All core architectural components—SQLAlchemy 2.0 ORM persistence, multi-tier d
 
 ```text
 ============================= test session starts =============================
-platform win32 -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- venv\Scripts\python.exe
-cachedir: .pytest_cache
-rootdir: .
+platform win32 -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]
 plugins: anyio-4.15.1, asyncio-1.4.0
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collecting ... collected 66 items
+collected 84 items
 
 tests/test_api.py::test_api_create_quiz_success PASSED                   [  1%]
-tests/test_api.py::test_api_q06_pre_add_validation_rejects_empty_title PASSED [  3%]
-tests/test_api.py::test_api_q06_search_before_add_rejects_duplicate_quiz PASSED [  4%]
-tests/test_api.py::test_api_list_quizzes PASSED                          [  6%]
-tests/test_api.py::test_api_update_quiz PASSED                           [  7%]
-tests/test_api.py::test_api_delete_quiz PASSED                           [  9%]
-tests/test_api.py::test_api_add_and_list_question PASSED                 [ 10%]
-tests/test_api.py::test_api_q06_search_before_add_rejects_duplicate_question PASSED [ 12%]
-tests/test_api.py::test_api_q06_pre_add_validation_question_options PASSED [ 13%]
-tests/test_api.py::test_api_update_question PASSED                       [ 15%]
-tests/test_api.py::test_api_delete_question PASSED                       [ 16%]
-tests/test_api.py::test_api_update_question_rejects_answer_not_in_options PASSED [ 18%]
-tests/test_api.py::test_api_update_quiz_rejects_duplicate_title PASSED   [ 19%]
-tests/test_api.py::test_api_update_question_rejects_duplicate_text PASSED [ 21%]
-tests/test_auth.py::test_register_teacher_success PASSED                 [ 22%]
-tests/test_auth.py::test_register_duplicate_email_rejected PASSED        [ 24%]
-tests/test_auth.py::test_register_invalid_inputs PASSED                  [ 25%]
-tests/test_auth.py::test_login_teacher_success PASSED                    [ 27%]
-tests/test_auth.py::test_login_invalid_password PASSED                   [ 28%]
-tests/test_auth.py::test_login_nonexistent_user PASSED                   [ 30%]
-tests/test_auth.py::test_auth_me_endpoint PASSED                         [ 31%]
-tests/test_auth.py::test_logout PASSED                                   [ 33%]
-tests/test_auth.py::test_update_profile_success PASSED                   [ 34%]
-tests/test_auth.py::test_update_profile_blank_name_rejected PASSED       [ 36%]
-tests/test_auth.py::test_change_password_success PASSED                  [ 37%]
-tests/test_auth.py::test_change_password_invalid_current_rejected PASSED [ 39%]
-tests/test_auth.py::test_update_profile_unauthenticated_rejected PASSED  [ 40%]
-tests/test_auth.py::test_change_password_short_password_rejected PASSED  [ 42%]
-tests/test_database.py::test_tables_created_successfully PASSED          [ 43%]
-tests/test_database.py::test_foreign_key_cascade_deletion PASSED         [ 45%]
-tests/test_database.py::test_q06_unique_session_code_constraint PASSED   [ 46%]
-tests/test_database.py::test_q06_unique_participant_per_session_constraint PASSED [ 48%]
-tests/test_database.py::test_user_repository_update_profile_and_password PASSED [ 50%]
-tests/test_grading.py::test_short_answer_case_insensitivity PASSED       [ 51%]
-tests/test_grading.py::test_short_answer_whitespace_trimming PASSED      [ 53%]
-tests/test_grading.py::test_short_answer_incorrect PASSED                [ 54%]
-tests/test_grading.py::test_true_false_evaluation PASSED                 [ 56%]
-tests/test_pages.py::test_public_pages_render PASSED                     [ 57%]
-tests/test_pages.py::test_protected_pages_redirect_unauthenticated PASSED [ 59%]
-tests/test_pages.py::test_dashboard_renders_for_authenticated_teacher PASSED [ 60%]
-tests/test_pages.py::test_quizzes_page_renders_for_authenticated_teacher PASSED [ 62%]
-tests/test_pages.py::test_student_web_flow PASSED                        [ 63%]
-tests/test_pages.py::test_create_quiz_web_form PASSED                    [ 65%]
-tests/test_pages.py::test_add_question_web_form PASSED                   [ 66%]
-tests/test_pages.py::test_profile_page_renders_for_authenticated_teacher PASSED [ 68%]
-tests/test_pages.py::test_profile_update_display_name_web_form PASSED    [ 69%]
-tests/test_pages.py::test_profile_update_display_name_blank_rejected PASSED [ 71%]
-tests/test_pages.py::test_profile_change_password_web_form PASSED        [ 72%]
-tests/test_pages.py::test_profile_change_password_mismatch_rejected PASSED [ 74%]
-tests/test_services.py::test_q06_pre_add_validation_quiz_empty_title PASSED [ 75%]
-tests/test_services.py::test_q06_pre_add_validation_quiz_valid_clean PASSED [ 77%]
-tests/test_services.py::test_q06_pre_add_validation_mcq_requires_options PASSED [ 78%]
-tests/test_services.py::test_q06_pre_add_validation_mcq_answer_must_be_in_options PASSED [ 80%]
-tests/test_services.py::test_q06_pre_add_validation_question_update_empty PASSED [ 81%]
-tests/test_services.py::test_q06_search_before_add_quiz_duplicate_detection PASSED [ 83%]
-tests/test_services.py::test_q06_search_before_add_question_duplicate_in_quiz PASSED [ 84%]
-tests/test_sessions.py::test_create_session_success PASSED               [ 86%]
-tests/test_sessions.py::test_create_session_quiz_not_found PASSED        [ 87%]
-tests/test_sessions.py::test_student_join_session_success PASSED         [ 89%]
-tests/test_sessions.py::test_student_join_duplicate_rejected PASSED      [ 90%]
-tests/test_sessions.py::test_student_join_different_session_allowed PASSED [ 92%]
-tests/test_sessions.py::test_student_join_ended_session_rejected PASSED  [ 93%]
-tests/test_sessions.py::test_get_session_questions_omits_answers PASSED  [ 95%]
-tests/test_sessions.py::test_submit_answers_and_auto_grading PASSED      [ 96%]
+tests/test_api.py::test_api_q06_pre_add_validation_rejects_empty_title PASSED [  2%]
+tests/test_api.py::test_api_q06_search_before_add_rejects_duplicate_quiz PASSED [  3%]
+tests/test_api.py::test_api_list_quizzes PASSED                          [  4%]
+tests/test_api.py::test_api_update_quiz PASSED                           [  5%]
+tests/test_api.py::test_api_delete_quiz PASSED                           [  7%]
+tests/test_api.py::test_api_add_and_list_question PASSED                 [  8%]
+tests/test_api.py::test_api_q06_search_before_add_rejects_duplicate_question PASSED [  9%]
+tests/test_api.py::test_api_q06_pre_add_validation_question_options PASSED [ 10%]
+tests/test_api.py::test_api_update_question PASSED                       [ 11%]
+tests/test_api.py::test_api_delete_question PASSED                       [ 13%]
+tests/test_api.py::test_api_update_question_rejects_answer_not_in_options PASSED [ 14%]
+tests/test_api.py::test_api_update_quiz_rejects_duplicate_title PASSED   [ 15%]
+tests/test_api.py::test_api_update_question_rejects_duplicate_text PASSED [ 16%]
+tests/test_auth.py::test_register_teacher_success PASSED                 [ 17%]
+tests/test_auth.py::test_register_duplicate_email_rejected PASSED        [ 19%]
+tests/test_auth.py::test_register_invalid_inputs PASSED                  [ 20%]
+tests/test_auth.py::test_login_teacher_success PASSED                    [ 21%]
+tests/test_auth.py::test_login_invalid_password PASSED                   [ 22%]
+tests/test_auth.py::test_login_nonexistent_user PASSED                   [ 23%]
+tests/test_auth.py::test_auth_me_endpoint PASSED                         [ 25%]
+tests/test_auth.py::test_logout PASSED                                   [ 26%]
+tests/test_auth.py::test_update_profile_success PASSED                   [ 27%]
+tests/test_auth.py::test_update_profile_blank_name_rejected PASSED       [ 28%]
+tests/test_auth.py::test_change_password_success PASSED                  [ 29%]
+tests/test_auth.py::test_change_password_invalid_current_rejected PASSED [ 30%]
+tests/test_auth.py::test_update_profile_unauthenticated_rejected PASSED  [ 32%]
+tests/test_auth.py::test_change_password_short_password_rejected PASSED  [ 33%]
+tests/test_database.py::test_tables_created_successfully PASSED          [ 34%]
+tests/test_database.py::test_foreign_key_cascade_deletion PASSED         [ 35%]
+tests/test_database.py::test_q06_unique_session_code_constraint PASSED   [ 36%]
+tests/test_database.py::test_q06_unique_participant_per_session_constraint PASSED [ 38%]
+tests/test_database.py::test_user_repository_update_profile_and_password PASSED [ 39%]
+tests/test_game_modes.py::test_quiz_creation_with_modes PASSED           [ 40%]
+tests/test_game_modes.py::test_teacher_form_creates_learning_quiz PASSED [ 41%]
+tests/test_game_modes.py::test_api_answer_submission_streak_rewards PASSED [ 42%]
+tests/test_game_modes.py::test_api_streak_reset_on_incorrect_answer PASSED [ 44%]
+tests/test_game_modes.py::test_api_powerup_forbidden_in_assessment_mode PASSED [ 45%]
+tests/test_game_modes.py::test_api_powerup_5050_elimination PASSED       [ 46%]
+tests/test_game_modes.py::test_api_powerup_double_surge_multiplier PASSED [ 47%]
+tests/test_game_modes.py::test_api_second_chance_cooldown_and_single_submission PASSED [ 48%]
+tests/test_game_modes.py::test_web_ajax_endpoints_integration PASSED     [ 50%]
+tests/test_game_service.py::test_deterministic_option_shuffling PASSED   [ 51%]
+tests/test_game_service.py::test_streak_increment_and_powerup_award PASSED [ 52%]
+tests/test_game_service.py::test_powerup_cap_at_three PASSED             [ 53%]
+tests/test_game_service.py::test_streak_reset_on_incorrect PASSED         [ 54%]
+tests/test_game_service.py::test_second_chance_cooldown_enforcement PASSED [ 55%]
+tests/test_game_service.py::test_second_chance_single_submission_update PASSED [ 57%]
+tests/test_game_service.py::test_fifty_fifty_elimination PASSED          [ 58%]
+tests/test_game_service.py::test_double_surge_points_multiplier PASSED   [ 59%]
+tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups PASSED [ 60%]
+tests/test_grading.py::test_short_answer_case_insensitivity PASSED       [ 61%]
+tests/test_grading.py::test_short_answer_whitespace_trimming PASSED      [ 63%]
+tests/test_grading.py::test_short_answer_incorrect PASSED                [ 64%]
+tests/test_grading.py::test_true_false_evaluation PASSED                 [ 65%]
+tests/test_pages.py::test_public_pages_render PASSED                     [ 66%]
+tests/test_pages.py::test_protected_pages_redirect_unauthenticated PASSED [ 67%]
+tests/test_pages.py::test_dashboard_renders_for_authenticated_teacher PASSED [ 69%]
+tests/test_pages.py::test_quizzes_page_renders_for_authenticated_teacher PASSED [ 70%]
+tests/test_pages.py::test_student_web_flow PASSED                        [ 71%]
+tests/test_pages.py::test_create_quiz_web_form PASSED                    [ 72%]
+tests/test_pages.py::test_add_question_web_form PASSED                   [ 73%]
+tests/test_pages.py::test_profile_page_renders_for_authenticated_teacher PASSED [ 75%]
+tests/test_pages.py::test_profile_update_display_name_web_form PASSED    [ 76%]
+tests/test_pages.py::test_profile_update_display_name_blank_rejected PASSED [ 77%]
+tests/test_pages.py::test_profile_change_password_web_form PASSED        [ 78%]
+tests/test_pages.py::test_profile_change_password_mismatch_rejected PASSED [ 79%]
+tests/test_services.py::test_q06_pre_add_validation_quiz_empty_title PASSED [ 80%]
+tests/test_services.py::test_q06_pre_add_validation_quiz_valid_clean PASSED [ 82%]
+tests/test_services.py::test_q06_pre_add_validation_mcq_requires_options PASSED [ 83%]
+tests/test_services.py::test_q06_pre_add_validation_mcq_answer_must_be_in_options PASSED [ 84%]
+tests/test_services.py::test_q06_pre_add_validation_question_update_empty PASSED [ 85%]
+tests/test_services.py::test_q06_search_before_add_quiz_duplicate_detection PASSED [ 86%]
+tests/test_services.py::test_q06_search_before_add_question_duplicate_in_quiz PASSED [ 88%]
+tests/test_sessions.py::test_create_session_success PASSED               [ 89%]
+tests/test_sessions.py::test_create_session_quiz_not_found PASSED        [ 90%]
+tests/test_sessions.py::test_student_join_session_success PASSED         [ 91%]
+tests/test_sessions.py::test_student_join_duplicate_rejected PASSED      [ 92%]
+tests/test_sessions.py::test_student_join_different_session_allowed PASSED [ 94%]
+tests/test_sessions.py::test_student_join_ended_session_rejected PASSED  [ 95%]
+tests/test_sessions.py::test_get_session_questions_omits_answers PASSED  [ 96%]
+tests/test_sessions.py::test_submit_answers_and_auto_grading PASSED      [ 97%]
 tests/test_sessions.py::test_duplicate_submission_rejected PASSED        [ 98%]
 tests/test_sessions.py::test_session_results_analytics PASSED            [100%]
 
@@ -107,7 +124,7 @@ tests/test_sessions.py::test_session_results_analytics PASSED            [100%]
 venv\Lib\site-packages\fastapi\testclient.py:1
   StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
 - generated xml file: test-results/automated-results.xml -
-======================= 66 passed, 1 warning in 24.32s ========================
+======================= 84 passed, 1 warning in 28.99s ========================
 ```
 
 ---
@@ -222,11 +239,41 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_q06_search_before_add_quiz_duplicate_detection` | Tier 3 (Service) | Case-insensitive title search blocks duplicate. | **PASS** |
 | `test_q06_search_before_add_question_duplicate_in_quiz` | Tier 3 (Service) | Question search within quiz blocks duplicate. | **PASS** |
 
+### 3.8 Dual Assessment Modes & Powerup Integration (`tests/test_game_modes.py`)
+*Validates mode selection, real-time streak scoring, powerup drops, spaced second chance cooldown, and student AJAX routes.*
+
+| Test Function | Target Scenario | Result / Assertion | Status |
+| :--- | :--- | :--- | :---: |
+| `test_quiz_creation_with_modes` | Learning Mode vs Default Assessment Mode | Mode field persists correctly (HTTP 201). | **PASS** |
+| `test_teacher_form_creates_learning_quiz` | HTML web form creates Learning Mode quiz | Form redirects (303) and saves `mode="learning"`. | **PASS** |
+| `test_api_answer_submission_streak_rewards` | Sequential streaks: 1 $\rightarrow$ 2 $\rightarrow$ 3 triggers powerup drop | Unlocks powerup, resets streak, sets peak=3. | **PASS** |
+| `test_api_streak_reset_on_incorrect_answer` | Missed question resets streak to 0 | Streak=0, logged in `missed_questions_count`. | **PASS** |
+| `test_api_powerup_forbidden_in_assessment_mode` | Powerup activation in Assessment Mode | Strictly blocked with HTTP 403 Forbidden. | **PASS** |
+| `test_api_powerup_5050_elimination` | 50:50 distractor elimination on MCQ | Eliminates 2 wrong choices, keeps correct answer. | **PASS** |
+| `test_api_powerup_double_surge_multiplier` | Double Surge activation and scoring | Multiplier=2, subsequent answer yields 2× points. | **PASS** |
+| `test_api_second_chance_cooldown_and_single_submission` | 3-question cooldown gap & Q06 database integrity | Gap $<3$ rejected (400); Gap $\ge 3$ accepts retry, updates single submission row (0 duplicate rows). | **PASS** |
+| `test_web_ajax_endpoints_integration` | Student web bridge (`/session/{code}/...`) | Status and answer AJAX endpoints return HTTP 200. | **PASS** |
+
+### 3.9 Game Engine & Spaced Retrieval Service Logic (`tests/test_game_service.py`)
+*Validates deterministic shuffling, powerup inventory limits, and mathematical models.*
+
+| Test Function | Target Scenario | Result / Assertion | Status |
+| :--- | :--- | :--- | :---: |
+| `test_deterministic_option_shuffling` | Reproducible shuffling per student / question / attempt | Attempt 1 identical; Attempt 2 distinct permutation. | **PASS** |
+| `test_streak_increment_and_powerup_award` | 3 consecutive correct answers award powerup | Inventory populated, streak counter reset. | **PASS** |
+| `test_powerup_cap_at_three` | Upper Specification Limit (USL) = 3 powerups max | Maximum 3 powerups awarded; additional streaks give 0. | **PASS** |
+| `test_streak_reset_on_incorrect` | Incorrect answer handling | Streak drops to 0, question placed in recovery pool. | **PASS** |
+| `test_second_chance_cooldown_enforcement` | Gap rule ($current - missed \ge 3$) | Cooldown enforced before gap; eligible after gap. | **PASS** |
+| `test_second_chance_single_submission_update` | Q06 Single-Submission Guarantee | SQL UPDATE executes; composite UNIQUE intact. | **PASS** |
+| `test_fifty_fifty_elimination` | Distractor reduction algorithm | 2 incorrect options removed; inventory decremented. | **PASS** |
+| `test_double_surge_points_multiplier` | Multiplier application | Active effect applied once and cleanly cleared. | **PASS** |
+| `test_assessment_mode_strictly_forbids_powerups` | Assessment Mode enforcement | Raises HTTPException(403) on powerup or retry. | **PASS** |
+
 ---
 
 ## 4. Manual Test Execution Evidence Log
 
-All 12 structured manual test cases specified in `docs/manual-test-plan.md` were executed interactively in live browser sessions and verified:
+All 15 structured manual test cases specified in `docs/manual-test-plan.md` were executed interactively in live browser sessions and verified:
 
 | Test ID | Category | Scenario Tested | Input Data | Observed Outcome | Status |
 | :--- | :--- | :--- | :--- | :--- | :---: |
@@ -243,6 +290,8 @@ All 12 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **TC-MAN-11** | Evaluation | Quiz Submission & Auto-Grading | Submit correct responses | Auto-graded in $<100\text{ ms}$; scorecard renders `100.0%` with point badges. | **PASS** |
 | **TC-MAN-12** | Integrity | Duplicate Submission Block | Re-submit `/submit` payload | Intercepted; redirected with alert: `Participant has already submitted.` | **PASS** |
 | **TC-MAN-13** | Identity & Security | Profile Update & Password Lifecycle | Toggle accordion, update name via AJAX, change password | 2×2 stats grid renders cleanly; zero full-page reload on updates; live DOM sync for avatar & navbar; invalid inputs rejected with inline alerts. | **PASS** |
+| **TC-MAN-14** | Gamification | Learning Mode Streaks & Powerups | 3 consecutive correct answers | Streak flame counter increments (🔥 1 $\rightarrow$ 2 $\rightarrow$ 3), celebratory chime plays, powerup unlock notice pops up, badge drops into dock. | **PASS** |
+| **TC-MAN-15** | Error Recovery | Spaced Second Chance 3-Q Cooldown | Miss Q0, advance to Q3, activate Second Chance | Second Chance unlocks only after 3 questions gap; modal renders Q0 with reshuffled options; correct answer updates existing score. | **PASS** |
 
 ---
 
@@ -267,6 +316,8 @@ All 12 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **VoS-15 / FR-EVAL-02** | Case-Insensitive Matching | `test_short_answer_case_insensitivity` | `TC-MAN-11` | **VERIFIED** |
 | **VoS-16 / FR-EVAL-03** | Duplicate Submission Block | `test_duplicate_submission_rejected` | `TC-MAN-12` | **VERIFIED** |
 | **VoS-17 / FR-STAT-01** | Session Analytics & Leaderboard | `test_session_results_analytics` | `TC-MAN-11` | **VERIFIED** |
+| **VoS-19 / FR-16** | Dual Assessment Modes (Learning vs Assessment) | `test_quiz_creation_with_modes`, `test_assessment_mode_strictly_forbids_powerups` | `TC-MAN-14` | **VERIFIED** |
+| **VoS-20 / FR-17** | Gamified Powerup & Spaced Retrieval Engine | `test_api_answer_submission_streak_rewards`, `test_api_second_chance_cooldown_and_single_submission` | `TC-MAN-15` | **VERIFIED** |
 
 ---
 

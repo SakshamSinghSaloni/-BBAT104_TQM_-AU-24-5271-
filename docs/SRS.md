@@ -126,6 +126,8 @@ flowchart TD
 | **FR-13** | **View Performance Results:** Students immediately receive their final score, total points, and answer evaluations upon concluding the quiz. | `VoS-07` (SH-02) | Should | Reviews 2–3 |
 | **FR-14** | **Instructor Session Summary:** Instructors can view participant rosters, individual scores, and class aggregate statistics. | `VoS-04` (SH-01) | Could | Reviews 3–4 |
 | **FR-15** | **Instructor Profile & Account Management:** Instructors can view account details, member-since date, and teaching impact metrics, update their display name with Tier 2 validation, and securely change their account password. | `VoS-18` (SH-01) | Should | Review 4 |
+| **FR-16** | **Dual Assessment Modes:** Instructors configure quizzes in either **Assessment Mode** (summative proctored exam, randomized option shuffling, batch submission, zero powerups) or **Learning Mode** (interactive formative runner with real-time feedback, streak progression, powerups, and spaced retrieval recovery). | `VoS-19` (SH-01, SH-02) | Must | Review 4 |
+| **FR-17** | **Gamified Powerup & Spaced Retrieval Engine:** In Learning Mode, students earn powerups for every 3 consecutive correct answers up to a maximum cap of 3 powerups. Powerups include `50:50` (eliminates 2 distractors), `Double Surge` (2× multiplier), and `Second Chance` (spaced retry for missed questions after a 3-question cooldown gap, with reshuffled options and in-place SQL update preserving Q06 single-submission integrity). | `VoS-20` (SH-02) | Must | Review 4 |
 
 ### 3.4 Q06 Quality Goal Requirements (Reduce Duplicate Entries)
 
@@ -149,15 +151,15 @@ flowchart TD
 | **NFR-05** | **Concurrency & Scalability** | System architecture supports concurrent student submissions during live exam sessions without table/file locking or deadlocks. | `VoS-15` (SH-06) | Must |
 | **NFR-06** | **Schema Versioning** | Database DDL is versioned and automated via migration scripts (Alembic). Zero manual un-tracked schema alterations. | `VoS-16` (SH-06) | Must |
 | **NFR-07** | **Observability** | `GET /` serves as a health probe returning HTTP 200 with service metadata and documentation links in $< 50\text{ms}$. | `VoS-17` (SH-06) | Must |
-| **NFR-08** | **Testability & Velocity** | Comprehensive automated test suite executes across unit, integration, and UI layers with $100\%$ pass rate (66 automated tests + 13 manual scenarios). | `VoS-10` (SH-03) | Must |
+| **NFR-08** | **Testability & Velocity** | Comprehensive automated test suite executes across unit, integration, and UI layers with $100\%$ pass rate (84 automated tests + 15 manual scenarios). | `VoS-10` (SH-03) | Must |
 
 ---
 
 ## 5. External Interface Requirements
 
 ### 5.1 User Interfaces (Web Application)
-- **Teacher Workspace:** Responsive browser views for managing quizzes, authoring questions, and monitoring results. Deletion actions incorporate browser-level confirmation modals (`VoS-03`).
-- **Student Assessment Portal:** Minimalist, high-focus interface for joining sessions via code, answering questions sequentially, and viewing graded scorecards.
+- **Teacher Workspace:** Responsive browser views for managing quizzes, authoring questions, selecting assessment modes (Assessment Mode vs Learning Mode), and monitoring real-time leaderboards and item-level accuracy. Deletion actions incorporate browser-level confirmation modals (`VoS-03`).
+- **Student Assessment Portal:** Minimalist, high-focus interface for joining sessions via code, answering questions sequentially (Learning Mode stepper with streak counters and powerups) or in batch (proctored Assessment Mode), and viewing graded scorecards.
 
 ### 5.2 Software Interfaces
 - **FastAPI Framework:** Serves RESTful endpoints (`/api/*`) and Jinja2-templated HTML views.
@@ -168,14 +170,14 @@ flowchart TD
 
 ## 6. Data Model & Integrity Constraints
 
-| Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 1) |
-| :--- | :--- | :--- | :--- |
-| `users` | `id` (INTEGER PK AUTO) | None | `email` (TEXT UNIQUE NOT NULL) |
-| `quizzes` | `id` (INTEGER PK AUTO) | None | `title` (TEXT UNIQUE NOT NULL) |
-| `questions` | `id` (INTEGER PK AUTO) | `quiz_id` $\rightarrow$ `quizzes(id)` ON DELETE CASCADE | `CONSTRAINT uq_quiz_question_text UNIQUE (quiz_id, question_text)` |
-| `sessions` | `id` (INTEGER PK AUTO) | `quiz_id` $\rightarrow$ `quizzes(id)` ON DELETE CASCADE | `session_code` (TEXT UNIQUE NOT NULL) |
-| `participants`| `id` (INTEGER PK AUTO) | `session_id` $\rightarrow$ `sessions(id)` ON DELETE CASCADE | `CONSTRAINT uq_session_participant UNIQUE (session_id, student_identifier)` |
-| `submissions` | `id` (INTEGER PK AUTO) | `participant_id` $\rightarrow$ `participants(id)` ON DELETE CASCADE<br>`question_id` $\rightarrow$ `questions(id)` ON DELETE CASCADE | `CONSTRAINT uq_participant_question UNIQUE (participant_id, question_id)` |
+| Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 1) | Key Columns & Modifiers |
+| :--- | :--- | :--- | :--- | :--- |
+| `users` | `id` (INTEGER PK AUTO) | None | `email` (TEXT UNIQUE NOT NULL) | `password_hash`, `name`, `role` |
+| `quizzes` | `id` (INTEGER PK AUTO) | None | `title` (TEXT UNIQUE NOT NULL) | `mode` (VARCHAR(32) DEFAULT 'assessment' NOT NULL) |
+| `questions` | `id` (INTEGER PK AUTO) | `quiz_id` $\rightarrow$ `quizzes(id)` ON DELETE CASCADE | `CONSTRAINT uq_quiz_question_text UNIQUE (quiz_id, question_text)` | `question_type`, `options_json`, `points` |
+| `sessions` | `id` (INTEGER PK AUTO) | `quiz_id` $\rightarrow$ `quizzes(id)` ON DELETE CASCADE | `session_code` (TEXT UNIQUE NOT NULL) | `status` ('active' / 'ended'), `started_at` |
+| `participants`| `id` (INTEGER PK AUTO) | `session_id` $\rightarrow$ `sessions(id)` ON DELETE CASCADE | `CONSTRAINT uq_session_participant UNIQUE (session_id, student_identifier)` | `game_state_json` (TEXT NULL) |
+| `submissions` | `id` (INTEGER PK AUTO) | `participant_id` $\rightarrow$ `participants(id)` ON DELETE CASCADE<br>`question_id` $\rightarrow$ `questions(id)` ON DELETE CASCADE | `CONSTRAINT uq_participant_question UNIQUE (participant_id, question_id)` | `answer_text`, `is_correct`, `points_awarded` |
 
 ---
 
@@ -194,7 +196,7 @@ This matrix establishes the complete TQM audit trail connecting each **Stakehold
 | **VoS-07** | SH-02 (Student) | `FR-13` | `backend/services/grading_service.py` | `test_grading.py` (all tests) | ✅ Verified |
 | **VoS-08** | SH-03 (Professor) | System Pipeline | `docs/` (`stakeholders.md` $\rightarrow$ `SRS.md`) | Stage-by-stage document audit | ✅ Verified |
 | **VoS-09** | SH-03 (Professor) | Defect Logging | `docs/testing.md`, `docs/defect-log.md` | JUnit XML report (`test-results/automated-results.xml`) + Defect Register | ✅ Verified |
-| **VoS-10** | SH-03 (Professor) | Q06 Coverage | `tests/` (66 automated test cases across 5 test modules) | `pytest tests/ -v` (100% pass rate, 66 passed in ~25s) | ✅ Verified |
+| **VoS-10** | SH-03 (Professor) | Q06 Coverage | `tests/` (84 automated test cases across 9 test modules) | `pytest tests/ -v` (100% pass rate, 84 passed in ~29s) | ✅ Verified |
 | **VoS-11** | SH-04 (University) | `NFR-01` | `backend/database.py` | `test_foreign_key_cascade_deletion` | ✅ Verified |
 | **VoS-12** | SH-04 (University) | `NFR-02` | `backend/models.py`, `backend/repositories/` | `test_tables_created_successfully` (schema inspection) | ✅ Verified |
 | **VoS-13** | SH-05 (Developer) | `NFR-04` | `backend/` (API $\rightarrow$ Service $\rightarrow$ Repo) | Codebase inspection (zero cross-tier leakage) | ✅ Verified |
@@ -203,3 +205,5 @@ This matrix establishes the complete TQM audit trail connecting each **Stakehold
 | **VoS-16** | SH-06 (SysAdmin) | `NFR-06` | `alembic/` | `alembic upgrade head` automated execution | ✅ Verified |
 | **VoS-17** | SH-06 (SysAdmin) | `NFR-07` | `backend/main.py` | `GET /` endpoint health check verification | ✅ Verified |
 | **VoS-18** | SH-01 (Teacher) | `FR-15` | `backend/api/auth.py`, `frontend/routes/teacher_routes.py` | `test_profile_page_renders_for_authenticated_teacher`, `TC-MAN-13` | ✅ Verified |
+| **VoS-19** | SH-01 (Teacher) | `FR-16` | `backend/api/quizzes.py`, `frontend/routes/teacher_routes.py` | `test_quiz_creation_with_modes`, `TC-MAN-14` | ✅ Verified |
+| **VoS-20** | SH-02 (Student) | `FR-17` | `backend/services/game_service.py`, `frontend/static/js/app.js` | `test_api_answer_submission_streak_rewards`, `TC-MAN-15` | ✅ Verified |

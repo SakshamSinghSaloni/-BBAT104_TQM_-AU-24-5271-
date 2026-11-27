@@ -145,7 +145,10 @@ The dashboard provides three primary views:
 2. In the **Create New Quiz** card:
    - **Quiz Title:** Enter a descriptive, distinct title (e.g., `Fundamentals of TQM Baseline Assessment`).
    - **Description:** Enter optional instructions, syllabus alignment, or duration expectations.
-3. Click **Create Quiz**.
+   - **Assessment Mode:** Choose between two operational modes:
+     - 📋 **Assessment Mode (Standard Summative):** Strictly proctored exam with randomized option orders per student, single batch submission, zero retries, and zero powerups.
+     - 🎓 **Learning Mode (Formative & Gamified):** Interactive question stepper with instant grading feedback, streak tracking (🔥), powerup drops every 3 correct answers, and Spaced Retrieval Second Chance error recovery.
+3. Click **+ Add Quiz**.
 
 > [!IMPORTANT]
 > **Q06 Tier 3 Defense in Action:** Quiz titles are case-insensitively verified. Attempting to create a quiz titled `fundamentals of tqm baseline assessment` when `Fundamentals of TQM Baseline Assessment` already exists will be intercepted by `QuizService` and rejected with an inline flash alert: *"A quiz with this title already exists. Please choose a distinct title."*
@@ -230,16 +233,27 @@ Students require zero software installations to participate. Any standard web br
 > **Q06 Tier 1 Duplicate Enrollment Block:** Each student roll number is strictly unique per assessment session. If a student attempts to join an active session using a roll number that has already registered, the server blocks entry with an HTTP 409 Conflict alert: *"A student with this roll number has already joined this session."*
 
 ### 3.2 Taking the Assessment
-Upon successful room entry, you are redirected to the assessment workspace (`/session/{code}/take?participant_id={id}`):
+Upon successful room entry, you are redirected to the assessment workspace (`/session/{code}/take?participant_id={id}`), tailored to the instructor's configured mode:
 
+#### 📋 Assessment Mode (Proctored Summative Exam):
 ![Take Assessment](../screenshots/08-take-quiz.png)
+- **Session Header:** Displays the assessment title, participant identity, and total question count.
+- **Randomized Option Shuffling:** Options are deterministically shuffled per participant and question to prevent adjacent copying while ensuring reproducible grading.
+- **Batch Submission with Poka-Yoke Modal:** Answer all questions and submit simultaneously with a confirmation dialog preventing accidental double-submissions.
 
-- **Session Info Bar:** Displays the assessment title, participant identity, and total point weight.
-- **Question Panels:** Each question is rendered in an isolated, legible card with point badges:
-  - **MCQ Questions:** Select one option from the radio choices.
-  - **True/False Questions:** Choose `True` or `False`.
-  - **Short Answer Questions:** Type your answer into the text input.
-- **Answer Integrity:** In compliance with security standards, correct answers and grading rubrics are completely omitted from client payloads during delivery.
+#### 🎓 Learning Mode (Interactive Gamified Stepper):
+- **Interactive Question Runner:** Answers are checked question-by-question with immediate grading feedback banners.
+- **Streak Flame Indicator (🔥):** Tracks consecutive correct answers (`Streak: X / 3`). An animated flame bump accompanies every correct response.
+- **Powerup Drops:** Reaching 3 consecutive correct answers triggers an automated powerup award (up to a hard cap of 3 powerups per student):
+  - **🎯 50:50:** Instantly strikes through and disables 2 incorrect distractors on the active question.
+  - **⚡ Double Surge:** Activates 2× points on the current question with a golden pulsing badge.
+  - **🛡️ Second Chance:** Unlocks error recovery for a previously missed question.
+- **Spaced Retrieval Second Chance:**
+  - *3-Question Cooldown:* To promote spaced cognitive retrieval, Second Chance cannot be used immediately after missing a question. It unlocks only when there is at least a 3-question gap (`current_index - missed_index >= 3`).
+  - *Deterministic Option Reshuffling:* When activated, options are reshuffled fresh (`attempt=2`).
+  - *Single-Submission Guarantee (Q06):* Correcting a retry updates the existing single `Submission` database row in place, resulting in strictly zero duplicate records.
+- **Final Redemption Round:** If a student reaches the end of the quiz with an unused Second Chance powerup and unretried missed questions, an end-of-quiz redemption card allows them to redeem a missed question before finalizing scores.
+- **Web Audio Synthesizer:** Synthesizes cheerful chimes for correct answers, low tones for incorrect responses, and celebratory arpeggios for powerup drops. An accessible toggle (`🔊 Sound ON` / `🔇 Sound OFF`) allows students to mute audio at any time.
 
 ### 3.3 Submitting Answers (Poka-Yoke Modal Confirmation)
 When you have answered all questions:
