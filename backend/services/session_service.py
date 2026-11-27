@@ -129,21 +129,31 @@ class SessionService:
             student_identifier=clean_id,
         )
 
-    def get_questions_for_student(self, session_code: str) -> List[Dict[str, Any]]:
+    def get_questions_for_student(
+        self, session_code: str, participant_id: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
         """
         Retrieve questions for the student's test-taking view.
         Omits 'correct_answer' to preserve assessment integrity.
+        Deterministically shuffles options per participant when participant_id is supplied.
         """
         session = self.get_session_by_code(session_code)
         questions = self.question_repo.list_by_quiz(session.quiz_id)
 
         clean_questions = []
         for q in questions:
+            raw_options = q.get("options")
+            if raw_options and participant_id is not None:
+                from backend.services.game_service import get_shuffled_options
+                shuffled_options = get_shuffled_options(raw_options, participant_id, q["id"])
+            else:
+                shuffled_options = raw_options
+
             clean_questions.append({
                 "id": q["id"],
                 "question_text": q["question_text"],
                 "question_type": q["question_type"],
-                "options": q.get("options"),
+                "options": shuffled_options,
                 "points": q["points"],
                 "order_index": q["order_index"],
             })

@@ -64,3 +64,27 @@ def auth_client(client):
     )
     assert login_resp.status_code == 200
     return client
+
+
+@pytest.fixture
+def db_session(tmp_path):
+    """Provides a standalone isolated SQLite db session for service-layer unit tests."""
+    test_db_file = tmp_path / "test_service.db"
+    test_engine = create_engine(
+        f"sqlite:///{test_db_file.as_posix()}",
+        connect_args={"check_same_thread": False},
+    )
+
+    @event.listens_for(test_engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON;")
+        cursor.close()
+
+    init_db(test_engine)
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
