@@ -31,8 +31,9 @@ def seed():
             print("Created teacher: teacher@university.edu / password123")
         else:
             teacher.name = "Prof. Alex Smith"
+            teacher.password_hash = hash_password("password123")
             db.commit()
-            print("Teacher updated to generic name.")
+            print("Teacher updated to generic name and default password.")
 
         # 2. Create Demo Quiz if not exists
         quiz = db.query(Quiz).filter(Quiz.title == "TQM Quality Fundamentals Midterm").first()

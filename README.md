@@ -179,12 +179,13 @@ pytest tests/ -v
 │       └── partials/                # Reusable flash alerts & Poka-Yoke modal
 ├── docs/
 │   ├── SRS.md                       # Software Requirements Specification (v2.0)
+│   ├── user-manual.md               # End-User Manual & Operating Guide (Instructor & Student)
 │   ├── stakeholders.md              # Formal Stakeholder Register (Stage 1)
 │   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (Stage 2)
 │   ├── architecture.md              # System Architecture Specification (v2.0)
 │   ├── database-design.md           # Entity-Relationship & Schema Spec (v2.0)
 │   ├── api-design.md                # REST API Specification (v2.0)
-│   ├── manual-test-plan.md          # 12 Structured Manual Test Cases (Stage 6)
+│   ├── manual-test-plan.md          # 13 Structured Manual Test Cases (Stage 6)
 │   ├── testing.md                   # Final Verification & QA Report (Stage 7)
 │   ├── defect-log.md                # Empirical Defect Register (IEEE 829 / ISO 9001)
 │   ├── scope.md                     # Review Phase Scope Boundaries
@@ -193,6 +194,10 @@ pytest tests/ -v
 │       ├── ADR-002-database-upgrade.md
 │       ├── ADR-003-web-pivot.md
 │       └── ADR-004-hybrid-auth.md
+├── screenshots/                     # 12 high-resolution UI evidence screenshots (1280×800)
+│   └── README.md                    # Visual evidence catalog & user journey mapping
+├── scripts/                         # Automation & testing utilities
+│   └── capture_screenshots.py       # Playwright UI screenshot automation
 ├── tqm/                             # Stage 8 TQM Quality Artefacts
 │   ├── README.md                    # Executive index & chart regeneration guide
 │   ├── fmea.md                      # AIAG/VDA FMEA Matrix (98.97% RPN reduction)
@@ -201,7 +206,7 @@ pytest tests/ -v
 │   ├── pareto_chart.png             # 300 DPI Publication-Grade Pareto Chart
 │   ├── fishbone.md                  # 6M Ishikawa Cause-and-Effect Analysis
 │   ├── ishikawa_fishbone.png        # 300 DPI Publication-Grade Fishbone Diagram
-│   ├── pdca.md                      # Deming PDCA Continuous Improvement Cycle
+│   ├── pdca.md                      # Deming PDCA Continuous Improvement Cycle (4 Kaizen Cycles)
 │   ├── generate_pareto.py           # SQC Pareto Chart Generator Script
 │   └── generate_fishbone.py         # SQC Fishbone Generator Script
 ├── requirements.txt                 # Python project dependencies
@@ -220,7 +225,56 @@ pytest tests/ -v
 
 ---
 
-## 7. Quality Assurance & Testing Summary
+## 7. Application Screenshots & Visual Evidence
+
+The system's user workflows, mistake-proofing mechanisms (Poka-Yoke), and Q06 anti-duplicate controls are captured below from the live application running in production configuration. Detailed technical walkthroughs are available in [docs/user-manual.md](docs/user-manual.md).
+
+### 7.1 Dual-Portal Landing & Authentication
+
+| Landing Portal (`/`) | Instructor Authentication (`/auth/login`) |
+|:---:|:---:|
+| ![Landing Page](screenshots/01-landing-page.png) | ![Instructor Login](screenshots/02-instructor-login.png) |
+| *Zero-friction public portal with clear path separation for instructors and students* | *Secure salted credential authentication issuing tamper-proof signed session cookies* |
+
+### 7.2 Instructor Authoring & Management Hub
+
+| Instructor Dashboard (`/dashboard`) | Quiz Library Management (`/quizzes`) |
+|:---:|:---:|
+| ![Dashboard](screenshots/03-dashboard.png) | ![Quiz Library](screenshots/04-quiz-library.png) |
+| *Real-time KPI metrics (Quizzes, Questions, Sessions, Participants) and session launchers* | *Assessment catalog protected by Search-Before-Add duplicate title detection* |
+
+| Question Authoring Suite (`/quizzes/{id}/questions`) |
+|:---:|
+| ![Question Editor](screenshots/05-question-editor.png) |
+| *Multi-format authoring (MCQ, True/False, Short Answer) with live option validation* |
+
+### 7.3 Session Operations & Student Participation Flow
+
+| Active Assessment Launch (`/sessions/{id}/results`) | Student Session Join (`/join`) |
+|:---:|:---:|
+| ![Session Launch](screenshots/06-session-launch.png) | ![Student Join](screenshots/07-student-join.png) |
+| *Session room monitor displaying 6-character PIN and participant tracking* | *Zero-login join portal enforcing composite unique participant enrollment* |
+
+| Live Assessment Interface (`/session/{code}/take`) |
+|:---:|
+| ![Take Quiz](screenshots/08-take-quiz.png) |
+| *Responsive test execution with clear option inputs and progress tracking* |
+
+### 7.4 Poka-Yoke Mistake-Proofing & Analytics
+
+| Poka-Yoke Submission Confirmation Modal | Q06 Duplicate Rejection (HTTP 409) |
+|:---:|:---:|
+| ![Poka-Yoke Modal](screenshots/09-poka-yoke-modal.png) | ![Duplicate Rejection Alert](screenshots/12-duplicate-rejection.png) |
+| *Tier 4 Poka-Yoke modal preventing accidental or premature submission* | *Tier 3 Search-Before-Add alert blocking duplicate submissions or duplicate joins* |
+
+| Student Performance Scorecard (`/session/{code}/results`) | Instructor Session Analytics (`/sessions/{id}/results`) |
+|:---:|:---:|
+| ![Scorecard](screenshots/10-scorecard.png) | ![Leaderboard Analytics](screenshots/11-leaderboard.png) |
+| *Instant student score breakdown, percentage, and question-level review* | *Ranked student leaderboard, completion timestamps, and item-wise accuracy* |
+
+---
+
+## 8. Quality Assurance & Testing Summary
 
 All **66 automated unit and integration tests** execute successfully with a **100% pass rate** in ~25 seconds:
 - **`tests/test_auth.py` (14 tests):** Validates teacher registration, duplicate email rejection (409), password hashing, login, authentication cookies, logout, profile name update, Tier 2 blank name rejection, password changes, unauthenticated profile update rejection (401), and short password rejection (422).
@@ -235,5 +289,5 @@ In addition, **13 structured manual test cases (`TC-MAN-01` to `TC-MAN-13`)** in
 
 ---
 
-## 8. Academic Integrity & TQM Compliance
+## 9. Academic Integrity & TQM Compliance
 Developed by **Saksham Singh Saloni (Roll No. AU-24-5271)** for **BBAT104 Fundamentals of Total Quality Management**. All architectural decisions, Voice of Stakeholder traceability, and empirical defect tracking are mapped directly to course rubrics.
