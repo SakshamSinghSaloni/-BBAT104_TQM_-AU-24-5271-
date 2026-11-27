@@ -23,17 +23,21 @@ class QuizRepository:
             "id": quiz.id,
             "title": quiz.title,
             "description": quiz.description,
+            "mode": getattr(quiz, "mode", "assessment") or "assessment",
             "created_at": quiz.created_at,
             "updated_at": quiz.updated_at,
             "question_count": q_count,
             "questions": [q.id for q in quiz.questions] if quiz.questions else [],
         }
 
-    def create(self, title: str, description: Optional[str] = None) -> Dict[str, Any]:
+    def create(
+        self, title: str, description: Optional[str] = None, mode: str = "assessment"
+    ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         quiz = Quiz(
             title=title.strip(),
             description=description.strip() if description else None,
+            mode=mode.strip().lower() if mode else "assessment",
             created_at=now,
             updated_at=now,
         )
@@ -62,7 +66,11 @@ class QuizRepository:
         return [self._to_dict(q) for q in quizzes]
 
     def update(
-        self, quiz_id: int, title: Optional[str] = None, description: Optional[str] = None
+        self,
+        quiz_id: int,
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        mode: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         quiz = self.db.get(Quiz, quiz_id)
         if not quiz:
@@ -72,6 +80,8 @@ class QuizRepository:
             quiz.title = title.strip()
         if description is not None:
             quiz.description = description.strip() if description else None
+        if mode is not None:
+            quiz.mode = mode.strip().lower()
 
         quiz.updated_at = datetime.now(timezone.utc).isoformat()
         self.db.commit()

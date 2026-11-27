@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # Supported question types
 QuestionType = Literal["mcq", "true_false", "short_answer"]
+QuizMode = Literal["assessment", "learning"]
 
 
 # ==========================================
@@ -26,6 +27,7 @@ class QuizCreate(BaseModel):
     """Payload for creating a new quiz."""
     title: str = Field(..., max_length=200, description="Title of the quiz")
     description: Optional[str] = Field(None, max_length=1000, description="Optional description")
+    mode: QuizMode = Field(default="assessment", description="Assessment vs Learning mode")
 
     @field_validator("title")
     @classmethod
@@ -48,6 +50,7 @@ class QuizUpdate(BaseModel):
     """Payload for modifying an existing quiz."""
     title: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = Field(None, max_length=1000)
+    mode: Optional[QuizMode] = Field(None, description="Assessment vs Learning mode")
 
     @field_validator("title")
     @classmethod
@@ -67,6 +70,7 @@ class QuizResponse(BaseModel):
     id: int
     title: str
     description: Optional[str] = None
+    mode: str = "assessment"
     question_count: int = 0
     created_at: str
     updated_at: str
@@ -259,6 +263,7 @@ class SessionResponse(BaseModel):
     started_at: str
     ended_at: Optional[str] = None
     quiz_title: Optional[str] = None
+    mode: str = "assessment"
     participant_count: int = 0
 
 
@@ -285,6 +290,7 @@ class ParticipantResponse(BaseModel):
     student_name: str
     student_identifier: str
     joined_at: str
+    game_state: Optional[dict] = None
 
 
 class AnswerSubmission(BaseModel):

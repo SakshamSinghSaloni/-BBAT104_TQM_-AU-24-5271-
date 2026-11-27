@@ -14,7 +14,9 @@ class QuizService:
     def __init__(self, db: Session | Any):
         self.repo = QuizRepository(db)
 
-    def create_quiz(self, title: str | Any, description: Optional[str] = None) -> Dict[str, Any]:
+    def create_quiz(
+        self, title: str | Any, description: Optional[str] = None, mode: str = "assessment"
+    ) -> Dict[str, Any]:
         """
         Create a new quiz record.
         Includes verification check to audit duplicate titles.
@@ -22,6 +24,7 @@ class QuizService:
         """
         if not isinstance(title, str) and hasattr(title, "title"):
             description = getattr(title, "description", description)
+            mode = getattr(title, "mode", mode)
             title = title.title
 
         # Duplicate Prevention check
@@ -31,7 +34,7 @@ class QuizService:
                 f"A quiz with title '{title}' already exists (Quiz #{existing[0]['id']}). Duplicate quizzes are not allowed."
             )
 
-        return self.repo.create(title=title, description=description)
+        return self.repo.create(title=title, description=description, mode=mode)
 
     def get_quiz(self, quiz_id: int) -> Optional[Dict[str, Any]]:
         return self.repo.get_by_id(quiz_id)
@@ -40,7 +43,11 @@ class QuizService:
         return self.repo.list_all()
 
     def update_quiz(
-        self, quiz_id: int, title: Optional[str] = None, description: Optional[str] = None
+        self,
+        quiz_id: int,
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        mode: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         # Verify quiz exists
         existing = self.repo.get_by_id(quiz_id)
@@ -55,7 +62,7 @@ class QuizService:
                     f"A quiz with title '{title}' already exists (Quiz #{duplicates[0]['id']}). Duplicate quizzes are not allowed."
                 )
 
-        return self.repo.update(quiz_id, title=title, description=description)
+        return self.repo.update(quiz_id, title=title, description=description, mode=mode)
 
     def delete_quiz(self, quiz_id: int) -> bool:
         return self.repo.delete(quiz_id)

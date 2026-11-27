@@ -58,6 +58,7 @@ class Quiz(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False, default="assessment")
     created_at: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -194,6 +195,23 @@ class Participant(Base):
         nullable=False,
         default=lambda: datetime.now(timezone.utc).isoformat(),
     )
+    game_state_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default=None)
+
+    @property
+    def game_state(self) -> Optional[dict]:
+        if self.game_state_json:
+            try:
+                return json.loads(self.game_state_json)
+            except Exception:
+                return None
+        return None
+
+    @game_state.setter
+    def game_state(self, val: Optional[dict]):
+        if val is not None:
+            self.game_state_json = json.dumps(val)
+        else:
+            self.game_state_json = None
 
     session: Mapped[Session] = relationship("Session", back_populates="participants")
     submissions: Mapped[List[Submission]] = relationship(
