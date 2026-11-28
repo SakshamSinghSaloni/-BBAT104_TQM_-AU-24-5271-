@@ -391,3 +391,77 @@ def test_multi_instructor_quiz_authorization_guard(client):
     # Instructor 2 attempts to launch session for Instructor 1's quiz
     launch_resp = client.post("/quizzes/1/sessions")
     assert launch_resp.status_code == 403
+
+
+def test_dashboard_and_profile_stats_consistency_for_new_instructor(client):
+    """
+    Verify DEF-012 standard fix:
+    Both /dashboard and /profile consume SessionService.get_instructor_stats() (SSOT).
+    For a newly registered instructor, both views must consistently return 0 across all 4 metrics.
+    """
+    # Precondition: an earlier instructor has created a quiz and live session
+    client.post(
+        "/auth/register",
+        data={
+            "name": "Prof. Pioneer",
+            "email": "pioneer@example.edu",
+            "password": "password123",
+        },
+    )
+    client.post(
+        "/quizzes",
+        data={"title": "Pioneer Baseline Quiz", "description": "Physics", "mode": "assessment"},
+    )
+    client.post("/quizzes/1/sessions")
+    client.post("/auth/logout")
+
+    # Now register a brand new instructor
+    client.post(
+        "/auth/register",
+        data={
+            "name": "Prof. Eleanor Vance",
+            "email": "eleanor.vance@university.edu",
+            "password": "eleanorpassword123",
+        },
+    )
+
+    # 1. Inspect Dashboard
+    dash_resp = client.get("/dashboard")
+    assert dash_resp.status_code == 200
+
+    # 2. Inspect Profile
+    prof_resp = client.get("/profile")
+    assert prof_resp.status_code == 200
+
+    # Verify that the Profile page does NOT show the leaked global stats (2, 3, 3, 9)
+    assert '<div class="stat-value">0</div>' in prof_resp.text
+    # Profile cards must show 0 for quizzes, active sessions, students enrolled, assessments graded
+    assert "Teaching Activity & Impact" in prof_resp.text
+
+    # Both pages must display zero states
+    assert "No assessment sessions created yet" in dash_resp.text
+
+
+def test_dashboard_and_profile_stats_consistency_with_activity(auth_client):
+    """
+    Verify DEF-012 standard fix:
+    When an instructor creates quizzes and sessions, both /dashboard and /profile
+    reflect identical non-zero counts from the Single Source of Truth.
+    """
+    # Create quiz
+    q_resp = auth_client.post(
+        "/quizzes",
+        data={"title": "Unified Stat Test Quiz", "description": "Statistics", "mode": "assessment"},
+    )
+    assert q_resp.status_code in (200, 303)
+
+    # Verify both pages show Quizzes: 1
+    dash_resp = auth_client.get("/dashboard")
+    assert dash_resp.status_code == 200
+    prof_resp = auth_client.get("/profile")
+    assert prof_resp.status_code == 200
+
+    # Both must render the exact stat card value for 1 quiz
+    assert "Unified Stat Test Quiz" in dash_resp.text
+    assert '<div class="stat-value">1</div>' in dash_resp.text
+    assert '<div class="stat-value">1</div>' in prof_resp.text

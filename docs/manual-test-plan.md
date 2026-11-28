@@ -91,12 +91,12 @@ flowchart TD
 - **Test Objective:** Verify asynchronous profile updates and progressive disclosure accordion.
 - **Preconditions:** Instructor is logged in; on `/profile`.
 - **Test Steps:**
-  1. Observe the 2×2 stats grid (Quizzes Authored, Active Sessions, Total Enrolled, Submissions Graded).
+  1. Observe the 2×2 stats grid (Quizzes Authored, Active Sessions, Total Enrolled, Submissions Graded) and confirm it precisely mirrors the Dashboard's Single Source of Truth metrics (`0 / 0 / 0 / 0` for a new instructor - DEF-012).
   2. Verify edit forms are cleanly collapsed by default.
   3. Click `✏️ Update Profile & Security` (accordion toggles open smoothly).
   4. Change Display Name to `Dr. Eleanor Vance` and click `Save Changes`.
   5. Attempt to change password with mismatched confirmations.
-- **Expected Outcome:** Name updates via AJAX without page reload; avatar circle and navbar pill update immediately to `Dr. Eleanor Vance`; mismatched passwords display inline red danger alert.
+- **Expected Outcome:** Teaching Activity metrics strictly mirror the instructor's dashboard metrics with zero cross-tenant leakage (DEF-012); Name updates via AJAX without page reload; avatar circle and navbar pill update immediately to `Dr. Eleanor Vance`; mismatched passwords display inline red danger alert.
 - **Quality Tier:** Tier 4 (UI Poka-Yoke) & Tier 2 (Input Validation).
 
 ---

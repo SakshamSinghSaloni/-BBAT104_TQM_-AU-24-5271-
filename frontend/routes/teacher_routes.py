@@ -63,19 +63,12 @@ def dashboard_page(
     user_id = current_user.id if current_user else None
     quizzes = quiz_service.list_quizzes(creator_id=user_id)
     sessions = session_service.list_sessions_by_creator(user_id) if user_id else []
-
-    total_quizzes = len(quizzes)
-    active_sessions = sum(1 for s in sessions if s.status == "active")
-    total_participants = sum(len(s.participants) for s in sessions)
-    total_submissions = sum(
-        sum(len(p.submissions) for p in s.participants) for s in sessions
-    )
-
-    stats = {
-        "total_quizzes": total_quizzes,
-        "active_sessions": active_sessions,
-        "total_participants": total_participants,
-        "total_submissions": total_submissions,
+    stats = session_service.get_instructor_stats(user_id) if user_id else {
+        "total_quizzes": 0,
+        "total_sessions": 0,
+        "active_sessions": 0,
+        "total_participants": 0,
+        "total_submissions": 0,
     }
 
     return templates.TemplateResponse(
@@ -413,8 +406,8 @@ def profile_page(
     if guard:
         return guard
 
-    auth_service = AuthService(db)
-    stats = auth_service.get_teacher_activity_stats(current_user.id)
+    session_service = SessionService(db)
+    stats = session_service.get_instructor_stats(current_user.id)
     return templates.TemplateResponse(
         request=request,
         name="profile.html",
@@ -439,10 +432,11 @@ def update_profile_form(
         return guard
 
     auth_service = AuthService(db)
+    session_service = SessionService(db)
     try:
         profile_in = UserProfileUpdate(name=name)
         updated_user = auth_service.update_profile(current_user.id, profile_in)
-        stats = auth_service.get_teacher_activity_stats(current_user.id)
+        stats = session_service.get_instructor_stats(current_user.id)
         return templates.TemplateResponse(
             request=request,
             name="profile.html",
@@ -459,7 +453,7 @@ def update_profile_form(
             err_msg = "; ".join(err.get("msg", str(err)) for err in e.errors())
         else:
             err_msg = e.detail if isinstance(e, HTTPException) else str(e)
-        stats = auth_service.get_teacher_activity_stats(current_user.id)
+        stats = session_service.get_instructor_stats(current_user.id)
         return templates.TemplateResponse(
             request=request,
             name="profile.html",
@@ -489,7 +483,8 @@ def change_password_form(
         return guard
 
     auth_service = AuthService(db)
-    stats = auth_service.get_teacher_activity_stats(current_user.id)
+    session_service = SessionService(db)
+    stats = session_service.get_instructor_stats(current_user.id)
 
     if new_password != confirm_password:
         return templates.TemplateResponse(

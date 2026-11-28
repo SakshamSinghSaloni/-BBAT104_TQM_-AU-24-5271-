@@ -9,7 +9,7 @@ import bcrypt
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from backend.db_models import Participant, Quiz, Session as QuizSession, Submission, User
+from backend.db_models import User
 from backend.models import UserCreate, UserProfileUpdate
 from backend.repositories.user_repo import UserRepository
 
@@ -110,18 +110,3 @@ class AuthService:
         new_hash = hash_password(new_pwd)
         self.repo.update_password(user_id, new_hash)
         return True
-
-    def get_teacher_activity_stats(self, user_id: int) -> dict:
-        """Compile activity and impact statistics for instructor dashboard and profile."""
-        total_quizzes = self.db.query(Quiz).count()
-        total_sessions = self.db.query(QuizSession).count()
-        active_sessions = self.db.query(QuizSession).filter(QuizSession.status == "active").count()
-        total_participants = self.db.query(Participant).count()
-        total_submissions = self.db.query(Submission).count()
-        return {
-            "total_quizzes": total_quizzes,
-            "total_sessions": total_sessions,
-            "active_sessions": active_sessions,
-            "total_participants": total_participants,
-            "total_submissions": total_submissions,
-        }

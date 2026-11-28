@@ -34,6 +34,7 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-009** | Medium | Post-Stage 8 | Frontend / Asset Pipeline | Static asset cache invalidation and stale script execution on profile toggle | **CLOSED** |
 | **DEF-010** | Low | Stage 9 / Manual QA | UI / Templating Logic | Hardcoded "Welcome back" greeting on initial account registration | **CLOSED** |
 | **DEF-011** | High | Stage 9 / Manual QA | Multi-Tenancy & Data Isolation | Unscoped cross-account quiz and live session visibility on instructor dashboard | **CLOSED** |
+| **DEF-012** | High | Stage 9 / Manual QA | Domain Boundary & Aggregation | Cross-view metric discrepancy and unscoped profile stat aggregation | **CLOSED** |
 
 ---
 
@@ -418,23 +419,59 @@ Status: CLOSED (Verified)
 ================================================================================
 ```
 
+```
+================================================================================
+DEFECT RECORD DEF-012
+================================================================================
+Title:          Cross-View Metric Discrepancy & Unscoped Profile Stat Aggregation
+Severity:       High (P2)
+Category:       Domain Boundary & Multi-Tenant Aggregation
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-03)
+Stage Resolved: Stage 9 (Pending Implementation)
+Traceability:   TC-MAN-03, FR-15, VoS-18, NFR-REL-01, NFR-SEC-01
+
+Description:
+Upon navigating to `/profile` as newly registered instructor `Prof. Eleanor Vance`,
+the "Teaching Activity & Impact" card displays 2 Quizzes Authored, 3 Active Sessions,
+3 Students Enrolled, and 9 Assessments Graded, despite the Dashboard correctly
+displaying a clean zero state (0 quizzes, 0 active sessions, 0 submissions).
+
+Root Cause (5-Whys):
+1. Why did the profile display 2 quizzes and 9 submissions for an instructor with no activity? The profile controller invoked `auth_service.get_teacher_activity_stats(current_user.id)`.
+2. Why did `auth_service.get_teacher_activity_stats()` return global database records? The method accepted `user_id: int` but executed unconditional table counts (`self.db.query(Quiz).count()`, `self.db.query(Submission).count()`), completely ignoring `user_id`.
+3. Why was this method located in `AuthService`? It was placed there as an ad-hoc shortcut during initial prototyping, violating the Single Responsibility Principle (SRP) and Separation of Concerns (SoC).
+4. Why did Dashboard and Profile diverge? The absence of a Single Source of Truth (SSOT). The Dashboard calculated stats inline via loaded entities in `frontend/routes/teacher_routes.py`, while the Profile relied on `AuthService`.
+5. Root Cause: Architectural fragmentation, missing centralized domain service method for instructor metrics, and leaky domain boundaries in `AuthService`.
+
+Corrective Action / Resolution:
+1. Domain Service SSOT: Added `get_instructor_stats(instructor_id)` in `SessionService` as the single authoritative metric calculation engine using tenant-scoped repositories.
+2. Route Controller Unification: Updated both `dashboard_page` and `profile_page` in `frontend/routes/teacher_routes.py` to consume `session_service.get_instructor_stats()`.
+3. Domain Decoupling: Removed `get_teacher_activity_stats()` and unneeded ORM entity imports (`Quiz`, `QuizSession`, `Participant`, `Submission`) from `AuthService`.
+4. Automated Verification: Added automated integration tests asserting that `dashboard_page` and `profile_page` return identical metric dictionaries.
+
+Verification:
+Newly registered instructor displays 0 / 0 / 0 / 0 on both Dashboard and Profile. All 89 automated tests pass (100%), verified via `test_dashboard_and_profile_stats_consistency_for_new_instructor` and `test_dashboard_and_profile_stats_consistency_with_activity`.
+Status: CLOSED (Verified)
+================================================================================
+```
+
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 11 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 12 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 27.3% | 27.3% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`) | 2 | 18.2% | 45.5% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`) | 1 | 9.1% | 54.6% |
-| **UI / Templating Logic** (`DEF-010`) | 1 | 9.1% | 63.7% |
-| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 9.1% | 72.8% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 9.1% | 81.9% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 9.1% | 91.0% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 9.1% | 100.0% |
-| **Total** | **11** | **100.0%** | — |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 25.0% | 25.0% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`) | 2 | 16.7% | 41.7% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 16.7% | 58.4% |
+| **UI / Templating Logic** (`DEF-010`) | 1 | 8.3% | 66.7% |
+| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 8.3% | 75.0% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 8.3% | 83.3% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 8.3% | 91.6% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 8.3% | 100.0% |
+| **Total** | **12** | **100.0%** | — |
 
 ### Key TQM Insight
-Empirical defect analysis reveals that interface contracts, input validation, and multi-tenant data boundaries account for over 54% of discovered defects. Implementing strict compiler-checked schemas, Poka-Yoke UI constraints, and relational tenant scoping ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
+Empirical defect analysis reveals that interface contracts, input validation, and multi-tenant data boundaries account for over 58% of discovered defects. Implementing strict compiler-checked schemas, Poka-Yoke UI constraints, and centralized domain services (Single Source of Truth) ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

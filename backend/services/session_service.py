@@ -90,6 +90,29 @@ class SessionService:
         """List sessions created by a specific instructor."""
         return self.session_repo.list_sessions_by_creator(creator_id)
 
+    def get_instructor_stats(self, instructor_id: int) -> Dict[str, int]:
+        """
+        Single Source of Truth (SSOT) for instructor activity & impact metrics.
+        Authoritatively computes statistics for both Instructor Dashboard and Profile views.
+        """
+        quizzes = self.quiz_repo.list_by_creator(instructor_id)
+        sessions = self.session_repo.list_sessions_by_creator(instructor_id)
+
+        total_quizzes = len(quizzes)
+        active_sessions = sum(1 for s in sessions if s.status == "active")
+        total_participants = sum(len(s.participants) for s in sessions)
+        total_submissions = sum(
+            sum(len(p.submissions) for p in s.participants) for s in sessions
+        )
+
+        return {
+            "total_quizzes": total_quizzes,
+            "total_sessions": len(sessions),
+            "active_sessions": active_sessions,
+            "total_participants": total_participants,
+            "total_submissions": total_submissions,
+        }
+
     def end_session(self, session_id: int) -> Session:
         """Terminate an active session."""
         session = self.session_repo.end_session(session_id)
