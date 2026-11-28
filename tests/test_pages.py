@@ -170,6 +170,34 @@ def test_join_form_duplicate_preserves_student_name_and_clears_id(client, auth_c
     assert 'autofocus' in html.split('id="student_identifier"')[1].split('>')[0]
 
 
+def test_session_results_page_renders_live_sync_monitor(auth_client):
+    """
+    Verify DEF-015: Active session results page renders live sync telemetry anchors.
+    Ensures that active session displays liveSyncStatus badge and sessionResultsMonitor data attributes.
+    """
+    # 1. Create a quiz and start a live session
+    quiz_resp = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Live Sync Telemetry Quiz", "description": "Verification for DEF-015."},
+    ).json()
+    sess_resp = auth_client.post("/api/sessions", json={"quiz_id": quiz_resp["id"]}).json()
+    session_id = sess_resp["id"]
+
+    # 2. View session analytics page
+    results_page = auth_client.get(f"/sessions/{session_id}/results")
+    assert results_page.status_code == 200
+    html = results_page.text
+
+    # 3. Assert live sync monitoring anchors exist
+    assert 'id="sessionResultsMonitor"' in html
+    assert f'data-session-id="{session_id}"' in html
+    assert 'data-session-status="active"' in html
+    assert 'id="liveSyncStatus"' in html
+    assert 'Live Sync (4s)' in html
+    assert 'id="statTotalParticipants"' in html
+    assert 'id="leaderboardContainer"' in html
+
+
 def test_create_quiz_web_form(auth_client):
     """Verify TC-MAN-04 and TC-MAN-05 web form quiz creation and duplicate rejection."""
     # 1. Successful quiz creation

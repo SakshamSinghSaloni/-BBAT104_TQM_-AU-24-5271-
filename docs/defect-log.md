@@ -37,6 +37,7 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-012** | High | Stage 9 / Manual QA | Domain Boundary & Aggregation | Cross-view metric discrepancy and unscoped profile stat aggregation | **CLOSED** |
 | **DEF-013** | High | Stage 9 / Manual QA | Data Validation & Collation | Case-variant and multi-whitespace title collision bypass on quiz creation | **CLOSED** |
 | **DEF-014** | Low | Stage 9 / Manual QA | Frontend / UX (Poka-Yoke) | Complete form state loss (cleared name) on duplicate student enrollment collision | **CLOSED** |
+| **DEF-015** | Medium | Stage 9 / Manual QA | UI / Real-Time Client Synchronization | Static session analytics requiring manual browser refresh to detect participant joins and submissions | **CLOSED** |
 
 ---
 
@@ -530,25 +531,65 @@ Verification:
 Verified via automated test `test_join_form_duplicate_preserves_student_name_and_clears_id`. When collision occurs, response contains `value="Marcus Vance"` and `autofocus` on `student_identifier`, while `value="ME-2024-001"` is absent.
 Status: CLOSED (Verified)
 ================================================================================
+
+================================================================================
+DEFECT RECORD DEF-015
+================================================================================
+Title:          Static Active Session Analytics Requiring Manual Browser Refresh
+Severity:       Medium (P3)
+Category:       UI / Real-Time Client Synchronization
+Stage Found:    Stage 9 (Manual QA Verification - Session Analytics)
+Stage Resolved: Stage 9
+Traceability:   FR-07, VoC (Instructor Live Monitoring), Muda of Overprocessing
+
+Description:
+During live session execution, when an instructor monitors the "Session Analytics &
+Leaderboard" screen (`/sessions/{id}/results`), the participant count and leaderboard
+table remained static. The instructor had to repeatedly press F5 to observe new students
+joining the session or submitting answers.
+
+Root Cause (5-Whys):
+1. Why did the participant counter not update? The page was rendered as a static Server-Side Rendered (SSR) HTML snapshot.
+2. Why was there no live communication? No client-side polling or streaming mechanism was attached to the active session view.
+3. Why was this problematic? In live classroom environments, the instructor needs real-time visibility into onboarding without manual interference (Muda of Overprocessing).
+4. Why was WebSockets or SSE not initially used? Standard SSR was chosen for simplicity, but active synchronous sessions require dynamic telemetry.
+5. Root Cause: Absence of an active-state background polling monitor on the instructor's session analytics interface.
+
+Corrective Action / Resolution:
+1. Dynamic DOM Anchors (`frontend/templates/sessions/results.html`):
+   Added structured data attributes (`data-session-id`, `data-session-status`, `data-quiz-mode`) and specific element IDs for all stat cards and leaderboard containers.
+2. Live REST Polling Monitor (`frontend/static/js/app.js`):
+   Implemented `initSessionResultsMonitor()` running a 4-second REST `fetch()` against `/api/sessions/{id}/results` when `status === 'active'`.
+3. Resource Optimization & Tab Visibility:
+   Configured `document.visibilityState` check to pause polling automatically when the tab is hidden/minimized.
+4. Future Kaizen Roadmap Note:
+   Identified Adaptive Polling ("Decay & Burst" backoff algorithm) as an explicit Kaizen candidate for high-scale multi-class deployments.
+5. Automated Verification (`tests/test_pages.py`):
+   Added `test_session_results_page_renders_live_sync_monitor` verifying live sync DOM anchors and badges.
+
+Verification:
+Verified via automated test `test_session_results_page_renders_live_sync_monitor`. Active session page renders `#sessionResultsMonitor`, `#liveSyncStatus`, and `#statTotalParticipants`.
+Status: CLOSED (Verified)
+================================================================================
 ```
 
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 14 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 15 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 21.4% | 21.4% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 21.4% | 42.8% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 14.3% | 57.1% |
-| **UI / Templating Logic & UX** (`DEF-010`, `DEF-014`) | 2 | 14.3% | 71.4% |
-| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 7.1% | 78.5% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 7.1% | 85.6% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 7.1% | 92.7% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 7.1% | 100.0% |
-| **Total** | **14** | **100.0%** | — |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 20.0% | 20.0% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 20.0% | 40.0% |
+| **UI / Real-Time Client Synchronization** (`DEF-010`, `DEF-014`, `DEF-015`) | 3 | 20.0% | 60.0% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 13.3% | 73.3% |
+| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 6.7% | 80.0% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 6.7% | 86.7% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 6.7% | 93.4% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 6.6% | 100.0% |
+| **Total** | **15** | **100.0%** | — |
 
 ### Key TQM Insight
-Empirical defect analysis reveals that interface contracts, input validation, and multi-tenant data boundaries account for over 57% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, and sticky form error recovery ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
+Empirical defect analysis reveals that interface contracts, input validation, and real-time client state account for 60% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, and active background telemetry ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

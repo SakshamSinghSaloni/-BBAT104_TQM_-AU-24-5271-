@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initQuestionTypeSwitcher();
   initProfileSettings();
   initLearningRunner();
+  initSessionResultsMonitor();
 });
 
 /**
@@ -1025,4 +1026,213 @@ function initLearningRunner() {
   // Initial load
   updateProgressBar();
   refreshGameStatus();
+}
+
+/**
+ * Live Session Results Auto-Monitor
+ * Performs a simple 4-second polling fetch against /api/sessions/{id}/results while session is active.
+ * Pauses automatically when tab is hidden (document.visibilityState === 'hidden') to conserve client resources.
+ * Future Kaizen: Upgrade to adaptive decay-and-burst polling when scaling up.
+ */
+function initSessionResultsMonitor() {
+  const monitor = document.getElementById('sessionResultsMonitor');
+  if (!monitor) return;
+
+  const sessionId = monitor.dataset.sessionId;
+  let sessionStatus = monitor.dataset.sessionStatus;
+  const quizMode = monitor.dataset.quizMode || 'assessment';
+  const sessionCode = monitor.dataset.sessionCode || '';
+
+  if (!sessionId || sessionStatus !== 'active') return;
+
+  const statParticipants = document.getElementById('statTotalParticipants');
+  const statSubmissions = document.getElementById('statTotalSubmissions');
+  const statAvg = document.getElementById('statAverageScore');
+  const statHigh = document.getElementById('statHighestScore');
+  const liveSyncBadge = document.getElementById('liveSyncStatus');
+  const statusBadge = document.getElementById('sessionStatusBadge');
+  const leaderboardContainer = document.getElementById('leaderboardContainer');
+  const questionStatsContainer = document.getElementById('questionStatsContainer');
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  async function pollResults() {
+    // Skip if page is not visible
+    if (document.visibilityState === 'hidden') return;
+
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/results`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 404) {
+          clearInterval(pollTimer);
+        }
+        return;
+      }
+
+      const data = await res.json();
+
+      // Update stat cards
+      if (statParticipants) statParticipants.textContent = data.total_participants;
+      if (statSubmissions) statSubmissions.textContent = data.total_submissions;
+      if (statAvg) {
+        statAvg.innerHTML = `${data.average_score} <span style="font-size: 1rem; color: var(--text-muted);">/ ${data.max_score}</span>`;
+      }
+      if (statHigh) {
+        statHigh.innerHTML = `${data.highest_score} <span style="font-size: 1rem; color: var(--text-muted);">/ ${data.max_score}</span>`;
+      }
+
+      // Update status if session ended remotely
+      if (data.status !== 'active') {
+        sessionStatus = data.status;
+        clearInterval(pollTimer);
+        if (liveSyncBadge) liveSyncBadge.style.display = 'none';
+        if (statusBadge) {
+          statusBadge.className = 'badge badge-ended';
+          statusBadge.textContent = 'ended';
+        }
+      }
+
+      // Update Leaderboard
+      if (leaderboardContainer) {
+        if (!data.leaderboard || data.leaderboard.length === 0) {
+          leaderboardContainer.innerHTML = `
+            <p id="leaderboardEmptyMsg" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+              No participants have joined this session yet. Share session code <code>${escapeHtml(sessionCode)}</code> with students!
+            </p>
+          `;
+        } else {
+          const isLearning = (data.quiz_mode || quizMode) === 'learning';
+          let rowsHtml = '';
+          data.leaderboard.forEach((p, idx) => {
+            let rankSymbol = `#${idx + 1}`;
+            if (p.has_submitted) {
+              if (idx === 0) rankSymbol = '🥇';
+              else if (idx === 1) rankSymbol = '🥈';
+              else if (idx === 2) rankSymbol = '🥉';
+            }
+
+            const pctColor = p.percentage >= 50 ? 'var(--success)' : 'var(--danger)';
+            const learningCols = isLearning ? `
+              <td><span class="badge badge-secondary">🔥 ${p.peak_streak || 0}</span></td>
+              <td><span class="badge badge-primary">${p.powerups_used || 0} used</span></td>
+              <td><span class="badge badge-warning">${p.retries || 0}</span></td>
+            ` : '';
+
+            const statusBadgeHtml = p.has_submitted
+              ? '<span class="badge badge-active">Submitted</span>'
+              : '<span class="badge badge-warning">In Progress</span>';
+
+            rowsHtml += `
+              <tr>
+                <td>${rankSymbol}</td>
+                <td><strong>${escapeHtml(p.student_name)}</strong></td>
+                <td><code>${escapeHtml(p.student_identifier)}</code></td>
+                <td><strong>${p.score}</strong> / ${p.max_score}</td>
+                <td>
+                  <span style="font-weight: 600; color: ${pctColor};">
+                    ${p.percentage}%
+                  </span>
+                </td>
+                ${learningCols}
+                <td>${statusBadgeHtml}</td>
+              </tr>
+            `;
+          });
+
+          const learningHeaders = isLearning ? `
+            <th>Peak Streak</th>
+            <th>Powerups</th>
+            <th>Retries</th>
+          ` : '';
+
+          leaderboardContainer.innerHTML = `
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 60px;">Rank</th>
+                    <th>Student Name</th>
+                    <th>Roll Number / ID</th>
+                    <th>Score</th>
+                    <th>Percentage</th>
+                    ${learningHeaders}
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="leaderboardTbody">
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+
+      // Update Question Stats if container exists
+      if (questionStatsContainer && data.question_stats) {
+        if (data.question_stats.length === 0) {
+          questionStatsContainer.innerHTML = `
+            <p id="questionStatsEmptyMsg" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+              No question data available.
+            </p>
+          `;
+        } else {
+          let qRows = '';
+          data.question_stats.forEach((q, idx) => {
+            const barColor = q.accuracy_rate >= 70 ? 'var(--success)' : (q.accuracy_rate >= 40 ? 'var(--warning)' : 'var(--danger)');
+            qRows += `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>${escapeHtml(q.question_text)}</td>
+                <td><span class="badge badge-secondary">${escapeHtml((q.question_type || '').toUpperCase())}</span></td>
+                <td>${q.correct_responses} / ${q.total_responses}</td>
+                <td>
+                  <div style="display: flex; align-items: center; gap: 0.6rem;">
+                    <div style="flex: 1; max-width: 120px; background: #e2e8f0; height: 8px; border-radius: 4px; overflow: hidden;">
+                      <div style="background: ${barColor}; height: 100%; width: ${q.accuracy_rate}%;"></div>
+                    </div>
+                    <span style="font-weight: 600; font-size: 0.85rem;">${q.accuracy_rate}%</span>
+                  </div>
+                </td>
+              </tr>
+            `;
+          });
+
+          questionStatsContainer.innerHTML = `
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 50px;">#</th>
+                    <th>Question Prompt</th>
+                    <th>Type</th>
+                    <th>Correct / Total</th>
+                    <th>Accuracy Rate</th>
+                  </tr>
+                </thead>
+                <tbody id="questionStatsTbody">
+                  ${qRows}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+    } catch (err) {
+      // Ignore background network transient hiccups
+    }
+  }
+
+  // Poll every 4 seconds (simple, easy live sync)
+  const pollTimer = setInterval(pollResults, 4000);
 }

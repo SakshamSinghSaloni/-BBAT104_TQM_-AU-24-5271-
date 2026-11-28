@@ -3,6 +3,7 @@
 {% block title %}Session Analytics — {{ results.session_code }}{% endblock %}
 
 {% block content %}
+<div id="sessionResultsMonitor" data-session-id="{{ results.session_id }}" data-session-status="{{ results.status }}" data-quiz-mode="{{ results.quiz_mode }}" data-session-code="{{ results.session_code }}" data-max-score="{{ results.max_score }}">
 <div class="page-header">
   <div>
     <div style="margin-bottom: 0.35rem;">
@@ -11,8 +12,11 @@
     <h1 class="page-title">Session Analytics & Leaderboard</h1>
     <p class="page-subtitle">
       Quiz: <strong>{{ results.quiz_title }}</strong> &bull; Session Code: <code>{{ results.session_code }}</code> &bull;
-      Status: <span class="badge {% if results.status == 'active' %}badge-active{% else %}badge-ended{% endif %}">{{ results.status }}</span> &bull;
+      Status: <span id="sessionStatusBadge" class="badge {% if results.status == 'active' %}badge-active{% else %}badge-ended{% endif %}">{{ results.status }}</span> &bull;
       Mode: <span class="badge badge-secondary">{% if results.quiz_mode == 'learning' %}🎓 Learning{% else %}📋 Assessment{% endif %}</span>
+      {% if results.status == 'active' %}
+      &bull; <span id="liveSyncStatus" class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3);">● Live Sync (4s)</span>
+      {% endif %}
     </p>
   </div>
   {% if results.status == 'active' %}
@@ -28,19 +32,19 @@
 <div class="grid-4" style="margin-bottom: 2rem;">
   <div class="stat-card">
     <div class="stat-label">Total Participants</div>
-    <div class="stat-value">{{ results.total_participants }}</div>
+    <div class="stat-value" id="statTotalParticipants">{{ results.total_participants }}</div>
   </div>
   <div class="stat-card">
     <div class="stat-label">Completed Tests</div>
-    <div class="stat-value">{{ results.total_submissions }}</div>
+    <div class="stat-value" id="statTotalSubmissions">{{ results.total_submissions }}</div>
   </div>
   <div class="stat-card">
     <div class="stat-label">Average Score</div>
-    <div class="stat-value" style="color: var(--primary);">{{ results.average_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
+    <div class="stat-value" id="statAverageScore" style="color: var(--primary);">{{ results.average_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
   </div>
   <div class="stat-card">
     <div class="stat-label">Highest Score</div>
-    <div class="stat-value" style="color: var(--success);">{{ results.highest_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
+    <div class="stat-value" id="statHighestScore" style="color: var(--success);">{{ results.highest_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
   </div>
 </div>
 
@@ -50,6 +54,7 @@
     <span>🏆 Participant Leaderboard</span>
   </div>
 
+  <div id="leaderboardContainer">
   {% if results.leaderboard %}
   <div class="table-responsive">
     <table class="table">
@@ -68,7 +73,7 @@
           <th>Status</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="leaderboardTbody">
         {% for p in results.leaderboard %}
         <tr>
           <td>
@@ -104,10 +109,11 @@
     </table>
   </div>
   {% else %}
-    <p style="text-align: center; color: var(--text-muted); padding: 2rem;">
+    <p id="leaderboardEmptyMsg" style="text-align: center; color: var(--text-muted); padding: 2rem;">
       No participants have joined this session yet. Share session code <code>{{ results.session_code }}</code> with students!
     </p>
   {% endif %}
+  </div>
 </div>
 
 <!-- Per-Question Accuracy Analytics -->
@@ -116,6 +122,7 @@
     <span>📊 Item-Wise Accuracy & Defect Analytics (TQM / SQC)</span>
   </div>
 
+  <div id="questionStatsContainer">
   {% if results.question_stats %}
   <div class="table-responsive">
     <table class="table">
@@ -128,7 +135,7 @@
           <th>Accuracy Rate</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="questionStatsTbody">
         {% for q in results.question_stats %}
         <tr>
           <td>{{ loop.index }}</td>
@@ -149,9 +156,11 @@
     </table>
   </div>
   {% else %}
-    <p style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+    <p id="questionStatsEmptyMsg" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
       No question data available.
     </p>
   {% endif %}
+  </div>
+</div>
 </div>
 {% endblock %}
