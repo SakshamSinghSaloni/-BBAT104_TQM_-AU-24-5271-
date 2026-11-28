@@ -64,6 +64,9 @@ class AuthService:
             return None
         if not verify_password(password, user.password_hash):
             return None
+        user.login_count = getattr(user, "login_count", 0) + 1
+        self.db.commit()
+        self.db.refresh(user)
         return user
 
     def get_user_by_id(self, user_id: int) -> User | None:

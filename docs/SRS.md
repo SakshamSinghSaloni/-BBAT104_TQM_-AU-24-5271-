@@ -151,7 +151,7 @@ flowchart TD
 | **NFR-05** | **Concurrency & Scalability** | System architecture supports concurrent student submissions during live exam sessions without table/file locking or deadlocks. | `VoS-15` (SH-06) | Must |
 | **NFR-06** | **Schema Versioning** | Database DDL is versioned and automated via migration scripts (Alembic). Zero manual un-tracked schema alterations. | `VoS-16` (SH-06) | Must |
 | **NFR-07** | **Observability** | `GET /` serves as a health probe returning HTTP 200 with service metadata and documentation links in $< 50\text{ms}$. | `VoS-17` (SH-06) | Must |
-| **NFR-08** | **Testability & Velocity** | Comprehensive automated test suite executes across unit, integration, and UI layers with $100\%$ pass rate (84 automated tests + 15 manual scenarios). | `VoS-10` (SH-03) | Must |
+| **NFR-08** | **Testability & Velocity** | Comprehensive automated test suite executes across unit, integration, and UI layers with $100\%$ pass rate (84 automated tests + 26 manual scenarios). | `VoS-10` (SH-03) | Must |
 
 ---
 

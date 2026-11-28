@@ -15,7 +15,11 @@ class QuizService:
         self.repo = QuizRepository(db)
 
     def create_quiz(
-        self, title: str | Any, description: Optional[str] = None, mode: str = "assessment"
+        self,
+        title: str | Any,
+        description: Optional[str] = None,
+        mode: str = "assessment",
+        creator_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Create a new quiz record.
@@ -25,6 +29,7 @@ class QuizService:
         if not isinstance(title, str) and hasattr(title, "title"):
             description = getattr(title, "description", description)
             mode = getattr(title, "mode", mode)
+            creator_id = getattr(title, "creator_id", creator_id)
             title = title.title
 
         # Duplicate Prevention check
@@ -34,12 +39,16 @@ class QuizService:
                 f"A quiz with title '{title}' already exists (Quiz #{existing[0]['id']}). Duplicate quizzes are not allowed."
             )
 
-        return self.repo.create(title=title, description=description, mode=mode)
+        return self.repo.create(
+            title=title, description=description, mode=mode, creator_id=creator_id
+        )
 
     def get_quiz(self, quiz_id: int) -> Optional[Dict[str, Any]]:
         return self.repo.get_by_id(quiz_id)
 
-    def list_quizzes(self) -> List[Dict[str, Any]]:
+    def list_quizzes(self, creator_id: Optional[int] = None) -> List[Dict[str, Any]]:
+        if creator_id is not None:
+            return self.repo.list_by_creator(creator_id)
         return self.repo.list_all()
 
     def update_quiz(

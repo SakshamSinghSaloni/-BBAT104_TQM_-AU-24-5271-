@@ -24,6 +24,7 @@ class QuizRepository:
             "title": quiz.title,
             "description": quiz.description,
             "mode": getattr(quiz, "mode", "assessment") or "assessment",
+            "creator_id": getattr(quiz, "creator_id", None),
             "created_at": quiz.created_at,
             "updated_at": quiz.updated_at,
             "question_count": q_count,
@@ -31,13 +32,18 @@ class QuizRepository:
         }
 
     def create(
-        self, title: str, description: Optional[str] = None, mode: str = "assessment"
+        self,
+        title: str,
+        description: Optional[str] = None,
+        mode: str = "assessment",
+        creator_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         quiz = Quiz(
             title=title.strip(),
             description=description.strip() if description else None,
             mode=mode.strip().lower() if mode else "assessment",
+            creator_id=creator_id,
             created_at=now,
             updated_at=now,
         )
@@ -55,6 +61,12 @@ class QuizRepository:
 
     def list_all(self) -> List[Dict[str, Any]]:
         stmt = select(Quiz).order_by(Quiz.id.desc())
+        quizzes = self.db.scalars(stmt).all()
+        return [self._to_dict(q) for q in quizzes]
+
+    def list_by_creator(self, creator_id: int) -> List[Dict[str, Any]]:
+        """List all quizzes created by a specific instructor."""
+        stmt = select(Quiz).where(Quiz.creator_id == creator_id).order_by(Quiz.id.desc())
         quizzes = self.db.scalars(stmt).all()
         return [self._to_dict(q) for q in quizzes]
 

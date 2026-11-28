@@ -28,6 +28,7 @@ class QuizCreate(BaseModel):
     title: str = Field(..., max_length=200, description="Title of the quiz")
     description: Optional[str] = Field(None, max_length=1000, description="Optional description")
     mode: QuizMode = Field(default="assessment", description="Assessment vs Learning mode")
+    creator_id: Optional[int] = Field(None, description="Optional ID of instructor who created this quiz")
 
     @field_validator("title")
     @classmethod
@@ -71,6 +72,7 @@ class QuizResponse(BaseModel):
     title: str
     description: Optional[str] = None
     mode: str = "assessment"
+    creator_id: Optional[int] = None
     question_count: int = 0
     created_at: str
     updated_at: str
@@ -213,6 +215,7 @@ class UserResponse(BaseModel):
     email: str
     name: str
     role: str
+    login_count: int = 0
     created_at: str
 
 

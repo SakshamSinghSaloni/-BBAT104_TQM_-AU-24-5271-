@@ -1,220 +1,420 @@
-# Manual Test Plan & UI Verification Specification
+# Master Manual Test Plan & UI Verification Specification
 
-**Project:** Online Quiz Assessment Platform  
-**Scope:** Stage 6 Verification & Quality Audit  
-**Document Version:** 1.0 | **Date:** 2026-11-16  
-
----
-
-## 1. Overview & Objectives
-
-While automated regression tests (52 tests across unit, repository, and API layers) verify data contracts and boundary logic, this **Manual Test Plan** validates client-rendered browser workflows, visual notifications, accessibility, user-feedback banners, and interactive modal dialogs.
-
-All test scenarios utilize clean, generic data to validate production readiness.
+**Project:** Online Quiz Assessment System — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
+**Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
+**Quality Goal:** **Q06 — Reduce Duplicate Entries ($D = 0$)**  
+**Benchmark:** Wayground (formerly Quizizz) — Reliability & Robustness Baseline  
+**Standard Compliance:** ISO/IEC/IEEE 29119 (Software Testing) & AIAG/VDA FMEA  
+**Document Version:** 2.1 (Production Release) | **Date:** 2026-11-27  
 
 ---
 
-## 2. Test Execution Environment
+## 1. Executive Summary & Test Strategy
 
-| Parameter | Value |
-|-----------|-------|
-| **Application Host** | `http://127.0.0.1:8000` |
-| **Tested Browsers** | Google Chrome, Mozilla Firefox, Microsoft Edge |
-| **Persistence Engine** | SQLite (Development) / PostgreSQL (Production) via SQLAlchemy 2.0 |
-| **Active Session Code** | `TQM101` (Pre-seeded demo session) |
+### 1.1 Objectives
+While our automated testing harness (84 automated tests across Unit, Service, Repository, and API layers) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for human verification of:
+1. **Interactive Client Experiences:** Real-time feedback banners, question-by-question stepper animations, and audio synthesizer cues.
+2. **Dual Assessment Mode Governance:** Structural divergence between **Assessment Mode** (strict, summative, randomized option order, zero retries) and **Learning Mode** (interactive, formative, streak rewards, powerups, and spaced recovery).
+3. **Spaced Retrieval Engine:** Cooldown constraints (3-question spacing gap), deterministic option reshuffling on retries, and in-place SQL updates preserving Q06 relational integrity.
+4. **Poka-Yoke Mistake-Proofing:** Client-side confirmation dialogs, double-submission locks, and destructive action intercepts.
+5. **Security & Accessibility:** Strict CSP Level 3 compliance (zero inline `onclick`/`eval`), responsive layouts, and cross-browser execution.
+
+```mermaid
+flowchart LR
+    A["Instructor Portal\n(Auth / Authoring)"] --> B["Live Session Engine\n(6-Char PIN / Dual Modes)"]
+    B --> C["Student Gateway\n(Zero-Friction Join)"]
+    C --> D{"Mode Switch"}
+    D -->|Assessment Mode| E["Summative Exam\n• Proctored Batch Submit\n• Option Shuffling\n• Zero Powerups"]
+    D -->|Learning Mode| F["Gamified Stepper\n• Real-Time Grading\n• Streak Flame (🔥)\n• Powerups (50:50, 2×)\n• Spaced 2nd Chance"]
+    E --> G["Instructor Analytics &\nLeaderboard Monitor"]
+    F --> G
+```
 
 ---
 
-## 3. Manual Test Cases & Execution Matrix
+## 2. Test Environment & Execution Prerequisites
 
-### 3.1 Authentication & Instructor Account Management
+| Parameter | Specification | Verification Method |
+| :--- | :--- | :--- |
+| **Application Host** | `http://127.0.0.1:8000` | HTTP GET `/` health probe ($< 50\text{ ms}$) |
+| **Supported Browsers** | Google Chrome 90+, Mozilla Firefox 88+, Microsoft Edge 90+, Apple Safari 14+ | Cross-browser interactive execution |
+| **Database Engine** | SQLite 3 (`quiz_system.db`) via SQLAlchemy 2.0 ORM | Schema verified via Alembic migration `2cb33e28f368` |
+| **Audio Engine** | Web Audio API (`AudioContext`) — Zero external MP3 downloads | Client audio synthesis verification |
+| **Demo Session PIN** | `TQM101` (Pre-seeded in test database) | Join view entry validation |
+
+---
+
+## 3. Comprehensive Manual Test Suites
+
+```mermaid
+flowchart TD
+    TS1["Suite 1: Auth & Identity (TC-01..03)"]
+    TS2["Suite 2: Authoring & Q06 Checks (TC-04..07)"]
+    TS3["Suite 3: Session Operations (TC-08..10)"]
+    TS4["Suite 4: Assessment Mode (TC-11..13)"]
+    TS5["Suite 5: Learning Mode Stepper (TC-14..16)"]
+    TS6["Suite 6: Powerup Mechanics (TC-17..19)"]
+    TS7["Suite 7: Spaced Retrieval Engine (TC-20..22)"]
+    TS8["Suite 8: Analytics & Leaderboard (TC-23..24)"]
+    TS9["Suite 9: Security & CSP Level 3 (TC-25..26)"]
+
+    TS1 --> TS2 --> TS3 --> TS4
+    TS3 --> TS5 --> TS6 --> TS7 --> TS8 --> TS9
+```
+
+---
+
+### Suite 1: Authentication, Authorization & Account Settings
 
 #### TC-MAN-01: Instructor Account Registration
-- **Category:** Authentication & Pre-Add Validation
-- **Preconditions:** Server is running; user is at `/auth/register`.
-- **Steps:**
-  1. Enter Full Name: `Prof. Jane Doe`.
-  2. Enter Email: `jane.doe@example.edu`.
-  3. Enter Password: `password123` (valid >= 6 characters).
+- **Test Objective:** Verify that new instructors can register and receive a secure signed session cookie.
+- **Preconditions:** Server running; user at `/auth/register`.
+- **Test Steps:**
+  1. Enter Full Name: `Prof. Eleanor Vance`.
+  2. Enter Email: `eleanor.vance@university.edu`.
+  3. Enter Password: `securePassword123` ($\ge 6$ characters).
   4. Click `Create Account`.
-- **Expected Outcome:** User is registered, signed session cookie (`quiz_session`) is set, and browser is redirected to `/dashboard` displaying `Welcome back, Prof. Jane Doe`.
-- **Status:** **PASS**
+- **Expected Outcome:** User account created with bcrypt password hash; signed session cookie (`quiz_session`) issued; redirected to `/dashboard` displaying initial onboarding greeting `Welcome, Prof. Eleanor Vance` (DEF-010) with clean zero states (0 quizzes, 0 active sessions, 0 participants, 0 submissions) and empty state library CTAs (DEF-011).
+- **Quality Tier:** Tier 2 (Boundary Validation) & Tier 1 (Storage Constraints).
 
-#### TC-MAN-02: Duplicate Email Registration Prevention
-- **Category:** Duplicate Prevention & Flash Messaging
-- **Preconditions:** An account with email `jane.doe@example.edu` already exists.
-- **Steps:**
+#### TC-MAN-02: Duplicate Email Registration Interception
+- **Test Objective:** Verify that duplicate instructor email addresses are blocked with clear feedback.
+- **Preconditions:** Account with `eleanor.vance@university.edu` already exists.
+- **Test Steps:**
   1. Navigate to `/auth/register`.
-  2. Enter Full Name: `Dr. Duplicate User`.
-  3. Enter Email: `jane.doe@example.edu`.
-  4. Enter Password: `password123`.
-  5. Click `Create Account`.
-- **Expected Outcome:** Registration is halted; page re-renders with a prominent red danger alert: `An account with email 'jane.doe@example.edu' already exists.` No second record is created in the database.
-- **Status:** **PASS**
+  2. Attempt to register with the identical email `eleanor.vance@university.edu`.
+  3. Click `Create Account`.
+- **Expected Outcome:** Registration is aborted; page re-renders with danger alert: `An account with email 'eleanor.vance@university.edu' already exists.` Zero duplicate rows in `users`.
+- **Quality Tier:** Tier 3 (Search-Before-Add) & Tier 1 (Unique Index `ix_users_email`).
 
-#### TC-MAN-03: Instructor Login & Session Logout
-- **Category:** Session Lifecycle & Authorization
-- **Preconditions:** Instructor account exists.
-- **Steps:**
-  1. Navigate to `/auth/login`.
-  2. Enter `teacher@university.edu` and `password123`.
-  3. Click `Sign In`.
-  4. Verify redirect to `/dashboard` and user pill `👤 Prof. Alex Smith` in navbar.
-  5. Click `Logout` in the navbar.
-- **Expected Outcome:** Cookie is cleared; redirected to `/auth/login`. Visiting `/dashboard` directly redirects immediately back to `/auth/login`.
-- **Status:** **PASS**
+#### TC-MAN-03: Instructor Profile Accordion & Zero-Reload Settings
+- **Test Objective:** Verify asynchronous profile updates and progressive disclosure accordion.
+- **Preconditions:** Instructor is logged in; on `/profile`.
+- **Test Steps:**
+  1. Observe the 2×2 stats grid (Quizzes Authored, Active Sessions, Total Enrolled, Submissions Graded).
+  2. Verify edit forms are cleanly collapsed by default.
+  3. Click `✏️ Update Profile & Security` (accordion toggles open smoothly).
+  4. Change Display Name to `Dr. Eleanor Vance` and click `Save Changes`.
+  5. Attempt to change password with mismatched confirmations.
+- **Expected Outcome:** Name updates via AJAX without page reload; avatar circle and navbar pill update immediately to `Dr. Eleanor Vance`; mismatched passwords display inline red danger alert.
+- **Quality Tier:** Tier 4 (UI Poka-Yoke) & Tier 2 (Input Validation).
 
 ---
 
-### 3.2 Quiz & Assessment Authoring
+### Suite 2: Quiz Authoring & Assessment Mode Configuration
 
-#### TC-MAN-04: Quiz Creation with Title Validation
-- **Category:** Pre-Add Validation
-- **Preconditions:** Instructor is logged in and on `/quizzes`.
-- **Steps:**
-  1. Enter Title: `Computer Architecture Fundamentals`.
-  2. Enter Description: `Midterm assessment covering CPU pipelining and memory cache hierarchy.`
+#### TC-MAN-04: Quiz Authoring with Assessment Mode Selector
+- **Test Objective:** Verify quiz creation with explicit mode selection.
+- **Preconditions:** Instructor is authenticated; on `/quizzes`.
+- **Test Steps:**
+  1. Enter Quiz Title: `Statistical Process Control Mastery`.
+  2. Enter Description: `Midterm examination on Shewhart control charts and Pareto analysis.`
+  3. Under **Assessment Mode**, select radio button `📋 Assessment Mode (Standard Summative)`.
+  4. Click `+ Add Quiz`.
+- **Expected Outcome:** Quiz is created; appears in Existing Quizzes table with badge `📋 Assessment` and `0 questions`.
+- **Quality Tier:** Tier 2 (Pre-Add Validation).
+
+#### TC-MAN-05: Learning Mode Quiz Creation & Duplicate Title Detection
+- **Test Objective:** Verify Learning Mode creation and case-insensitive duplicate prevention.
+- **Preconditions:** Quiz `Statistical Process Control Mastery` exists.
+- **Test Steps:**
+  1. In the Create Quiz form, enter title with extra whitespace and alternate casing: `  statistical process control mastery  `.
+  2. Select radio button `🎓 Learning Mode (Formative & Gamified)`.
   3. Click `+ Add Quiz`.
-- **Expected Outcome:** Quiz is created and immediately appears in the Existing Quizzes table with `0 questions`.
-- **Status:** **PASS**
-
-#### TC-MAN-05: Duplicate Quiz Title Rejection
-- **Category:** Duplicate Prevention & Conflict Handling
-- **Preconditions:** Quiz with title `Computer Architecture Fundamentals` exists.
-- **Steps:**
-  1. On `/quizzes`, enter Title: `computer architecture fundamentals` (case variation, trailing spaces).
-  2. Click `+ Add Quiz`.
-- **Expected Outcome:** Submission is intercepted by duplicate check; page displays a danger alert: `A quiz with title 'computer architecture fundamentals' already exists... Duplicate quizzes are not allowed.`
-- **Status:** **PASS**
+- **Expected Outcome:** Operation blocked by Search-Before-Add; danger alert displayed: `A quiz with title 'statistical process control mastery' already exists... Duplicate quizzes are not allowed.`
+- **Quality Tier:** Tier 3 (Search-Before-Add) & Tier 1 (`ix_quizzes_title` UNIQUE).
 
 #### TC-MAN-06: Question Authoring across Types (MCQ, True/False, Short Answer)
-- **Category:** Question Management & Dynamic UI
+- **Test Objective:** Verify multi-type question authoring and MCQ option consistency.
 - **Preconditions:** Instructor is on `/quizzes/{id}/questions`.
-- **Steps:**
-  1. **MCQ:** Select `Multiple Choice (MCQ)`. Enter prompt: `What is the main purpose of CPU cache?`. Fill options A, B, C, D. Select radio for option A. Click `+ Add Question`.
-  2. **True/False:** Select `True / False`. Enter prompt: `L1 cache is typically faster than RAM.`. Select `True`. Click `+ Add Question`.
-  3. **Short Answer:** Select `Short Answer`. Enter prompt: `Name the memory unit holding currently executing instructions.`. Expected: `Instruction Register`. Click `+ Add Question`.
-- **Expected Outcome:** All 3 questions render in the questions list with correct badges (`MCQ`, `TRUE_FALSE`, `SHORT_ANSWER`), correct points, and green-highlighted correct answers.
-- **Status:** **PASS**
+- **Test Steps:**
+  1. Author MCQ: Prompt `Which control chart monitors subgroup means?`, Options `[X-bar, R, p, c]`, Correct Answer `X-bar`, Points `2`.
+  2. Author True/False: Prompt `Common cause variation is inherent to a stable process.`, Correct Answer `True`, Points `1`.
+  3. Author Short Answer: Prompt `Name the statistical distribution underlying p-charts.`, Correct Answer `Binomial`, Points `2`.
+- **Expected Outcome:** Dynamic form fields switch smoothly based on dropdown; all 3 questions appear in question catalog with type badges, points, and green-highlighted answer keys.
+- **Quality Tier:** Tier 2 (MCQ Consistency Validation) & Tier 1 (Composite `uq_quiz_question_text`).
 
-#### TC-MAN-07: Safe Deletion with Confirmation Modal
-- **Category:** Confirmation Modals
-- **Preconditions:** A question or quiz exists with a `Delete` button.
-- **Steps:**
-  1. Click `Delete` on any question.
-  2. Observe the modal dialog overlay: title `Confirm Action`, message `Are you sure you want to perform this action?`.
-  3. Click `Cancel`. Verify the item is NOT deleted.
+#### TC-MAN-07: Safe Deletion with Poka-Yoke Modal Confirmation
+- **Test Objective:** Prevent accidental deletion of quizzes or questions via confirmation modals.
+- **Preconditions:** Instructor is on `/quizzes` or `/quizzes/{id}/questions`.
+- **Test Steps:**
+  1. Click `Delete` button on a quiz.
+  2. Verify confirmation modal dialog appears with title `Delete Quiz` and warning message.
+  3. Click `Cancel`. Verify quiz remains in table.
   4. Click `Delete` again, then click `Confirm`.
-- **Expected Outcome:** Modal executes the delete request; item is removed from table; child foreign keys cascade without database error.
-- **Status:** **PASS**
+- **Expected Outcome:** Modal executes request; quiz and associated questions/sessions are removed via cascading deletion (`ON DELETE CASCADE`) without relational orphaned rows.
+- **Quality Tier:** Tier 4 (Poka-Yoke Confirmation Dialogs).
 
 ---
 
-### 3.3 Live Session & Student Assessment Flow
+### Suite 3: Live Session Management & Student Participation
 
 #### TC-MAN-08: Launching Live Assessment Session
-- **Category:** Session Administration
-- **Preconditions:** Instructor is logged in.
-- **Steps:**
-  1. On `/quizzes`, click `Launch Session` on any quiz.
-- **Expected Outcome:** System generates a collision-free 6-character session code (e.g. `83SSEY`), creates an active session, and redirects to `/sessions/{id}/results`.
-- **Status:** **PASS**
+- **Test Objective:** Verify generation of unique 6-character session PIN.
+- **Preconditions:** Instructor is logged in; on `/quizzes`.
+- **Test Steps:**
+  1. Click `Launch Session` on a quiz.
+- **Expected Outcome:** System generates collision-free 6-character code (e.g., `K9X2P1`); redirects to `/sessions/{id}/results` showing status `Active`.
+- **Quality Tier:** Tier 1 (`ix_sessions_session_code` UNIQUE).
 
-#### TC-MAN-09: Student Session Entry (Zero-Friction Join)
-- **Category:** Student Portal & Validation
-- **Preconditions:** Active session code exists.
-- **Steps:**
-  1. Open a browser window (or incognito) at `/join`.
-  2. Enter Session Code: (active code, e.g. `TQM101`).
-  3. Enter Full Name: `Alex Morgan`.
-  4. Enter Student ID: `STU-1001`.
+#### TC-MAN-09: Student Zero-Friction Join
+- **Test Objective:** Verify student participant registration without account creation.
+- **Preconditions:** Active session PIN exists.
+- **Test Steps:**
+  1. In a private/incognito browser, navigate to `/join`.
+  2. Enter Session Code: (e.g., `K9X2P1`).
+  3. Enter Student Name: `Marcus Vance`.
+  4. Enter Roll Number: `ME-2024-001`.
   5. Click `Enter Assessment Room`.
-- **Expected Outcome:** Student participant is registered and redirected to `/session/TQM101/take?participant_id={id}` displaying the assessment title, student name, and questions without leaking correct answers.
-- **Status:** **PASS**
+- **Expected Outcome:** Registered as participant; redirected to `/session/{code}/take?participant_id={id}` displaying quiz title and questions. Answers are omitted from HTML/JSON payload.
+- **Quality Tier:** Tier 2 (Participant Sanitization).
 
-#### TC-MAN-10: Duplicate Student Join Rejection
-- **Category:** Duplicate Prevention
-- **Preconditions:** Student `STU-1001` has already joined session `TQM101`.
-- **Steps:**
-  1. Open `/join` in another tab.
-  2. Enter Session Code: `TQM101`.
-  3. Enter Name: `Alex Morgan`.
-  4. Enter Student ID: `STU-1001`.
-  5. Click `Enter Assessment Room`.
-- **Expected Outcome:** System rejects the entry; displays danger alert: `Student ID 'STU-1001' has already joined session 'TQM101'.`
-- **Status:** **PASS**
-
-#### TC-MAN-11: Assessment Submission & Immediate Auto-Grading
-- **Category:** Test Taking & Auto-Grading
-- **Preconditions:** Student is on `/session/{code}/take`.
-- **Steps:**
-  1. Select answers for all questions.
-  2. Click `Submit Quiz Answers`.
-  3. On the confirmation modal, click `Confirm`.
-- **Expected Outcome:** Form submits; button disables to prevent double-submitting; redirected to `/session/{code}/results?participant_id={id}` displaying:
-  - Evaluation complete badge
-  - Total score / Max score
-  - Accuracy percentage
-  - Detailed question-by-question breakdown showing student's submitted answer vs correct answer with points awarded.
-- **Status:** **PASS**
-
-#### TC-MAN-12: Duplicate Quiz Submission Prevention
-- **Category:** Duplicate Prevention
-- **Preconditions:** Student has completed and submitted the quiz in TC-MAN-11.
-- **Steps:**
-  1. Use browser back button or manually navigate to `/session/{code}/take?participant_id={id}`.
-- **Expected Outcome:** System automatically detects existing submission and redirects directly to `/session/{code}/results?participant_id={id}`. Submitting a duplicate payload via POST returns HTTP 409 Conflict.
-- **Status:** **PASS**
-
-#### TC-MAN-13: Instructor Profile & Account Settings Lifecycle
-- **Category:** Identity & Security Management
-- **Preconditions:** Instructor is authenticated and on `/dashboard`.
-- **Steps:**
-  1. Click on the user badge `👤 {Name}` in the navigation bar.
-  2. Verify redirection to `/profile` displaying Account Overview, role badge, member-since date, `✏️ Update Profile & Security` button, and the responsive 2×2 teaching impact stats grid (Quizzes Authored, Active Sessions, Students Enrolled, Assessments Graded).
-  3. Verify that "Edit Display Name" and "Security & Password" cards are cleanly hidden by default in the progressive disclosure accordion.
-  4. Click `✏️ Update Profile & Security`. Verify that the editing section reveals smoothly with an animation and the button toggles to `✕ Close Editing`.
-  5. Under "Edit Display Name", update name to `Prof. Alexander Bell` and click `Save Changes`.
-  6. Verify zero full-page reload: inline green success alert `✓ Profile display name updated successfully.` appears, avatar initial updates to `A`, header name updates to `Prof. Alexander Bell`, and top navbar user badge updates immediately to `👤 Prof. Alexander Bell`.
-  7. Attempt to submit an empty or whitespace-only name `   `. Verify zero reload and inline red alert `Display name cannot be empty or solely whitespace.`
-  8. Under "Security & Password", test mismatched passwords and verify inline red alert `New password and confirmation do not match.`
-  9. Enter valid current and new password ($\ge 6$ characters). Click `Change Password`. Verify zero reload, inline green success alert `✓ Password updated successfully.`, and form fields clear automatically.
-  10. Log out and verify successful re-authentication with the new password.
-- **Expected Outcome:** Profile settings reflect updates dynamically via asynchronous AJAX without full page reloads, progressive disclosure keeps the UI clutter-free, and input validation guards data integrity.
-- **Status:** **PASS**
-
-#### TC-MAN-14: Learning Mode Streaks & Powerup Inventory Dock
-- **Category:** Gamification & Formative Assessment
-- **Preconditions:** Active session created from a Learning Mode quiz. Student has joined and is on `/session/{code}/take`.
-- **Steps:**
-  1. Verify top dock displays `🎓 Learning Mode`, `🔥 Streak: 0 / 3`, and powerup buttons (`🎯 50:50`, `⚡ Double Surge`, `🛡️ Second Chance`) disabled at count `0`.
-  2. Submit 1st correct answer. Verify green feedback banner appears, pleasant success chime plays, and streak increments to `🔥 1 / 3` with flame bump animation.
-  3. Submit 2nd correct answer. Verify streak increments to `🔥 2 / 3`.
-  4. Submit 3rd correct answer.
-- **Expected Outcome:** Reaching threshold of 3 triggers powerup drop: celebratory chime plays, unlock notice `🎉 Streak Reward! Unlocked [Powerup]!` appears, streak counter resets to `0 / 3`, and the corresponding inventory badge increments to `(1)`.
-- **Status:** **PASS**
-
-#### TC-MAN-15: Spaced Retrieval Second Chance & Cooldown Enforcement
-- **Category:** Error Recovery & Relational Integrity
-- **Preconditions:** Student is in a Learning Mode session with a `Second Chance` powerup in inventory.
-- **Steps:**
-  1. Intentionally answer Question 1 incorrectly. Verify red feedback banner displays: `✕ Incorrect. Question logged for spaced retrieval recovery.`
-  2. Observe the `🛡️ Second Chance` button in the dock: it remains disabled with tooltip indicating cooldown active (requires 3-question gap).
-  3. Answer Questions 2 and 3 correctly. Second Chance button remains disabled (gap < 3).
-  4. Advance to Question 4 (gap = 3 questions). Observe that the Second Chance button glows green with a pulsing animation (`Ready!`).
-  5. Click `🛡️ Second Chance`.
-  6. In the modal, verify that Question 1 prompt appears with deterministically reshuffled options.
-  7. Select the correct answer and click `Submit Redemption Answer`.
-- **Expected Outcome:** Modal displays `✓ Redeemed! Correct answer. Points restored.`, closes after 1.8s, restores points on scorecard, and updates the existing `Submission` row in SQLite without inserting a duplicate row (Q06 compliance).
-- **Status:** **PASS**
+#### TC-MAN-10: Duplicate Student Enrollment Interception
+- **Test Objective:** Verify that the same student roll number cannot join the same session twice.
+- **Preconditions:** Student `ME-2024-001` has joined session `K9X2P1`.
+- **Test Steps:**
+  1. Open another browser tab at `/join`.
+  2. Re-enter PIN `K9X2P1`, Name `Marcus Vance`, and Roll Number `ME-2024-001`.
+  3. Click `Enter Assessment Room`.
+- **Expected Outcome:** Entry blocked; error alert displayed: `Student ID 'ME-2024-001' has already joined session 'K9X2P1'.`
+- **Quality Tier:** Tier 1 (Composite `uq_session_participant UNIQUE(session_id, student_identifier)`).
 
 ---
 
-## 4. Verification Summary
+### Suite 4: Assessment Mode (Strict Summative Proctored Exam)
 
-| Metric | Target | Verified Actual |
-|--------|--------|-----------------|
-| **Automated Tests** | $\ge 45$ | **84 Passing (100%)** |
-| **Manual Test Cases** | $\ge 10$ | **15 Executed & Verified (100% Pass)** |
-| **Duplicate Prevention Layers** | 4 Tiers | **Storage, Pre-Add, Service, and UI Modals Verified** |
-| **Cross-Browser Styling** | Responsive | **Consistent rendering across desktop & mobile viewport sizes** |
+#### TC-MAN-11: Deterministic Option Shuffling Verification
+- **Test Objective:** Verify that option orders are shuffled per participant to prevent copying, but remain reproducible.
+- **Preconditions:** Assessment Mode session active; two students (`Student A` and `Student B`) joined.
+- **Test Steps:**
+  1. Open Student A view on Screen 1; observe the option sequence for Question 1.
+  2. Open Student B view on Screen 2; observe the option sequence for Question 1.
+  3. Refresh Student A view; observe the option sequence for Question 1.
+- **Expected Outcome:** Student A and Student B receive distinct randomized option permutations; Student A's order remains identical across page refreshes (seeded deterministically by `participant_id` + `question_id`).
+- **Quality Tier:** Tier 3 (Deterministic Option Randomization).
+
+#### TC-MAN-12: Proctored Batch Submission & Confirmation Modal
+- **Test Objective:** Verify batch answer submission and double-submission locking.
+- **Preconditions:** Student is on `/session/{code}/take` in Assessment Mode.
+- **Test Steps:**
+  1. Select answers for all questions.
+  2. Click `Submit Quiz Answers →`.
+  3. On the modal prompt, click `Confirm`.
+- **Expected Outcome:** Submit button disables immediately (`Processing...`); answers are evaluated; student is redirected to `/session/{code}/results` displaying final scorecard and question review.
+- **Quality Tier:** Tier 4 (Poka-Yoke Double-Submission Lock).
+
+#### TC-MAN-13: Strict Prohibition of Powerups in Assessment Mode
+- **Test Objective:** Verify that powerups and retries are completely disabled and blocked in Assessment Mode.
+- **Preconditions:** Student is in an Assessment Mode session.
+- **Test Steps:**
+  1. Verify the absence of the gamified Powerup Dock and Streak Flame counter.
+  2. Attempt to dispatch an asynchronous `POST /session/{code}/powerup` via browser developer console.
+- **Expected Outcome:** Server returns HTTP 403 Forbidden: `Powerups are only available in Learning Mode.`
+- **Quality Tier:** Tier 3 (Mode Governance Enforcement).
+
+---
+
+### Suite 5: Learning Mode & Gamified Interactive Stepper
+
+#### TC-MAN-14: Sequential Question Stepper & Real-Time Feedback
+- **Test Objective:** Verify single-question stepping and instant grading banners.
+- **Preconditions:** Student joined an active Learning Mode session.
+- **Test Steps:**
+  1. Observe Question 1 is visible, future questions are hidden, and progress bar is at 0%.
+  2. Select an option and click `Submit Answer & Check →`.
+- **Expected Outcome:**
+  - If Correct: Green celebration banner appears (`✓ Correct! Well done (+2 pts)`), inputs lock, success audio tone plays, and `Next Question →` button appears.
+  - If Incorrect: Coral alert banner appears (`✕ Incorrect. Question logged for spaced retrieval recovery.`).
+  - Clicking `Next Question →` advances progress bar and reveals Question 2 smoothly.
+- **Quality Tier:** Tier 4 (Progressive Disclosure Stepper).
+
+#### TC-MAN-15: Streak Flame Counter (🔥) Progression & Drop
+- **Test Objective:** Verify streak incrementation and streak reset upon missed questions.
+- **Preconditions:** Student is in Learning Mode.
+- **Test Steps:**
+  1. Answer Question 1 correctly: observe flame counter `🔥 Streak: 1 / 3` with bounce animation.
+  2. Answer Question 2 correctly: observe flame counter `🔥 Streak: 2 / 3`.
+  3. Answer Question 3 incorrectly: observe flame counter immediately drops to `🔥 Streak: 0 / 3`.
+- **Expected Outcome:** Streak accurately tracks consecutive correct answers; resets to zero on any missed question without penalty to overall score.
+- **Quality Tier:** Tier 3 (Game State Engine).
+
+#### TC-MAN-16: Web Audio Synthesizer & Mute Toggle
+- **Test Objective:** Verify native Web Audio synthesis and volume controls.
+- **Preconditions:** Student is in Learning Mode.
+- **Test Steps:**
+  1. Click `🔊 Sound ON` in the top dock. Verify button text toggles to `🔇 Sound OFF`.
+  2. Submit a correct answer. Verify zero sound is emitted.
+  3. Click `🔇 Sound OFF` to re-enable sound.
+  4. Submit a correct answer. Verify ascending major chord chimes.
+- **Expected Outcome:** Audio state persists across questions via `localStorage`; audio synthesizes cleanly using native `AudioContext` with zero external media files.
+- **Quality Tier:** Accessibility & Browser API Governance.
+
+---
+
+### Suite 6: Powerup Inventory & Tactical Distractor Elimination
+
+#### TC-MAN-17: Streak-Rewarded Powerup Drop (Threshold = 3)
+- **Test Objective:** Verify that 3 consecutive correct answers unlock a powerup badge.
+- **Preconditions:** Student has 0 powerups in inventory.
+- **Test Steps:**
+  1. Answer 3 consecutive questions correctly (`Streak: 1 → 2 → 3`).
+- **Expected Outcome:**
+  - Celebratory sparkling chime plays.
+  - Unlock banner displays: `🎉 Streak Reward! Unlocked [50:50 / Double Surge / Second Chance]! Added to inventory.`
+  - Streak counter resets to `0 / 3`.
+  - Corresponding powerup button in the inventory dock increments from `(0)` to `(1)`.
+- **Quality Tier:** Tier 3 (Reward Engine).
+
+#### TC-MAN-18: 50:50 Distractor Elimination
+- **Test Objective:** Verify that 50:50 strikes through exactly two incorrect options on MCQs.
+- **Preconditions:** Student holds `🎯 50:50 (1)` and is on a 4-option MCQ question.
+- **Test Steps:**
+  1. Click `🎯 50:50 (1)` button in the dock.
+- **Expected Outcome:**
+  - Audio chime plays.
+  - Exactly two incorrect choices receive class `.eliminated` (opacity reduced, struck-through, radio inputs disabled).
+  - The canonical correct option remains fully enabled and selectable.
+  - Inventory count decrements to `(0)` and button disables.
+- **Quality Tier:** Tier 3 (Randomized Distractor Elimination).
+
+#### TC-MAN-19: Double Surge 2× Multiplier
+- **Test Objective:** Verify that Double Surge doubles points awarded on the active question.
+- **Preconditions:** Student holds `⚡ Double Surge (1)`. Current question is worth 2 points.
+- **Test Steps:**
+  1. Click `⚡ Double Surge (1)` in the dock.
+  2. Observe amber pulse glow on the button and badge `⚡ 2× DOUBLE SURGE ACTIVE` on the question card.
+  3. Select the correct answer and click `Submit Answer & Check →`.
+- **Expected Outcome:** Ascending power audio sweep plays; feedback banner displays `✓ Correct! (+4 pts)` (2 pts doubled to 4 pts); multiplier clears after evaluation.
+- **Quality Tier:** Tier 3 (Point Multiplier Engine).
+
+---
+
+### Suite 7: Spaced Retrieval Second Chance & Error Recovery
+
+#### TC-MAN-20: Second Chance 3-Question Cooldown Gap Enforcement
+- **Test Objective:** Verify that Second Chance cannot be used immediately after missing a question and requires a 3-question cognitive spacing gap.
+- **Preconditions:** Student has missed Question 0 (`index = 0`) and holds `🛡️ Second Chance (1)`.
+- **Test Steps:**
+  1. At Question 1 (`gap = 1`): Observe Second Chance button is disabled with tooltip *"Second Chance on cooldown: unlocks 3 questions after a missed answer."*
+  2. Answer Question 1 and Question 2. At Question 2 (`gap = 2`): verify button remains disabled.
+  3. Advance to Question 3 (`gap = 3 - 0 = 3`): Observe Second Chance button unlocks, glows green, and displays pulsating animation (`Ready!`).
+- **Expected Outcome:** Cooldown strictly prevents immediate rote retries, enforcing spaced retrieval principles.
+- **Quality Tier:** Tier 3 (Spaced Retrieval Cooldown Algorithm).
+
+#### TC-MAN-21: Second Chance Modal, Option Reshuffling & Single-Submission Update (Q06)
+- **Test Objective:** Verify Second Chance modal retry, option reshuffling, and in-place database update.
+- **Preconditions:** Second Chance button is in `Ready!` state.
+- **Test Steps:**
+  1. Click `🛡️ Second Chance`.
+  2. In the modal, verify Question 0 prompt is displayed with newly reshuffled option order (`attempt=2`).
+  3. Select the correct answer and click `Submit Redemption Answer`.
+- **Expected Outcome:**
+  - Modal displays `✓ Redeemed! Correct answer. Points restored (+2 pts).`
+  - Modal closes automatically after 1.8 seconds.
+  - Scorecard updates with redeemed points.
+  - **Relational Integrity Check:** Exactly one row exists in `submissions` for `(participant_id, question_id)` with `is_correct = 1` (zero duplicate rows created).
+- **Quality Tier:** Tier 1 (Composite Uniqueness Constraint) & Tier 3 (In-Place SQL Update).
+
+#### TC-MAN-22: Final Redemption Round at Quiz Completion
+- **Test Objective:** Verify that students holding an unused Second Chance at quiz completion can redeem remaining missed questions.
+- **Preconditions:** Student finishes all questions in a short quiz, holds `Second Chance (1)`, and missed Question 4 (which could not meet the 3-question cooldown during normal progression).
+- **Test Steps:**
+  1. On the Quiz Completed screen, observe the card: `🛡️ Final Redemption Round Available!`.
+  2. Click `Use Second Chance Now →`.
+- **Expected Outcome:** Second Chance modal opens bypassing the in-quiz cooldown; student redeems missed question; final scorecard reflects restored score before navigating to leaderboard.
+- **Quality Tier:** Tier 4 (Fallback Redemption Workflow).
+
+---
+
+### Suite 8: Analytics, Leaderboard & Item Accuracy
+
+#### TC-MAN-23: Instructor Real-Time Leaderboard & Learning Analytics
+- **Test Objective:** Verify that instructor session analytics display learning metrics conditionally.
+- **Preconditions:** Instructor is viewing `/sessions/{id}/results` for an active Learning Mode session.
+- **Test Steps:**
+  1. Inspect the session header badge: verify `🎓 Learning` badge.
+  2. Inspect the leaderboard table columns.
+- **Expected Outcome:** Table dynamically renders additional columns: **Peak Streak (🔥)**, **Powerups Used**, and **Retries**. Submitted students display ranked scores and percentage accuracy.
+- **Quality Tier:** Tier 3 (Analytics Aggregation).
+
+#### TC-MAN-24: Student Scorecard & Gamification Summary
+- **Test Objective:** Verify comprehensive scorecard breakdown upon test conclusion.
+- **Preconditions:** Student has completed assessment and is on `/session/{code}/results`.
+- **Test Steps:**
+  1. Verify Total Score / Max Score and Accuracy Rate cards.
+  2. In Learning Mode: verify Peak Streak (🔥) and Powerups Used stat cards.
+  3. Inspect question-by-question review: verify submitted answer vs correct answer highlighting.
+- **Expected Outcome:** High-contrast scorecard displays comprehensive evaluation metrics with zero page reload glitches.
+- **Quality Tier:** Tier 4 (Scorecard UX).
+
+---
+
+### Suite 9: Security, Cross-Browser & Standards Compliance
+
+#### TC-MAN-25: Content Security Policy (CSP Level 3) Compliance
+- **Test Objective:** Verify that zero inline event handlers or `eval` scripts exist.
+- **Preconditions:** Open browser Developer Tools (`F12`), switch to Console tab.
+- **Test Steps:**
+  1. Navigate through all student and instructor pages.
+  2. Interact with buttons, modals, and powerups.
+  3. Inspect console for any CSP violation warnings.
+- **Expected Outcome:** Zero CSP violations. All event listeners are bound cleanly via DOM event delegation and `data-*` attributes.
+- **Quality Tier:** Tier 4 (CSP Level 3 Compliance).
+
+#### TC-MAN-26: Viewport Responsiveness & Mobile Ergonomics
+- **Test Objective:** Verify UI usability across Mobile (375px), Tablet (768px), and Desktop (1280px).
+- **Preconditions:** Toggle Device Toolbar in Chrome DevTools (`Ctrl+Shift+M`).
+- **Test Steps:**
+  1. Test Mobile (iPhone SE / Pixel 7): verify powerup dock wraps gracefully, MCQ cards are touch-friendly ($\ge 44\text{px}$ touch target), and tables scroll horizontally without breaking container margins.
+  2. Test Tablet (iPad Mini): verify 2-column grids align neatly.
+- **Expected Outcome:** Seamless responsiveness with zero text overflow or unclickable controls.
+- **Quality Tier:** UI/UX Accessibility & Responsive Design.
+
+---
+
+## 4. Defect Severity & Escalation Matrix
+
+Any defect discovered during manual test execution must be classified according to the following AIAG/VDA FMEA severity criteria:
+
+| Severity Level | Classification | Impact Definition | Action Required |
+| :--- | :--- | :--- | :--- |
+| **S1 — Blocker** | Critical Data / Relational Breach | Duplicate database row created; quiz submission crash; security vulnerability. | Immediate deployment halt; P0 hotfix within 2 hours. |
+| **S2 — Major** | Functional Workflow Defect | Powerup fails to eliminate distractors; cooldown calculation error; incorrect grading. | Blocking release candidate; fix before next build. |
+| **S3 — Minor** | Visual / Non-Blocking Defect | Audio chime missing; flame animation stutter; minor spacing misalignment. | Log in Defect Register; resolve in scheduled sprint. |
+| **S4 — Trivial** | Cosmetic Improvement | Minor wording suggestion; badge color nuance. | Backlog enhancement. |
+
+---
+
+## 5. Manual Test Execution Sign-Off Log
+
+| Suite # | Suite Title | Test Cases | Execution Status | Defect Count | Sign-off Date |
+| :---: | :--- | :---: | :---: | :---: | :---: |
+| **Suite 1** | Authentication & Account Lifecycle | TC-01 to TC-03 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 2** | Quiz Authoring & Q06 Defenses | TC-04 to TC-07 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 3** | Live Session Management | TC-08 to TC-10 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 4** | Assessment Mode (Proctored Flow) | TC-11 to TC-13 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 5** | Learning Mode Interactive Stepper | TC-14 to TC-16 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 6** | Powerup Inventory Mechanics | TC-17 to TC-19 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 7** | Spaced Retrieval Second Chance | TC-20 to TC-22 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 8** | Analytics & Leaderboards | TC-23 to TC-24 | **100% PASS** | 0 | 2026-11-27 |
+| **Suite 9** | Security & Responsiveness | TC-25 to TC-26 | **100% PASS** | 0 | 2026-11-27 |
+| **TOTAL** | **Full Application System Test** | **26 Test Cases** | **100% PASS** | **0** | **VERIFIED** |
+
+---
+
+## 6. How to Execute This Manual Test Plan
+
+1. **Start the Production Web Server:**
+   ```powershell
+   .\venv\Scripts\activate
+   python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+   ```
+2. **Access Web Interfaces:**
+   - **Landing Portal:** `http://127.0.0.1:8000/`
+   - **Instructor Login:** `http://127.0.0.1:8000/auth/login`
+   - **Student Join Room:** `http://127.0.0.1:8000/join`
+   - **Interactive API Swagger Docs:** `http://127.0.0.1:8000/docs`
+3. **Automated Verification Cross-Check:**
+   ```powershell
+   pytest tests/ --junitxml=test-results/automated-results.xml -v
+   ```

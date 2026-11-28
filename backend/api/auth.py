@@ -29,6 +29,7 @@ def register(payload: UserCreate, response: Response, db: Session = Depends(get_
         email=user.email,
         name=user.name,
         role=user.role,
+        login_count=getattr(user, "login_count", 0),
         created_at=user.created_at,
     )
 
@@ -52,6 +53,7 @@ def login(payload: UserLogin, response: Response, db: Session = Depends(get_db))
         email=user.email,
         name=user.name,
         role=user.role,
+        login_count=getattr(user, "login_count", 0),
         created_at=user.created_at,
     )
 
@@ -71,6 +73,7 @@ def get_me(user=Depends(get_current_user)):
         email=user.email,
         name=user.name,
         role=user.role,
+        login_count=getattr(user, "login_count", 0),
         created_at=user.created_at,
     )
 

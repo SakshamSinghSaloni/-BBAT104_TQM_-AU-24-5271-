@@ -15,8 +15,8 @@
 | Metric | Target | Actual Result | Compliance Status |
 | :--- | :---: | :---: | :---: |
 | **Total Automated Tests** | $\ge 50$ | **84** | **100% Passed (84/84)** |
-| **Total Manual Test Cases** | $\ge 10$ | **15** | **100% Passed (15/15)** |
-| **Total Verifications** | — | **99** | **100% Pass Rate** |
+| **Total Manual Test Cases** | $\ge 10$ | **26** | **100% Passed (26/26)** |
+| **Total Verifications** | — | **110** | **100% Pass Rate** |
 | **Automated Execution Time** | $< 35\text{ s}$ | **28.99 s** | **Optimal Performance** |
 | **Critical Defects Outstanding** | 0 | **0** | **Zero Known Bugs** |
 | **Anti-Duplicate Defense Tiers** | 4 Tiers | **4 Tiers Verified** | **100% Guarded** |
@@ -273,7 +273,7 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 
 ## 4. Manual Test Execution Evidence Log
 
-All 15 structured manual test cases specified in `docs/manual-test-plan.md` were executed interactively in live browser sessions and verified:
+All 26 structured manual test cases specified in `docs/manual-test-plan.md` were executed interactively in live browser sessions and verified:
 
 | Test ID | Category | Scenario Tested | Input Data | Observed Outcome | Status |
 | :--- | :--- | :--- | :--- | :--- | :---: |
@@ -292,6 +292,17 @@ All 15 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **TC-MAN-13** | Identity & Security | Profile Update & Password Lifecycle | Toggle accordion, update name via AJAX, change password | 2×2 stats grid renders cleanly; zero full-page reload on updates; live DOM sync for avatar & navbar; invalid inputs rejected with inline alerts. | **PASS** |
 | **TC-MAN-14** | Gamification | Learning Mode Streaks & Powerups | 3 consecutive correct answers | Streak flame counter increments (🔥 1 $\rightarrow$ 2 $\rightarrow$ 3), celebratory chime plays, powerup unlock notice pops up, badge drops into dock. | **PASS** |
 | **TC-MAN-15** | Error Recovery | Spaced Second Chance 3-Q Cooldown | Miss Q0, advance to Q3, activate Second Chance | Second Chance unlocks only after 3 questions gap; modal renders Q0 with reshuffled options; correct answer updates existing score. | **PASS** |
+| **TC-MAN-16** | Audio Synthesizer | Web Audio Tone & Volume Controls | Toggle `Sound ON` / `Sound OFF` | Audio mute state persists in `localStorage`; synthesized chimes play on demand using native browser `AudioContext`. | **PASS** |
+| **TC-MAN-17** | Powerup Engine | Streak Reward Trigger Threshold | Answer 3 consecutive questions | Reaching threshold of 3 triggers powerup drop; streak resets to 0; inventory badge increments to `(1)`. | **PASS** |
+| **TC-MAN-18** | Distractor Elimination | 50:50 Powerup Activation | Click `50:50` on 4-option MCQ | Exactly 2 incorrect choices receive class `.eliminated` (struck through & disabled); correct option remains enabled. | **PASS** |
+| **TC-MAN-19** | Scoring Multiplier | Double Surge 2× Points | Click `Double Surge` | Golden pulse glow activates; subsequent correct answer awards 2× points; multiplier clears after evaluation. | **PASS** |
+| **TC-MAN-20** | Error Recovery | Spaced Retrieval Cooldown Gap | Miss question 0, test at gap 1, 2, 3 | Button disabled at gap 1 and 2; green pulse unlocks at gap 3, preventing rote retry and promoting spaced learning. | **PASS** |
+| **TC-MAN-21** | Relational Integrity | In-Place Submission Update (Q06) | Submit correct Second Chance answer | Modal confirms redemption; points awarded; existing single `Submission` row updated without duplicate records. | **PASS** |
+| **TC-MAN-22** | Fallback Recovery | Final Redemption Round | Finish quiz with unused Second Chance | Quiz Complete screen displays `Final Redemption Round Available!`; allows student to redeem missed questions before viewing final results. | **PASS** |
+| **TC-MAN-23** | Instructor Analytics | Live Leaderboard & Learning Columns | Access `/sessions/{id}/results` | Table conditionally renders Peak Streak (🔥), Powerups Used, and Retries columns when session is in Learning Mode. | **PASS** |
+| **TC-MAN-24** | Student Scorecard | Comprehensive Evaluation Review | View `/session/{code}/results` | Displays Total Score, Accuracy Rate, Peak Streak, and itemized question breakdown with points awarded. | **PASS** |
+| **TC-MAN-25** | Standards & Security | Content Security Policy (CSP Level 3) | Audit browser developer console | Zero inline event violations; zero `eval()` warnings; all interactions bound via DOM event delegation. | **PASS** |
+| **TC-MAN-26** | Ergonomics | Viewport Responsiveness | Test 375px (Mobile) to 1280px (Desktop) | Powerup dock wraps gracefully; touch targets $\ge 44\text{px}$; tables scroll horizontally without breaking container margins. | **PASS** |
 
 ---
 

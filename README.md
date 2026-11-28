@@ -185,7 +185,7 @@ pytest tests/ -v
 │   ├── architecture.md              # System Architecture Specification (v2.0)
 │   ├── database-design.md           # Entity-Relationship & Schema Spec (v2.0)
 │   ├── api-design.md                # REST API Specification (v2.0)
-│   ├── manual-test-plan.md          # 15 Structured Manual Test Cases (Stage 6)
+│   ├── manual-test-plan.md          # 26 Structured Manual Test Cases (Stage 6)
 │   ├── testing.md                   # Final Verification & QA Report (Stage 7)
 │   ├── defect-log.md                # Empirical Defect Register (IEEE 829 / ISO 9001)
 │   ├── scope.md                     # Review Phase Scope Boundaries
@@ -289,7 +289,7 @@ All **84 automated unit and integration tests** execute successfully with a **10
 - **`tests/test_database.py` (5 tests):** Validates table creation, foreign key cascading deletion, unique session code constraints, composite unique participant constraints (`uq_session_participant`), and user profile/password persistence.
 - **`tests/test_grading.py` (4 tests):** Validates case-insensitive short answer evaluation, whitespace trimming, and true/false verification.
 
-In addition, **15 structured manual test cases (`TC-MAN-01` to `TC-MAN-15`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **99 total verified checks**.
+In addition, **26 structured manual test cases (`TC-MAN-01` to `TC-MAN-26`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **110 total verified checks**.
 
 ---
 

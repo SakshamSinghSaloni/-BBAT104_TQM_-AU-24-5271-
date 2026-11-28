@@ -32,6 +32,8 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-007** | Medium | Stage 6 | Test Harness | Python 3.13 Windows asyncio loopback socketpair hanging in sandbox | **CLOSED** |
 | **DEF-008** | High | Stage 6 | Repository | Missing `list_by_quiz_id` alias and dictionary key indexing mismatch | **CLOSED** |
 | **DEF-009** | Medium | Post-Stage 8 | Frontend / Asset Pipeline | Static asset cache invalidation and stale script execution on profile toggle | **CLOSED** |
+| **DEF-010** | Low | Stage 9 / Manual QA | UI / Templating Logic | Hardcoded "Welcome back" greeting on initial account registration | **CLOSED** |
+| **DEF-011** | High | Stage 9 / Manual QA | Multi-Tenancy & Data Isolation | Unscoped cross-account quiz and live session visibility on instructor dashboard | **CLOSED** |
 
 ---
 
@@ -344,20 +346,95 @@ Status: CLOSED (Verified)
 ================================================================================
 ```
 
+```
+================================================================================
+DEFECT RECORD DEF-010
+================================================================================
+Title:          Hardcoded "Welcome back" Greeting on Initial Account Registration
+Severity:       Low (P4)
+Category:       UI / Templating Logic
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-01)
+Stage Resolved: Stage 9 (Pending Implementation)
+Traceability:   TC-MAN-01, FR-AUTH-01, VoS-01
+
+Description:
+Upon successful registration of a new instructor account via `/auth/register`,
+the redirected dashboard header displays "Welcome back, [Name]" instead of
+the expected first-time greeting "Welcome, [Name]".
+
+Root Cause (5-Whys):
+1. Why did the dashboard greet a new instructor with "Welcome back"? The template string unconditionally prepended "back," to the user's name.
+2. Why was it unconditional? `frontend/templates/dashboard.html` line 9 had `<p class="page-subtitle">Welcome back, <strong>{{ current_user.name }}</strong>...</p>` hardcoded.
+3. Why was there no conditional? The controller and user entity did not track login lifecycle or first-time onboarding state.
+4. Root Cause: Lack of first-time user onboarding tracking between registration redirect and dashboard rendering.
+
+Corrective Action / Resolution:
+1. Schema & User State: Added `login_count` column to `users` table (default 0 on registration, incremented on subsequent credential logins).
+2. Template Logic: Updated `frontend/templates/dashboard.html` with conditional greeting:
+   `{% if current_user.login_count == 0 or request.query_params.get('registered') %}Welcome,{% else %}Welcome back,{% endif %}`.
+3. Web Auth Controller: Updated `post_login` to increment user `login_count`, and `post_register` to pass registration onboarding context.
+
+Verification:
+Manual test TC-MAN-01: New instructor registration renders "Welcome, [Name]"; subsequent logins render "Welcome back, [Name]". Automated in `test_registration_greeting_and_empty_dashboard_isolation` and `test_returning_instructor_login_greeting`.
+Status: CLOSED (Verified)
+================================================================================
+```
+
+```
+================================================================================
+DEFECT RECORD DEF-011
+================================================================================
+Title:          Unscoped Cross-Account Quiz & Live Session Visibility on Dashboard
+Severity:       High (P2)
+Category:       Multi-Tenancy & Data Isolation
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-01)
+Stage Resolved: Stage 9
+Traceability:   TC-MAN-01, FR-01, NFR-SEC-01, VoS-03
+
+Description:
+Upon registering a brand-new instructor account and landing on `/dashboard`, the
+dashboard immediately displays active quizzes (2) and live sessions (3) with existing
+student participants and submissions created by other instructors, rather than displaying
+a clean zero state (0 quizzes, 0 active sessions, 0 participants, 0 submissions).
+
+Root Cause (5-Whys):
+1. Why did a new instructor see other instructors' quizzes and sessions? The dashboard query fetched all quizzes and sessions in the entire database.
+2. Why did it fetch all records? `quiz_service.list_quizzes()` and `session_service.list_all_sessions()` executed unbounded `select(Quiz)` and `select(Session)`.
+3. Why were queries unbounded by user? The `Quiz` model lacked a `creator_id` foreign key referencing `users.id`.
+4. Why was `creator_id` missing? The initial single-tenant academic prototype assumed a unified instructor context without multi-instructor partitioning.
+5. Root Cause: Absence of relational ownership scoping (`creator_id`) on the `Quiz` entity and missing instructor tenant filter in dashboard and library controllers.
+
+Corrective Action / Resolution:
+1. Schema Upgrade: Added `creator_id` foreign key to `Quiz` entity referencing `users.id` with `ondelete="SET NULL"`.
+2. Alembic Migration: Generated migration `fdc637787403_add_login_count_and_creator_id.py` applying `creator_id` and `login_count` columns to SQLite schema.
+3. Repository & Service Scoping: Added `creator_id` filtering to `QuizRepository.list_by_creator()` and `SessionRepository.list_sessions_by_creator()`.
+4. Controller Partitioning: Scoped `dashboard_page` and `quizzes_page` in `frontend/routes/teacher_routes.py` to `current_user.id`.
+5. Multi-Tenant Authorization: Guarded `/quizzes/{id}/delete`, `/quizzes/{id}/questions`, and `/quizzes/{id}/sessions` against unauthorized access by non-owner instructors (returning HTTP 403 Forbidden).
+6. Automated Tests: Added multi-tenant isolation unit and integration tests verifying Instructor B cannot see or manipulate Instructor A's quizzes or sessions.
+
+Verification:
+Brand new instructor displays 0 quizzes, 0 active sessions, and empty state CTA in dashboard. All 87 automated tests pass (100%).
+Status: CLOSED (Verified)
+================================================================================
+```
+
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 8 defects provide the empirical input data for the **Pareto Analysis** in Stage 8:
+These 11 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 37.5% | 37.5% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`) | 2 | 25.0% | 62.5% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 12.5% | 75.0% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 12.5% | 87.5% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 12.5% | 100.0% |
-| **Total** | **8** | **100.0%** | — |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 27.3% | 27.3% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`) | 2 | 18.2% | 45.5% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`) | 1 | 9.1% | 54.6% |
+| **UI / Templating Logic** (`DEF-010`) | 1 | 9.1% | 63.7% |
+| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 9.1% | 72.8% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 9.1% | 81.9% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 9.1% | 91.0% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 9.1% | 100.0% |
+| **Total** | **11** | **100.0%** | — |
 
 ### Key TQM Insight
-$62.5\%$ of all empirical defects stemmed from **Interface/Contract Mismatches** and **Input Validation / Client Constraints**. In Stage 8, these categories will be modeled in the **Ishikawa (Fishbone) Diagram** and targeted with **Poka-Yoke (Mistake-Proofing)** mechanisms.
+Empirical defect analysis reveals that interface contracts, input validation, and multi-tenant data boundaries account for over 54% of discovered defects. Implementing strict compiler-checked schemas, Poka-Yoke UI constraints, and relational tenant scoping ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

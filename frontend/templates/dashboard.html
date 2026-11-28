@@ -6,7 +6,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">Instructor Dashboard</h1>
-    <p class="page-subtitle">Welcome back, <strong>{{ current_user.name }}</strong> ({{ current_user.email }})</p>
+    <p class="page-subtitle">{% if is_new_user %}Welcome,{% else %}Welcome back,{% endif %} <strong>{{ current_user.name }}</strong> ({{ current_user.email }})</p>
   </div>
   <div>
     <a href="/quizzes" class="btn btn-primary">+ Create & Manage Quizzes</a>

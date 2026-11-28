@@ -266,3 +266,128 @@ def test_profile_change_password_mismatch_rejected(auth_client):
     )
     assert resp.status_code == 400
     assert "New password and confirmation do not match." in resp.text
+
+
+def test_registration_greeting_and_empty_dashboard_isolation(client):
+    """
+    Verify TC-MAN-01 fixes (DEF-010 and DEF-011):
+    1. Newly registered instructor receives a simple 'Welcome, [Name]' greeting (not 'Welcome back').
+    2. Newly registered instructor has clean zero states (0 quizzes, 0 active sessions, 0 submissions).
+    """
+    # First, register an initial instructor who creates a quiz
+    client.post(
+        "/auth/register",
+        data={
+            "name": "Prof. Primary",
+            "email": "primary@example.edu",
+            "password": "primarypassword123",
+        },
+    )
+    # Primary instructor creates a quiz
+    client.post(
+        "/quizzes",
+        data={"title": "Primary Quiz Alpha", "description": "Physics 101", "mode": "assessment"},
+    )
+
+    # Log out
+    client.post("/auth/logout")
+
+    # Now register brand-new Instructor B
+    reg_resp = client.post(
+        "/auth/register",
+        data={
+            "name": "Prof. Eleanor Vance",
+            "email": "eleanor.vance@university.edu",
+            "password": "eleanorpassword123",
+        },
+        follow_redirects=False,
+    )
+    assert reg_resp.status_code == 303
+    assert reg_resp.headers["location"] == "/dashboard?registered=true"
+
+    # Follow redirect to dashboard
+    dash_resp = client.get("/dashboard?registered=true")
+    assert dash_resp.status_code == 200
+    # DEF-010 Verification: "Welcome, Prof. Eleanor Vance" instead of "Welcome back"
+    assert "Welcome, <strong>Prof. Eleanor Vance</strong>" in dash_resp.text
+    assert "Welcome back," not in dash_resp.text
+
+    # DEF-011 Verification: clean zero states and empty state messages
+    assert "No assessment sessions created yet" in dash_resp.text
+    assert "No quizzes created yet" in dash_resp.text
+    assert "Primary Quiz Alpha" not in dash_resp.text
+
+    # Verify quiz library isolation
+    quizzes_resp = client.get("/quizzes")
+    assert quizzes_resp.status_code == 200
+    assert "Primary Quiz Alpha" not in quizzes_resp.text
+
+
+def test_returning_instructor_login_greeting(client):
+    """Verify that returning instructors receive 'Welcome back, [Name]' upon login."""
+    client.post(
+        "/auth/register",
+        data={
+            "name": "Prof. Returning User",
+            "email": "returning@example.edu",
+            "password": "returnpassword123",
+        },
+    )
+    client.post("/auth/logout")
+
+    # Log back in
+    login_resp = client.post(
+        "/auth/login",
+        data={"email": "returning@example.edu", "password": "returnpassword123"},
+        follow_redirects=False,
+    )
+    assert login_resp.status_code == 303
+    assert login_resp.headers["location"] == "/dashboard"
+
+    dash_resp = client.get("/dashboard")
+    assert dash_resp.status_code == 200
+    assert "Welcome back, <strong>Prof. Returning User</strong>" in dash_resp.text
+
+
+def test_multi_instructor_quiz_authorization_guard(client):
+    """Verify that an instructor cannot edit, delete, or launch sessions for another instructor's quiz."""
+    # Instructor 1 creates a quiz
+    client.post(
+        "/auth/register",
+        data={
+            "name": "Instructor One",
+            "email": "one@example.edu",
+            "password": "password123",
+        },
+    )
+    client.post(
+        "/quizzes",
+        data={"title": "Instructor One Secret Quiz", "description": "Exam", "mode": "assessment"},
+    )
+    # Get quiz id
+    q_page = client.get("/quizzes")
+    assert "Instructor One Secret Quiz" in q_page.text
+
+    client.post("/auth/logout")
+
+    # Instructor 2 registers
+    client.post(
+        "/auth/register",
+        data={
+            "name": "Instructor Two",
+            "email": "two@example.edu",
+            "password": "password123",
+        },
+    )
+
+    # Instructor 2 attempts to delete Instructor 1's quiz (quiz_id = 1)
+    del_resp = client.post("/quizzes/1/delete")
+    assert del_resp.status_code == 403
+
+    # Instructor 2 attempts to view questions for Instructor 1's quiz
+    q_view_resp = client.get("/quizzes/1/questions")
+    assert q_view_resp.status_code == 403
+
+    # Instructor 2 attempts to launch session for Instructor 1's quiz
+    launch_resp = client.post("/quizzes/1/sessions")
+    assert launch_resp.status_code == 403

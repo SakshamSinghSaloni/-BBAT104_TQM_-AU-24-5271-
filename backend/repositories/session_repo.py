@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from backend.db_models import Session, Participant, Submission
+from backend.db_models import Session, Participant, Submission, Quiz
 
 
 class SessionRepository:
@@ -44,6 +44,16 @@ class SessionRepository:
 
     def list_all_sessions(self) -> list[Session]:
         stmt = select(Session).order_by(Session.id.desc())
+        return list(self.db.execute(stmt).scalars().all())
+
+    def list_sessions_by_creator(self, creator_id: int) -> list[Session]:
+        """List live and recent sessions for quizzes created by a specific instructor."""
+        stmt = (
+            select(Session)
+            .join(Quiz, Session.quiz_id == Quiz.id)
+            .where(Quiz.creator_id == creator_id)
+            .order_by(Session.id.desc())
+        )
         return list(self.db.execute(stmt).scalars().all())
 
     def end_session(self, session_id: int) -> Session | None:

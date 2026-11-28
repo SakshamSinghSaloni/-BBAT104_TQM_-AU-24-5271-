@@ -57,8 +57,12 @@ def dashboard_page(
     quiz_service = QuizService(db)
     session_service = SessionService(db)
 
-    quizzes = quiz_service.list_quizzes()
-    sessions = session_service.list_all_sessions()
+    is_new_user = (getattr(current_user, "login_count", 0) == 0) or (
+        request.query_params.get("registered") == "true"
+    )
+    user_id = current_user.id if current_user else None
+    quizzes = quiz_service.list_quizzes(creator_id=user_id)
+    sessions = session_service.list_sessions_by_creator(user_id) if user_id else []
 
     total_quizzes = len(quizzes)
     active_sessions = sum(1 for s in sessions if s.status == "active")
@@ -80,6 +84,7 @@ def dashboard_page(
         context={
             "request": request,
             "current_user": current_user,
+            "is_new_user": is_new_user,
             "stats": stats,
             "sessions": sessions,
             "quizzes": quizzes,
@@ -99,7 +104,8 @@ def quizzes_page(
         return guard
 
     quiz_service = QuizService(db)
-    quizzes = quiz_service.list_quizzes()
+    user_id = current_user.id if current_user else None
+    quizzes = quiz_service.list_quizzes(creator_id=user_id)
     return templates.TemplateResponse(
         request=request,
         name="quizzes/list.html",
@@ -122,10 +128,14 @@ def create_quiz_form(
         return guard
 
     quiz_service = QuizService(db)
+    user_id = current_user.id if current_user else None
     try:
-        quiz_in = QuizCreate(title=title, description=description, mode=mode)
+        quiz_in = QuizCreate(title=title, description=description, mode=mode, creator_id=user_id)
         quiz_service.create_quiz(
-            title=quiz_in.title, description=quiz_in.description, mode=quiz_in.mode
+            title=quiz_in.title,
+            description=quiz_in.description,
+            mode=quiz_in.mode,
+            creator_id=user_id,
         )
         return RedirectResponse(url="/quizzes", status_code=status.HTTP_303_SEE_OTHER)
     except (HTTPException, ValueError, ValidationError) as e:
@@ -133,7 +143,7 @@ def create_quiz_form(
             err_msg = "; ".join(err.get("msg", str(err)) for err in e.errors())
         else:
             err_msg = e.detail if isinstance(e, HTTPException) else str(e)
-        quizzes = quiz_service.list_quizzes()
+        quizzes = quiz_service.list_quizzes(creator_id=user_id)
         return templates.TemplateResponse(
             request=request,
             name="quizzes/list.html",
@@ -160,6 +170,12 @@ def delete_quiz_form(
         return guard
 
     quiz_service = QuizService(db)
+    quiz = quiz_service.get_quiz(quiz_id)
+    if quiz and quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to delete this quiz.",
+        )
     quiz_service.delete_quiz(quiz_id)
     return RedirectResponse(url="/quizzes", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -180,6 +196,13 @@ def questions_page(
     question_service = QuestionService(db)
 
     quiz = quiz_service.get_quiz(quiz_id)
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
+    if quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view or manage questions for this quiz.",
+        )
     questions = question_service.list_questions(quiz_id)
     total_points = sum(q["points"] for q in questions)
 
@@ -221,6 +244,13 @@ def add_question_form(
     quiz_service = QuizService(db)
     question_service = QuestionService(db)
     quiz = quiz_service.get_quiz(quiz_id)
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
+    if quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to edit questions for this quiz.",
+        )
 
     # Build options & correct answer depending on type
     options = None
@@ -313,6 +343,16 @@ def launch_session_action(
     guard = require_auth(current_user)
     if guard:
         return guard
+
+    quiz_service = QuizService(db)
+    quiz = quiz_service.get_quiz(quiz_id)
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
+    if quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to launch a session for this quiz.",
+        )
 
     session_service = SessionService(db)
     session = session_service.create_session(quiz_id)

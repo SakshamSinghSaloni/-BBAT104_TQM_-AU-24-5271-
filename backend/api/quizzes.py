@@ -21,7 +21,10 @@ def create_quiz(quiz_in: QuizCreate, db: Session = Depends(get_db)):
     service = QuizService(db)
     try:
         return service.create_quiz(
-            title=quiz_in.title, description=quiz_in.description, mode=quiz_in.mode
+            title=quiz_in.title,
+            description=quiz_in.description,
+            mode=quiz_in.mode,
+            creator_id=quiz_in.creator_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))

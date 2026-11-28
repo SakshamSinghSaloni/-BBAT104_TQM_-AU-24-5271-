@@ -104,7 +104,7 @@ def post_register(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/dashboard?registered=true", status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, user.id)
     return response
 

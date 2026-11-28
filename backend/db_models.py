@@ -41,10 +41,23 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="teacher")
+    login_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
     created_at: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
         default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    # Relationships
+    quizzes: Mapped[List[Quiz]] = relationship(
+        "Quiz",
+        back_populates="creator",
+        foreign_keys="[Quiz.creator_id]",
     )
 
 
@@ -59,6 +72,12 @@ class Quiz(Base):
     title: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     mode: Mapped[str] = mapped_column(String(20), nullable=False, default="assessment")
+    creator_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_at: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -68,6 +87,13 @@ class Quiz(Base):
         String(50),
         nullable=False,
         default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    # Relationships
+    creator: Mapped[Optional[User]] = relationship(
+        "User",
+        back_populates="quizzes",
+        foreign_keys=[creator_id],
     )
 
     # Relationships with cascading deletes

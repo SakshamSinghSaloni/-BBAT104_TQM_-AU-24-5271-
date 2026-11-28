@@ -80,9 +80,15 @@ class SessionService:
         """List all sessions created for a specific quiz."""
         return self.session_repo.list_sessions_by_quiz(quiz_id)
 
-    def list_all_sessions(self) -> List[Session]:
-        """List all sessions ordered by start time desc."""
+    def list_all_sessions(self, creator_id: Optional[int] = None) -> List[Session]:
+        """List all sessions ordered by start time desc (optionally filtered by creator)."""
+        if creator_id is not None:
+            return self.session_repo.list_sessions_by_creator(creator_id)
         return self.session_repo.list_all_sessions()
+
+    def list_sessions_by_creator(self, creator_id: int) -> List[Session]:
+        """List sessions created by a specific instructor."""
+        return self.session_repo.list_sessions_by_creator(creator_id)
 
     def end_session(self, session_id: int) -> Session:
         """Terminate an active session."""
