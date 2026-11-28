@@ -198,6 +198,60 @@ def test_session_results_page_renders_live_sync_monitor(auth_client):
     assert 'id="leaderboardContainer"' in html
 
 
+def test_take_page_and_submit_redirects_when_session_ended(client, auth_client):
+    """Verify DEF-016: Student refreshing or submitting on ended session is redirected to /join with notice."""
+    quiz_resp = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Session Eviction Test Quiz", "description": "Verification for DEF-016."},
+    ).json()
+    quiz_id = quiz_resp["id"]
+    auth_client.post(
+        f"/api/quizzes/{quiz_id}/questions",
+        json={
+            "question_text": "Sample question for eviction test?",
+            "question_type": "multiple_choice",
+            "options": ["A", "B", "C", "D"],
+            "correct_answer": "A",
+            "points": 1,
+        },
+    )
+    sess = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    session_id = sess["id"]
+    code = sess["session_code"]
+
+    # Student joins while active
+    join_resp = client.post(
+        "/join",
+        data={"session_code": code, "student_name": "Active Exam Student", "student_identifier": "EX-01"},
+        follow_redirects=False,
+    )
+    assert join_resp.status_code == 303
+    take_url = join_resp.headers["location"]
+    part_id = int(take_url.split("participant_id=")[-1])
+
+    # Instructor terminates session
+    auth_client.post(f"/sessions/{session_id}/end", follow_redirects=False)
+
+    # 1. Student refreshes /take on ended session -> evicted to /join?ended=CODE
+    refresh_resp = client.get(take_url, follow_redirects=False)
+    assert refresh_resp.status_code == 303
+    assert f"/join?ended={code}" in refresh_resp.headers["location"]
+
+    # 2. Rendering /join?ended=CODE shows warning flash message
+    join_view_resp = client.get(refresh_resp.headers["location"])
+    assert join_view_resp.status_code == 200
+    assert "concluded" in join_view_resp.text or "ended" in join_view_resp.text
+
+    # 3. Student tries to POST submit -> redirected to /join?ended=CODE
+    submit_resp = client.post(
+        f"/session/{code}/submit",
+        data={"participant_id": part_id, "q_1": "anything"},
+        follow_redirects=False,
+    )
+    assert submit_resp.status_code == 303
+    assert f"/join?ended={code}" in submit_resp.headers["location"]
+
+
 def test_create_quiz_web_form(auth_client):
     """Verify TC-MAN-04 and TC-MAN-05 web form quiz creation and duplicate rejection."""
     # 1. Successful quiz creation

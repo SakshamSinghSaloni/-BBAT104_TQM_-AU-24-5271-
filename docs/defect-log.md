@@ -38,6 +38,8 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-013** | High | Stage 9 / Manual QA | Data Validation & Collation | Case-variant and multi-whitespace title collision bypass on quiz creation | **CLOSED** |
 | **DEF-014** | Low | Stage 9 / Manual QA | Frontend / UX (Poka-Yoke) | Complete form state loss (cleared name) on duplicate student enrollment collision | **CLOSED** |
 | **DEF-015** | Medium | Stage 9 / Manual QA | UI / Real-Time Client Synchronization | Static session analytics requiring manual browser refresh to detect participant joins and submissions | **CLOSED** |
+| **DEF-016** | High | Stage 9 / Manual QA | Session Lifecycle & State Machine | Active student exam access and submission leak after session termination | **CLOSED** |
+| **DEF-017** | Medium | Stage 9 / Manual QA | Frontend / UX & Psychometrics | Mandatory question answering via HTML5 required constraint blocking test submission with skipped items | **CLOSED** |
 
 ---
 
@@ -571,25 +573,97 @@ Verification:
 Verified via automated test `test_session_results_page_renders_live_sync_monitor`. Active session page renders `#sessionResultsMonitor`, `#liveSyncStatus`, and `#statTotalParticipants`.
 Status: CLOSED (Verified)
 ================================================================================
+
+================================================================================
+DEFECT RECORD DEF-016
+================================================================================
+Title:          Active Student Exam Access & Submission Leak After Session Termination
+Severity:       High (P2)
+Category:       Session Lifecycle & State Machine Enforcement
+Stage Found:    Stage 9 (Manual QA Verification - End Session Workflow)
+Stage Resolved: Stage 9
+Traceability:   FR-05, FR-07, VoC, AIAG FMEA Failure Mode: Late Submission Ingestion
+
+Description:
+When an instructor terminated an active session via "End Live Session", enrolled students
+who were currently taking the exam were able to refresh `/session/{code}/take` and continue
+answering questions. Furthermore, submitting the exam after termination was accepted and
+graded by the backend, incorrectly updating the instructor's live analytics dashboard.
+
+Root Cause (5-Whys):
+1. Why did the student see questions after the session was ended? The route handler `get_take_quiz` in `frontend/routes/student_routes.py` never evaluated `session.status`.
+2. Why did `submit_answers` accept the submission? The domain method `SessionService.submit_answers` in `backend/services/session_service.py` lacked a guard verifying `session.status == "active"`.
+3. Why did the instructor dashboard update? The background polling telemetry (DEF-015) fetched newly processed submissions and updated the leaderboard for an ended session.
+4. Why is this a severe defect? In academic assessment, accepting submissions after an instructor closes a test constitutes a serious integrity and grading breach.
+5. Root Cause: Incomplete state machine enforcement across student-facing read and write endpoints upon transition from ACTIVE to ENDED.
+
+Corrective Action / Resolution:
+1. Domain Guard (`backend/services/session_service.py`):
+   Added `if session.status != "active": raise HTTPException(400, "Session has ended and is no longer accepting submissions.")` in `submit_answers`.
+2. Controller Eviction (`frontend/routes/student_routes.py`):
+   Updated `get_take_quiz` so that accessing an ended session without prior submissions redirects to `/join?ended={code}`.
+3. User Feedback (`frontend/routes/student_routes.py`):
+   Configured `get_join` to display a warning alert: `"Session '...' has concluded and is no longer accepting responses."` when `?ended=` query parameter is received.
+4. Automated Verification (`tests/test_sessions.py` & `tests/test_pages.py`):
+   Added `test_submit_answers_to_ended_session_rejected` and `test_take_page_and_submit_redirects_when_session_ended`.
+
+Verification:
+Verified via unit and integration tests. Submitting to an ended session raises HTTP 400 with detail `"Session '...' has ended"`. Refreshing `/take` on ended session redirects to `/join?ended=...` with flash warning.
+Status: CLOSED (Verified)
+================================================================================
+
+================================================================================
+DEFECT RECORD DEF-017
+================================================================================
+Title:          Mandatory Question Answering Blocking Form Submission on Skipped Questions
+Severity:       Medium (P3)
+Category:       Frontend / UX & Educational Psychometrics
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-12)
+Stage Resolved: Stage 9
+Traceability:   TC-MAN-12, FR-06, Educational Item Response Theory (IRT) Standards
+
+Description:
+In Assessment Mode, students were prevented from submitting their exam if they left any
+question unanswered. The browser's native client validation blocked submission and forced
+students to provide an answer for every single item.
+
+Root Cause (5-Whys):
+1. Why did the browser block form submission? Every question input in `student/take.html` had the HTML5 `required` attribute.
+2. Why was `required` placed on all questions? It was added as a naive form constraint without considering exam skipping workflows.
+3. Did the backend require an answer? No. `GradingService.evaluate_answer` was already engineered to award 0 points with `"No answer provided."` for empty or missing answers.
+4. Why is this a defect? Forcing students to guess on questions they do not know introduces noise into psychometric item analysis (distorts discrimination index and difficulty index) and induces test anxiety.
+5. Root Cause: Rigid client-side HTML5 input constraint misaligned with psychometric testing standards and backend grading capabilities.
+
+Corrective Action / Resolution:
+1. Template Correction (`frontend/templates/student/take.html`):
+   Removed `required` attributes from all radio options (MCQ, True/False) and text inputs (Short Answer).
+2. Automated Verification (`tests/test_sessions.py`):
+   Added `test_submit_answers_with_unanswered_questions_succeeds` verifying that blank answers evaluate to 0 points with `"No answer provided."` and successfully record the submission.
+
+Verification:
+Verified via automated test `test_submit_answers_with_unanswered_questions_succeeds`. Submitting exams with skipped questions succeeds, awarding 0 points for blank items and proper scores for answered items.
+Status: CLOSED (Verified)
+================================================================================
 ```
 
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 15 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 16 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 20.0% | 20.0% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 20.0% | 40.0% |
-| **UI / Real-Time Client Synchronization** (`DEF-010`, `DEF-014`, `DEF-015`) | 3 | 20.0% | 60.0% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 13.3% | 73.3% |
-| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 6.7% | 80.0% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 6.7% | 86.7% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 6.7% | 93.4% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 6.6% | 100.0% |
-| **Total** | **15** | **100.0%** | — |
+| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`) | 4 | 25.0% | 25.0% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 18.8% | 43.8% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 18.8% | 62.6% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 12.5% | 75.1% |
+| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 6.25% | 81.35% |
+| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 6.25% | 87.6% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 6.2% | 93.8% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 3.1% | 96.9% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 3.1% | 100.0% |
+| **Total** | **17** | **100.0%** | — |
 
 ### Key TQM Insight
-Empirical defect analysis reveals that interface contracts, input validation, and real-time client state account for 60% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, and active background telemetry ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
+Empirical defect analysis reveals that interface contracts, input validation, and real-time client state account for over 62% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, and active background telemetry ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

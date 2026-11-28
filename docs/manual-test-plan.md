@@ -157,8 +157,8 @@ flowchart TD
 - **Expected Outcome:** System generates collision-free 6-character code (e.g., `K9X2P1`); redirects to `/sessions/{id}/results` showing status `Active`.
 - **Quality Tier:** Tier 1 (`ix_sessions_session_code` UNIQUE).
 
-#### TC-MAN-09: Student Zero-Friction Join
-- **Test Objective:** Verify student participant registration without account creation.
+#### TC-MAN-09: Student Zero-Friction Join & Session Lifecycle Eviction
+- **Test Objective:** Verify student participant registration without account creation and prompt eviction upon session termination.
 - **Preconditions:** Active session PIN exists.
 - **Test Steps:**
   1. In a private/incognito browser, navigate to `/join`.
@@ -166,8 +166,12 @@ flowchart TD
   3. Enter Student Name: `Marcus Vance`.
   4. Enter Roll Number: `ME-2024-001`.
   5. Click `Enter Assessment Room`.
-- **Expected Outcome:** Registered as participant; redirected to `/session/{code}/take?participant_id={id}` displaying quiz title and questions. Answers are omitted from HTML/JSON payload.
-- **Quality Tier:** Tier 2 (Participant Sanitization).
+  6. From instructor dashboard, click `End Live Session`.
+  7. On the student `/take` page, refresh the browser or attempt to click `Submit`.
+- **Expected Outcome:** 
+  - Initially registered as participant; redirected to `/session/{code}/take?participant_id={id}` displaying questions without leaking answers.
+  - Upon instructor ending the session, refreshing `/take` or attempting submission immediately evicts the student to `/join?ended={code}` with a clear warning: `Session 'K9X2P1' has concluded and is no longer accepting responses.`
+- **Quality Tier:** Tier 2 (Participant Sanitization) & Tier 3 (Session State Lifecycle Enforcement).
 
 #### TC-MAN-10: Duplicate Student Enrollment Interception
 - **Test Objective:** Verify that the same student roll number cannot join the same session twice, while preserving student name on form collision.
@@ -193,15 +197,15 @@ flowchart TD
 - **Expected Outcome:** Student A and Student B receive distinct randomized option permutations; Student A's order remains identical across page refreshes (seeded deterministically by `participant_id` + `question_id`).
 - **Quality Tier:** Tier 3 (Deterministic Option Randomization).
 
-#### TC-MAN-12: Proctored Batch Submission & Confirmation Modal
-- **Test Objective:** Verify batch answer submission and double-submission locking.
+#### TC-MAN-12: Proctored Batch Submission & Optional Question Answering
+- **Test Objective:** Verify batch answer submission, double-submission locking, and optional question answering (skipping questions without submission blockage).
 - **Preconditions:** Student is on `/session/{code}/take` in Assessment Mode.
 - **Test Steps:**
-  1. Select answers for all questions.
+  1. Answer Question 1; leave Question 2 and Question 3 completely unattempted.
   2. Click `Submit Quiz Answers →`.
   3. On the modal prompt, click `Confirm`.
-- **Expected Outcome:** Submit button disables immediately (`Processing...`); answers are evaluated; student is redirected to `/session/{code}/results` displaying final scorecard and question review.
-- **Quality Tier:** Tier 4 (Poka-Yoke Double-Submission Lock).
+- **Expected Outcome:** Form submits successfully without client-side `required` blocking; submit button disables (`Processing...`); answers are evaluated; unattempted questions are cleanly scored as 0 pts ("No answer provided."); student is redirected to `/session/{code}/results` displaying final scorecard and review.
+- **Quality Tier:** Tier 4 (Poka-Yoke Double-Submission Lock & Assessment Ergonomics).
 
 #### TC-MAN-13: Strict Prohibition of Powerups in Assessment Mode
 - **Test Objective:** Verify that powerups and retries are completely disabled and blocked in Assessment Mode.

@@ -227,6 +227,68 @@ def test_duplicate_submission_rejected(client, auth_client, sample_quiz_with_que
     assert "already submitted" in sub2.json()["detail"]
 
 
+def test_submit_answers_to_ended_session_rejected(client, auth_client, sample_quiz_with_questions):
+    """Verify DEF-016: Submitting answers to an ended session is rejected with HTTP 400."""
+    quiz_id = sample_quiz_with_questions
+    sess = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    session_id = sess["id"]
+    session_code = sess["session_code"]
+
+    # Student joins while active
+    part = client.post(
+        f"/api/sessions/{session_code}/join",
+        json={"student_name": "Active Student", "student_identifier": "ACT-01"},
+    ).json()
+
+    # Instructor terminates session
+    auth_client.post(f"/api/sessions/{session_id}/end")
+
+    # Student attempts to submit answers after termination
+    questions = client.get(f"/api/sessions/{session_code}/questions").json()
+    payload = {
+        "participant_id": part["id"],
+        "answers": [{"question_id": q["id"], "answer_text": "any"} for q in questions],
+    }
+    sub_resp = client.post(f"/api/sessions/{session_code}/submit", json=payload)
+    assert sub_resp.status_code == 400
+    assert "ended" in sub_resp.json()["detail"]
+
+
+def test_submit_answers_with_unanswered_questions_succeeds(client, auth_client, sample_quiz_with_questions):
+    """Verify DEF-017: Students can skip questions and submit unattempted answers (graded as 0 pts)."""
+    quiz_id = sample_quiz_with_questions
+    sess = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    session_code = sess["session_code"]
+
+    part = client.post(
+        f"/api/sessions/{session_code}/join",
+        json={"student_name": "Skipping Student", "student_identifier": "SKIP-01"},
+    ).json()
+
+    questions = client.get(f"/api/sessions/{session_code}/questions").json()
+    q_map = {q["question_type"]: q["id"] for q in questions}
+
+    # Only answer MCQ correctly ("O(n^2)"), leave true_false and short_answer completely empty
+    payload = {
+        "participant_id": part["id"],
+        "answers": [
+            {"question_id": q_map["mcq"], "answer_text": "O(n^2)"},
+            {"question_id": q_map["true_false"], "answer_text": ""},
+            {"question_id": q_map["short_answer"], "answer_text": "   "},
+        ],
+    }
+    sub_resp = client.post(f"/api/sessions/{session_code}/submit", json=payload)
+    assert sub_resp.status_code == 200
+    data = sub_resp.json()
+    # MCQ is 2 pts, unattempted questions are 0 pts
+    assert data["total_score"] == 2
+    # Check detail explanations for unattempted
+    tf_detail = next(d for d in data["details"] if d["question_id"] == q_map["true_false"])
+    assert tf_detail["is_correct"] is False
+    assert tf_detail["points_awarded"] == 0
+    assert tf_detail["submitted_answer"] == ""
+
+
 def test_session_results_analytics(client, auth_client, sample_quiz_with_questions):
     """Verify aggregated session analytics, leaderboard, and accuracy rates."""
     quiz_id = sample_quiz_with_questions

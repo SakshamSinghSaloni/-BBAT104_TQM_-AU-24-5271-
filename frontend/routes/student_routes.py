@@ -24,12 +24,16 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
 @router.get("/join", response_class=HTMLResponse)
-def get_join(request: Request, code: Optional[str] = Query(None)):
+def get_join(request: Request, code: Optional[str] = Query(None), ended: Optional[str] = Query(None)):
     """Render the student entry screen."""
+    context = {"request": request, "initial_code": code, "student_name": None, "current_user": None}
+    if ended:
+        context["flash_message"] = f"Session '{ended.strip().upper()}' has concluded and is no longer accepting responses."
+        context["flash_type"] = "warning"
     return templates.TemplateResponse(
         request=request,
         name="student/join.html",
-        context={"request": request, "initial_code": code, "student_name": None, "current_user": None},
+        context=context,
     )
 
 
@@ -101,6 +105,13 @@ def get_take_quiz(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
+    # Enforce active session status: If session ended and student did not submit, evict to /join
+    if session.status != "active":
+        return RedirectResponse(
+            url=f"/join?ended={clean_code}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
     quiz = session.quiz
     questions = session_service.get_questions_for_student(clean_code, participant_id=participant_id)
 
@@ -155,6 +166,12 @@ async def post_submit_quiz(
         if e.status_code == status.HTTP_409_CONFLICT:
             return RedirectResponse(
                 url=f"/session/{clean_code}/results?participant_id={participant_id}",
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        # If session has ended, redirect to /join with ended notice
+        if e.status_code == status.HTTP_400_BAD_REQUEST and "ended" in str(e.detail).lower():
+            return RedirectResponse(
+                url=f"/join?ended={clean_code}",
                 status_code=status.HTTP_303_SEE_OTHER,
             )
         raise e

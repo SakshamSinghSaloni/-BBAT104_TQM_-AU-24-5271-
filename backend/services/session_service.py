@@ -196,6 +196,12 @@ class SessionService:
     ) -> StudentQuizResult:
         """Process, grade, and record student answers."""
         session = self.get_session_by_code(session_code)
+        if session.status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Session '{session.session_code}' has ended and is no longer accepting submissions.",
+            )
+
         participant = self.session_repo.get_participant_by_id(participant_id)
         if not participant or participant.session_id != session.id:
             raise HTTPException(

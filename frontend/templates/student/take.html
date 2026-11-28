@@ -207,7 +207,7 @@
       <div style="display: flex; flex-direction: column;">
         {% for opt in q.options %}
         <label class="option-label">
-          <input type="radio" name="q_{{ q.id }}" value="{{ opt }}" required>
+          <input type="radio" name="q_{{ q.id }}" value="{{ opt }}">
           <span>{{ opt }}</span>
         </label>
         {% endfor %}
@@ -215,17 +215,17 @@
     {% elif q.question_type == 'true_false' %}
       <div style="display: flex; flex-direction: column;">
         <label class="option-label">
-          <input type="radio" name="q_{{ q.id }}" value="True" required>
+          <input type="radio" name="q_{{ q.id }}" value="True">
           <span>True</span>
         </label>
         <label class="option-label">
-          <input type="radio" name="q_{{ q.id }}" value="False" required>
+          <input type="radio" name="q_{{ q.id }}" value="False">
           <span>False</span>
         </label>
       </div>
     {% else %}
       <div class="form-group" style="margin-top: 0.5rem;">
-        <input type="text" name="q_{{ q.id }}" class="form-control" placeholder="Type your answer here..." required autocomplete="off">
+        <input type="text" name="q_{{ q.id }}" class="form-control" placeholder="Type your answer here..." autocomplete="off">
         <div class="form-hint">Answer comparison is case-insensitive.</div>
       </div>
     {% endif %}
