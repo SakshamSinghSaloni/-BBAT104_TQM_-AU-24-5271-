@@ -33,7 +33,7 @@ class QuizCreate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, v: str) -> str:
-        cleaned = v.strip()
+        cleaned = " ".join(v.split())
         if not cleaned:
             raise ValueError("Quiz title cannot be empty or whitespace only.")
         return cleaned
@@ -57,7 +57,7 @@ class QuizUpdate(BaseModel):
     @classmethod
     def validate_title(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
-            cleaned = v.strip()
+            cleaned = " ".join(v.split())
             if not cleaned:
                 raise ValueError("Quiz title cannot be empty or whitespace only.")
             return cleaned
@@ -94,7 +94,7 @@ class QuestionCreate(BaseModel):
     @field_validator("question_text", "correct_answer")
     @classmethod
     def validate_non_empty(cls, v: str) -> str:
-        cleaned = v.strip()
+        cleaned = " ".join(v.split())
         if not cleaned:
             raise ValueError("Field cannot be empty or whitespace only.")
         return cleaned
@@ -103,7 +103,7 @@ class QuestionCreate(BaseModel):
     @classmethod
     def validate_mcq_options(cls, v: Optional[List[str]], info) -> Optional[List[str]]:
         if v is not None:
-            cleaned_options = [opt.strip() for opt in v if opt.strip()]
+            cleaned_options = [" ".join(opt.split()) for opt in v if opt.split()]
             if len(cleaned_options) < 2:
                 raise ValueError("Multiple choice questions must have at least 2 non-empty options.")
             if len(cleaned_options) > 6:
@@ -134,7 +134,7 @@ class QuestionUpdate(BaseModel):
     @classmethod
     def validate_non_empty(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
-            cleaned = v.strip()
+            cleaned = " ".join(v.split())
             if not cleaned:
                 raise ValueError("Field cannot be empty or whitespace only.")
             return cleaned

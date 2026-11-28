@@ -69,7 +69,7 @@ class Quiz(Base):
     __tablename__ = "quizzes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200, collation="NOCASE"), unique=True, nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     mode: Mapped[str] = mapped_column(String(20), nullable=False, default="assessment")
     creator_id: Mapped[Optional[int]] = mapped_column(
@@ -128,7 +128,7 @@ class Question(Base):
         nullable=False,
         index=True,
     )
-    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    question_text: Mapped[str] = mapped_column(Text(collation="NOCASE"), nullable=False)
     question_type: Mapped[str] = mapped_column(String(50), nullable=False, default="mcq")
     options_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     correct_answer: Mapped[str] = mapped_column(String(500), nullable=False)

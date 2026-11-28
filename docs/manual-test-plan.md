@@ -118,11 +118,11 @@ flowchart TD
 - **Test Objective:** Verify Learning Mode creation and case-insensitive duplicate prevention.
 - **Preconditions:** Quiz `Statistical Process Control Mastery` exists.
 - **Test Steps:**
-  1. In the Create Quiz form, enter title with extra whitespace and alternate casing: `  statistical process control mastery  `.
+  1. In the Create Quiz form, enter title with extra internal/boundary whitespace gaps and alternate casing: `   statiStical    pRocess    coNtrol     masTery   `.
   2. Select radio button `🎓 Learning Mode (Formative & Gamified)`.
   3. Click `+ Add Quiz`.
-- **Expected Outcome:** Operation blocked by Search-Before-Add; danger alert displayed: `A quiz with title 'statistical process control mastery' already exists... Duplicate quizzes are not allowed.`
-- **Quality Tier:** Tier 3 (Search-Before-Add) & Tier 1 (`ix_quizzes_title` UNIQUE).
+- **Expected Outcome:** Operation blocked by Canonical Ingress & Search-Before-Add (Q06 / DEF-013); danger alert displayed: `A quiz with title 'Statistical Process Control Mastery' already exists... Duplicate quizzes are not allowed.` Zero duplicate rows in database.
+- **Quality Tier:** Tier 2 (Canonical Ingress Normalization), Tier 3 (Search-Before-Add), & Tier 1/4 (`ix_quizzes_title` UNIQUE COLLATE NOCASE).
 
 #### TC-MAN-06: Question Authoring across Types (MCQ, True/False, Short Answer)
 - **Test Objective:** Verify multi-type question authoring and MCQ option consistency.
@@ -170,14 +170,14 @@ flowchart TD
 - **Quality Tier:** Tier 2 (Participant Sanitization).
 
 #### TC-MAN-10: Duplicate Student Enrollment Interception
-- **Test Objective:** Verify that the same student roll number cannot join the same session twice.
+- **Test Objective:** Verify that the same student roll number cannot join the same session twice, while preserving student name on form collision.
 - **Preconditions:** Student `ME-2024-001` has joined session `K9X2P1`.
 - **Test Steps:**
   1. Open another browser tab at `/join`.
   2. Re-enter PIN `K9X2P1`, Name `Marcus Vance`, and Roll Number `ME-2024-001`.
   3. Click `Enter Assessment Room`.
-- **Expected Outcome:** Entry blocked; error alert displayed: `Student ID 'ME-2024-001' has already joined session 'K9X2P1'.`
-- **Quality Tier:** Tier 1 (Composite `uq_session_participant UNIQUE(session_id, student_identifier)`).
+- **Expected Outcome:** Entry blocked; error alert displayed: `Student ID 'ME-2024-001' has already joined session 'K9X2P1'`. Name field retains `Marcus Vance` (sticky form UX) while Roll Number is cleared and focused (`autofocus`) for instant correction.
+- **Quality Tier:** Tier 1 (Composite `uq_session_participant UNIQUE(session_id, student_identifier)`) & Tier 2 (Poka-Yoke SSR Sticky Form).
 
 ---
 

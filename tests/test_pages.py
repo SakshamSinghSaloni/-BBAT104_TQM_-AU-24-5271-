@@ -104,6 +104,72 @@ def test_student_web_flow(client, auth_client):
     assert "100.0%" in results_page_resp.text
 
 
+def test_join_form_duplicate_preserves_student_name_and_clears_id(client, auth_client):
+    """
+    Verify TC-MAN-10 & DEF-014: Sticky form state preservation on duplicate enrollment collision.
+    When a student enters a duplicate roll number, student_name and session_code are preserved,
+    while student_identifier is cleared and autofocused for frictionless correction.
+    """
+    # 1. Instructor creates quiz and starts session
+    quiz_resp = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Sticky Form Verification Quiz", "description": "Testing TC-MAN-10."},
+    ).json()
+    quiz_id = quiz_resp["id"]
+    auth_client.post(
+        f"/api/quizzes/{quiz_id}/questions",
+        json={
+            "question_text": "Sample TQM question for join test?",
+            "question_type": "multiple_choice",
+            "options": ["A", "B", "C", "D"],
+            "correct_answer": "A",
+            "points": 1,
+        },
+    )
+    sess = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    code = sess["session_code"]
+
+    # 2. First student joins successfully
+    first_resp = client.post(
+        "/join",
+        data={
+            "session_code": code,
+            "student_name": "Marcus Vance",
+            "student_identifier": "ME-2024-001",
+        },
+        follow_redirects=False,
+    )
+    assert first_resp.status_code == 303
+
+    # 3. Second attempt with duplicate student_identifier in same session
+    dup_resp = client.post(
+        "/join",
+        data={
+            "session_code": code,
+            "student_name": "Marcus Vance",
+            "student_identifier": "ME-2024-001",
+        },
+        follow_redirects=False,
+    )
+    assert dup_resp.status_code == 400
+    html = dup_resp.text
+
+    # Flash error message is shown
+    assert "ME-2024-001" in html
+    assert "already joined session" in html
+
+    # Sticky form verification:
+    # student_name is preserved in the form
+    assert 'value="Marcus Vance"' in html
+    # session_code is preserved in the form
+    assert f'value="{code}"' in html
+    # student_identifier is NOT pre-filled (cleared out for user)
+    assert 'value="ME-2024-001"' not in html
+    # autofocus is intelligently applied to student_identifier
+    assert 'id="student_identifier"' in html
+    assert 'autofocus' in html.split('id="student_identifier"')[1].split('>')[0]
+
+
 def test_create_quiz_web_form(auth_client):
     """Verify TC-MAN-04 and TC-MAN-05 web form quiz creation and duplicate rejection."""
     # 1. Successful quiz creation
@@ -465,3 +531,98 @@ def test_dashboard_and_profile_stats_consistency_with_activity(auth_client):
     assert "Unified Stat Test Quiz" in dash_resp.text
     assert '<div class="stat-value">1</div>' in dash_resp.text
     assert '<div class="stat-value">1</div>' in prof_resp.text
+
+
+def test_quiz_creation_rejects_multi_space_and_casing_duplicates(auth_client):
+    """
+    Verify TC-MAN-05 / DEF-013 standard duplicate defense:
+    Submitting a quiz title with internal multi-whitespace padding and alternate casing
+    is canonicalized and intercepted by Search-Before-Add (Q06).
+    """
+    # 1. Create baseline quiz
+    resp1 = auth_client.post(
+        "/quizzes",
+        data={
+            "title": "Statistical Process Control Mastery",
+            "description": "Midterm examination",
+            "mode": "assessment",
+        },
+    )
+    assert resp1.status_code in (200, 303)
+
+    # 2. Attempt duplicate with extra internal spaces, boundary spaces, and alternating case
+    resp2 = auth_client.post(
+        "/quizzes",
+        data={
+            "title": "   statiStical    pRocess    coNtrol     masTery   ",
+            "description": "Duplicate attempt",
+            "mode": "learning",
+        },
+    )
+    assert resp2.status_code == 400
+    assert "already exists" in resp2.text
+    assert "Duplicate quizzes are not allowed" in resp2.text
+
+    # Verify only 1 quiz exists in library
+    lib_resp = auth_client.get("/quizzes")
+    assert lib_resp.status_code == 200
+    assert "Existing Quizzes (1)" in lib_resp.text
+    assert "Duplicate attempt" not in lib_resp.text
+
+
+def test_quiz_title_whitespace_canonicalization(auth_client):
+    """Verify that multiple internal whitespace gaps are canonicalized to single spaces upon save."""
+    resp = auth_client.post(
+        "/quizzes",
+        data={
+            "title": "   Lean    Six    Sigma    Green    Belt   ",
+            "description": "Canonical test",
+            "mode": "learning",
+        },
+    )
+    assert resp.status_code in (200, 303)
+
+    lib_resp = auth_client.get("/quizzes")
+    assert lib_resp.status_code == 200
+    # Must be stored and rendered as single spaces
+    assert "Lean Six Sigma Green Belt" in lib_resp.text
+    assert "Lean    Six" not in lib_resp.text
+
+
+def test_question_creation_rejects_multi_space_and_casing_duplicates(auth_client):
+    """Verify that question prompts with multi-whitespace and alternate casing are blocked as duplicates."""
+    # Create quiz
+    auth_client.post(
+        "/quizzes",
+        data={"title": "SPC Question Duplication Test", "mode": "assessment"},
+    )
+    # Get quiz id from library
+    lib_resp = auth_client.get("/quizzes")
+    # Add first question
+    q_add1 = auth_client.post(
+        "/quizzes/1/questions",
+        data={
+            "question_text": "Which control chart monitors subgroup means?",
+            "question_type": "mcq",
+            "points": 2,
+            "mcq_option_1": "X-bar",
+            "mcq_option_2": "R-chart",
+            "mcq_option_3": "p-chart",
+            "mcq_option_4": "c-chart",
+            "mcq_correct_idx": 1,
+        },
+    )
+    assert q_add1.status_code in (200, 303)
+
+    # Attempt duplicate question with internal whitespace padding and altered case
+    q_add2 = auth_client.post(
+        "/quizzes/1/questions",
+        data={
+            "question_text": "  which   coNtrol   chart   monitors   subgroup   means?  ",
+            "question_type": "true_false",
+            "points": 1,
+            "tf_answer": "True",
+        },
+    )
+    assert q_add2.status_code == 400
+    assert "already exists in this quiz" in q_add2.text

@@ -29,7 +29,7 @@ def get_join(request: Request, code: Optional[str] = Query(None)):
     return templates.TemplateResponse(
         request=request,
         name="student/join.html",
-        context={"request": request, "initial_code": code, "current_user": None},
+        context={"request": request, "initial_code": code, "student_name": None, "current_user": None},
     )
 
 
@@ -44,6 +44,7 @@ def post_join(
     """
     Register student into the assessment room.
     Validates session status and prevents duplicate participants.
+    Preserves student_name on validation or duplicate conflict (sticky form UX).
     """
     session_service = SessionService(db)
     clean_code = session_code.strip().upper()
@@ -66,6 +67,7 @@ def post_join(
             context={
                 "request": request,
                 "initial_code": clean_code,
+                "student_name": student_name,
                 "current_user": None,
                 "flash_message": err_msg,
                 "flash_type": "danger",

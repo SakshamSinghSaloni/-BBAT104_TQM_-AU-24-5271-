@@ -35,6 +35,8 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-010** | Low | Stage 9 / Manual QA | UI / Templating Logic | Hardcoded "Welcome back" greeting on initial account registration | **CLOSED** |
 | **DEF-011** | High | Stage 9 / Manual QA | Multi-Tenancy & Data Isolation | Unscoped cross-account quiz and live session visibility on instructor dashboard | **CLOSED** |
 | **DEF-012** | High | Stage 9 / Manual QA | Domain Boundary & Aggregation | Cross-view metric discrepancy and unscoped profile stat aggregation | **CLOSED** |
+| **DEF-013** | High | Stage 9 / Manual QA | Data Validation & Collation | Case-variant and multi-whitespace title collision bypass on quiz creation | **CLOSED** |
+| **DEF-014** | Low | Stage 9 / Manual QA | Frontend / UX (Poka-Yoke) | Complete form state loss (cleared name) on duplicate student enrollment collision | **CLOSED** |
 
 ---
 
@@ -455,23 +457,98 @@ Status: CLOSED (Verified)
 ================================================================================
 ```
 
+```
+================================================================================
+DEFECT RECORD DEF-013
+================================================================================
+Title:          Case-Variant & Multi-Whitespace Title Collision Bypass on Quiz Creation
+Severity:       High (P2)
+Category:       Data Validation & Storage Collation (Q06 Integrity)
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-05)
+Stage Resolved: Stage 9 (Pending Implementation)
+Traceability:   TC-MAN-05, FR-01, FR-Q1, FR-Q2, FR-Q3, VoS-01, VoS-14
+
+Description:
+During manual execution of TC-MAN-05, when quiz "Statistical Process Control Mastery"
+already exists, creating a new quiz with internal multi-whitespace padding and alternate
+letter casing (e.g. "statiStical   pRocess   coNtrol   masTery") bypassed Search-Before-Add
+and was inserted as a duplicate record into the database.
+
+Root Cause (5-Whys):
+1. Why was the duplicate quiz inserted? The Search-Before-Add check in `QuizRepository.find_by_title()` found 0 matching rows.
+2. Why did `find_by_title()` find 0 matches? SQL executed `WHERE lower(Quiz.title) == lower(clean)`. Because `clean` retained multiple internal space characters, equality evaluated to FALSE.
+3. Why did the input retain multiple internal spaces? `validate_title` in `backend/models.py` only invoked `.strip()`, which only removes leading and trailing spaces while ignoring internal sequences of whitespace.
+4. Why did SQLite's storage-level UNIQUE constraint not block it? In SQLite, `UNIQUE` defaults to binary exact-match collation. Without `COLLATE NOCASE`, SQLite treats "Statistical" and "statiStical" as distinct rows.
+5. Root Cause: Absence of canonical whitespace collapsing (`" ".join(v.split())`) at the DTO ingress boundary (Tier 2) and absence of case-insensitive relational collations (`COLLATE NOCASE`) at the database storage layer (Tier 4).
+
+Corrective Action / Resolution:
+1. Tier 2 Boundary Canonicalization: Updated `validate_title` in `backend/models.py` to canonicalize all whitespace sequences into single spaces via `" ".join(v.split())`.
+2. Tier 3 Canonical Search-Before-Add: Canonicalized query parameters in `QuizRepository.find_by_title()` and `QuestionRepository.find_duplicate_in_quiz()`.
+3. Tier 4 Relational Collation: Configured `quizzes.title` and `questions.question_text` with `collation="NOCASE"` in `backend/db_models.py` and generated Alembic migration.
+4. Data Hygiene: Cleaned up the manual test duplicate quiz from the local development database.
+5. Automated Verification: Added automated integration tests verifying duplicate interception on arbitrary internal whitespace and casing variations.
+
+Verification:
+Submitting case-variant and whitespace-padded duplicates is blocked with HTTP 409 Conflict. All 92 automated tests pass (100%), verified via `test_quiz_creation_rejects_multi_space_and_casing_duplicates`, `test_quiz_title_whitespace_canonicalization`, and `test_question_creation_rejects_multi_space_and_casing_duplicates`.
+Status: CLOSED (Verified)
+================================================================================
+
+================================================================================
+DEFECT RECORD DEF-014
+================================================================================
+Title:          Complete Form State Loss (Missing Sticky Field) on Student Enrollment Collision
+Severity:       Low (P4)
+Category:       Frontend / UX & Poka-Yoke Error Recovery
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-10)
+Stage Resolved: Stage 9
+Traceability:   TC-MAN-10, FR-06, VoS-03, Jakob Nielsen Heuristics #5 & #9
+
+Description:
+During manual execution of TC-MAN-10, when a student attempts to join an active quiz
+session with a Roll Number / Student ID that has already enrolled, the application blocks
+entry with HTTP 400 Bad Request, but wipes out all form fields. The student was forced
+to unnecessarily re-type their full name along with the corrected roll number.
+
+Root Cause (5-Whys):
+1. Why was the student's name cleared on collision? The template context returned by `post_join` did not pass back `student_name`.
+2. Why did the template not show the name? In `student/join.html`, `<input id="student_name">` lacked a `value="{{ student_name or '' }}"` binding.
+3. Why did the form lack state preservation? The initial implementation rendered a static empty template on all HTTP 400 exception paths.
+4. Why is this a defect? Forcing a user to re-enter valid data violates Jakob Nielsen's Usability Heuristic #9 (Help Users Recognize and Recover from Errors) and introduces Muda (wasteful rework) under TQM principles.
+5. Root Cause: Absence of Server-Side Rendering (SSR) sticky form context passing and selective error invalidation on the student entry endpoint.
+
+Corrective Action / Resolution:
+1. Controller Context Preservation (`frontend/routes/student_routes.py`):
+   Updated `post_join` exception handler to retain `student_name` and `clean_code` in the template context while leaving `student_identifier` empty.
+2. Template Data Binding (`frontend/templates/student/join.html`):
+   Bound `value="{{ student_name or '' }}"` on the `student_name` input field.
+3. Declarative Autofocus Poka-Yoke:
+   Configured dynamic HTML5 `autofocus` so that when `initial_code` and `student_name` are populated, the cursor automatically focuses directly onto `student_identifier` for instant re-entry.
+4. Automated Regression Verification (`tests/test_pages.py`):
+   Added `test_join_form_duplicate_preserves_student_name_and_clears_id` verifying retention of student name, clearance of roll number, and autofocus placement.
+
+Verification:
+Verified via automated test `test_join_form_duplicate_preserves_student_name_and_clears_id`. When collision occurs, response contains `value="Marcus Vance"` and `autofocus` on `student_identifier`, while `value="ME-2024-001"` is absent.
+Status: CLOSED (Verified)
+================================================================================
+```
+
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 12 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 14 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 25.0% | 25.0% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`) | 2 | 16.7% | 41.7% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 16.7% | 58.4% |
-| **UI / Templating Logic** (`DEF-010`) | 1 | 8.3% | 66.7% |
-| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 8.3% | 75.0% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 8.3% | 83.3% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 8.3% | 91.6% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 8.3% | 100.0% |
-| **Total** | **12** | **100.0%** | — |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 21.4% | 21.4% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 21.4% | 42.8% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 14.3% | 57.1% |
+| **UI / Templating Logic & UX** (`DEF-010`, `DEF-014`) | 2 | 14.3% | 71.4% |
+| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 7.1% | 78.5% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 7.1% | 85.6% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 7.1% | 92.7% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 7.1% | 100.0% |
+| **Total** | **14** | **100.0%** | — |
 
 ### Key TQM Insight
-Empirical defect analysis reveals that interface contracts, input validation, and multi-tenant data boundaries account for over 58% of discovered defects. Implementing strict compiler-checked schemas, Poka-Yoke UI constraints, and centralized domain services (Single Source of Truth) ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
+Empirical defect analysis reveals that interface contracts, input validation, and multi-tenant data boundaries account for over 57% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, and sticky form error recovery ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

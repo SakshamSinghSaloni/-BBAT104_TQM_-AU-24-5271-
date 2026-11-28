@@ -85,8 +85,8 @@ class QuestionRepository:
     list_by_quiz_id = list_by_quiz
 
     def find_duplicate_in_quiz(self, quiz_id: int, question_text: str) -> List[Dict[str, Any]]:
-        """Find question by text in a quiz to prevent duplicate prompts."""
-        clean_text = question_text.strip()
+        """Find question by text in a quiz to prevent duplicate prompts (canonical whitespace)."""
+        clean_text = " ".join(question_text.split())
         stmt = select(Question).where(
             Question.quiz_id == quiz_id,
             func.lower(func.trim(Question.question_text)) == func.lower(clean_text),

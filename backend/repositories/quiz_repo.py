@@ -71,8 +71,8 @@ class QuizRepository:
         return [self._to_dict(q) for q in quizzes]
 
     def find_by_title(self, title: str) -> List[Dict[str, Any]]:
-        """Find quiz by title to prevent duplicate titles (case-insensitive)."""
-        clean = title.strip()
+        """Find quiz by title to prevent duplicate titles (case-insensitive and whitespace-canonical)."""
+        clean = " ".join(title.split())
         stmt = select(Quiz).where(func.lower(Quiz.title) == func.lower(clean))
         quizzes = self.db.scalars(stmt).all()
         return [self._to_dict(q) for q in quizzes]
