@@ -58,6 +58,7 @@ def init_game_state() -> Dict[str, Any]:
         "powerups_used_count": 0,
         "retries_count": 0,
         "inventory": [],
+        "history_awarded": [],   # Distinct drop tracking (drawing without replacement)
         "missed_questions": [],  # List[{"question_id": int, "answered_at_index": int, "points": int}]
         "active_effects": {},    # {"double_surge": bool}
         "questions_answered_count": 0,
@@ -214,13 +215,17 @@ class GameService:
                     if game_state["streak"] >= STREAK_THRESHOLD:
                         inventory = game_state.get("inventory", [])
                         total_awarded = game_state.get("total_powerups_awarded", 0)
+                        history_awarded = game_state.get("history_awarded", [])
 
                         if total_awarded < MAX_POWERUPS and len(inventory) < MAX_POWERUPS:
-                            # Prioritize powerups not currently in inventory for variety
-                            available = [p for p in CORE_POWERUPS if p not in inventory] or CORE_POWERUPS
+                            # Prioritize powerups not yet awarded in this session (drawing without replacement)
+                            unearned = [p for p in CORE_POWERUPS if p not in history_awarded]
+                            available = unearned or [p for p in CORE_POWERUPS if p not in inventory] or CORE_POWERUPS
                             awarded = secrets.choice(available)
                             inventory.append(awarded)
+                            history_awarded.append(awarded)
                             game_state["inventory"] = inventory
+                            game_state["history_awarded"] = history_awarded
                             game_state["total_powerups_awarded"] = total_awarded + 1
                             powerup_awarded = awarded
 

@@ -445,3 +445,80 @@ def test_assessment_mode_strictly_forbids_powerups_and_retries(db_session):
     with pytest.raises(HTTPException) as exc_info:
         svc.process_single_answer("STRICT01", participant.id, q1.id, "True", 0, is_retry=True)
     assert exc_info.value.status_code == 403
+
+
+def test_consecutive_streaks_award_distinct_powerups(db_session):
+    """
+    Verifies DEF-019 fix: Powerups are drawn without replacement across consecutive streaks.
+    Even if a student spends their powerup immediately, the next 3-streak milestone must
+    award a distinct unearned powerup until all core powerups have been awarded.
+    """
+    quiz = Quiz(title="TQM Distinct Powerup Test", mode="learning")
+    db_session.add(quiz)
+    db_session.commit()
+
+    questions = []
+    for i in range(10):
+        q = Question(
+            quiz_id=quiz.id,
+            question_text=f"Question {i + 1}",
+            question_type="true_false",
+            correct_answer="True",
+            points=1,
+            order_index=i,
+        )
+        db_session.add(q)
+        questions.append(q)
+    db_session.commit()
+
+    session = Session(quiz_id=quiz.id, session_code="DSTNCT01", status="active")
+    db_session.add(session)
+    db_session.commit()
+
+    participant = Participant(
+        session_id=session.id, student_name="Student Test", student_identifier="STU-DIST-01"
+    )
+    db_session.add(participant)
+    db_session.commit()
+
+    svc = GameService(db_session)
+
+    # Streak 1: Answer questions 0, 1, 2 correctly
+    for idx in range(3):
+        res = svc.process_single_answer("DSTNCT01", participant.id, questions[idx].id, "True", idx)
+
+    p1 = res["powerup_awarded"]
+    assert p1 in CORE_POWERUPS
+    assert res["inventory"] == [p1]
+
+    # Student spends powerup 1 -> inventory is now completely empty
+    participant.game_state["inventory"] = []
+    db_session.commit()
+
+    # Streak 2: Answer questions 3, 4, 5 correctly
+    for idx in range(3, 6):
+        res = svc.process_single_answer("DSTNCT01", participant.id, questions[idx].id, "True", idx)
+
+    p2 = res["powerup_awarded"]
+    assert p2 in CORE_POWERUPS
+    assert p2 != p1, f"Expected distinct powerup on second streak, but got duplicate: {p2}"
+
+    # Student spends powerup 2 -> inventory empty again
+    participant.game_state["inventory"] = []
+    db_session.commit()
+
+    # Streak 3: Answer questions 6, 7, 8 correctly
+    for idx in range(6, 9):
+        res = svc.process_single_answer("DSTNCT01", participant.id, questions[idx].id, "True", idx)
+
+    p3 = res["powerup_awarded"]
+    assert p3 in CORE_POWERUPS
+    assert p3 != p1 and p3 != p2, f"Expected third distinct powerup, but got: {p3}"
+    assert set([p1, p2, p3]) == set(CORE_POWERUPS)
+
+    # Cap reached: 3 powerups awarded. 4th streak milestone (or additional answers) does not award more
+    participant.game_state["inventory"] = []
+    db_session.commit()
+    res10 = svc.process_single_answer("DSTNCT01", participant.id, questions[9].id, "True", 9)
+    assert res10["powerup_awarded"] is None
+

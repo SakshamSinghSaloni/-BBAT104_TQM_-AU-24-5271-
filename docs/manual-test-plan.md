@@ -228,7 +228,7 @@ flowchart TD
   2. Select an option and click `Submit Answer & Check →`.
 - **Expected Outcome:**
   - If Correct: Green celebration banner appears (`✓ Correct! Well done (+2 pts)`), inputs lock, success audio tone plays, and `Next Question →` button appears.
-  - If Incorrect: Coral alert banner appears (`✕ Incorrect. Question logged for spaced retrieval recovery.`).
+  - If Incorrect: Coral alert banner appears (`✕ Incorrect`).
   - Clicking `Next Question →` advances progress bar and reveals Question 2 smoothly.
 - **Quality Tier:** Tier 4 (Progressive Disclosure Stepper).
 
@@ -257,17 +257,19 @@ flowchart TD
 
 ### Suite 6: Powerup Inventory & Tactical Distractor Elimination
 
-#### TC-MAN-17: Streak-Rewarded Powerup Drop (Threshold = 3)
-- **Test Objective:** Verify that 3 consecutive correct answers unlock a powerup badge.
-- **Preconditions:** Student has 0 powerups in inventory.
+#### TC-MAN-17: Streak-Rewarded Powerup Drop (Threshold = 3 & Distinct Non-Repeating Drops)
+- **Test Objective:** Verify that 3 consecutive correct answers unlock a powerup badge and subsequent streaks award distinct, unearned powerups (drawing without replacement).
+- **Preconditions:** Student is in Learning Mode with 0 powerups.
 - **Test Steps:**
   1. Answer 3 consecutive questions correctly (`Streak: 1 → 2 → 3`).
+  2. Note the unlocked powerup (e.g. `⚡ Double Surge`).
+  3. Activate/spend that powerup so inventory is empty.
+  4. Answer another 3 consecutive questions correctly (`Streak: 1 → 2 → 3`).
 - **Expected Outcome:**
-  - Celebratory sparkling chime plays.
-  - Unlock banner displays: `🎉 Streak Reward! Unlocked [50:50 / Double Surge / Second Chance]! Added to inventory.`
-  - Streak counter resets to `0 / 3`.
-  - Corresponding powerup button in the inventory dock increments from `(0)` to `(1)`.
-- **Quality Tier:** Tier 3 (Reward Engine).
+  - On first streak: Celebratory sparkling chime plays; unlock banner displays `🎉 Streak Reward! Unlocked [Powerup]! Added to inventory.`; inventory increments.
+  - On second streak: Drop engine guarantees a distinct, unearned powerup (e.g., `🎯 50:50` or `🛡️ Second Chance`), never repeating the spent powerup.
+  - Across three 3-streaks, all 3 core powerups are awarded without duplicate drops until the 3-powerup hard cap is reached.
+- **Quality Tier:** Tier 3 (Reward Engine & Novelty Preservation).
 
 #### TC-MAN-18: 50:50 Distractor Elimination
 - **Test Objective:** Verify that 50:50 strikes through exactly two incorrect options on MCQs.

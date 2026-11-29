@@ -688,7 +688,7 @@ function initLearningRunner() {
       } else {
         audio.playError();
         feedbackBox.className = 'feedback-box feedback-incorrect';
-        feedbackBox.innerHTML = `<span>✕ Incorrect. Question logged for spaced retrieval recovery.</span>`;
+        feedbackBox.innerHTML = `<span>✕ Incorrect</span>`;
         feedbackBox.style.display = 'flex';
       }
 

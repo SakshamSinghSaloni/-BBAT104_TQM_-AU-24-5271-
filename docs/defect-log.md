@@ -40,6 +40,8 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-015** | Medium | Stage 9 / Manual QA | UI / Real-Time Client Synchronization | Static session analytics requiring manual browser refresh to detect participant joins and submissions | **CLOSED** |
 | **DEF-016** | High | Stage 9 / Manual QA | Session Lifecycle & State Machine | Active student exam access and submission leak after session termination | **CLOSED** |
 | **DEF-017** | Medium | Stage 9 / Manual QA | Frontend / UX & Psychometrics | Mandatory question answering via HTML5 required constraint blocking test submission with skipped items | **CLOSED** |
+| **DEF-018** | Low | Stage 9 / Manual QA | UI / Student Feedback Ergonomics | Internal engine terminology ("spaced retrieval recovery") leaking into incorrect feedback banner | **CLOSED** |
+| **DEF-019** | Medium | Stage 9 / Manual QA | Game Engine / Reward Distribution | Duplicate powerup drops across consecutive streaks (drawing with replacement) | **CLOSED** |
 
 ---
 
@@ -644,26 +646,103 @@ Verification:
 Verified via automated test `test_submit_answers_with_unanswered_questions_succeeds`. Submitting exams with skipped questions succeeds, awarding 0 points for blank items and proper scores for answered items.
 Status: CLOSED (Verified)
 ================================================================================
+
+================================================================================
+DEFECT RECORD DEF-018
+================================================================================
+Title:          Internal Pedagogical Engine Terminology Leak in Student-Facing Incorrect Feedback Banner
+Severity:       Low (P4)
+Category:       UI / Student Feedback Ergonomics
+Stage Found:    Stage 9 (Manual QA Verification - Learning Mode Runner)
+Stage Resolved: Stage 9
+Traceability:   FR-16, Jakob Nielsen Usability Heuristic #2 (Match Between System & Real World)
+
+Description:
+When answering a question incorrectly in Learning Mode, the alert banner displayed:
+`✕ Incorrect. Question logged for spaced retrieval recovery.`
+This leaked internal algorithmic engine terminology to the student, creating cognitive
+friction and visual imbalance against the punchy correct banner (`✓ Correct! Well done.`).
+
+Root Cause (5-Whys):
+1. Why did the student see "Question logged for spaced retrieval recovery"? Line 691 of `frontend/static/js/app.js` hardcoded this string into the alert banner DOM.
+2. Why was that string placed there? The initial implementation intended to signal that missed questions become eligible for spaced recovery.
+3. Why was this problematic? Violates Jakob Nielsen's Usability Heuristic #2 (Match between system and the real world). Students perceive system jargon as robotic and distracting.
+4. Does the student need this information upon missing a question? No. The student only needs clear, immediate correctness feedback (`✕ Incorrect`). Redemption mechanics are already explained contextually when activating the Second Chance modal.
+5. Root Cause: Cognitive clutter resulting from exposing internal domain engine mechanics in student-facing formative feedback banners.
+
+Corrective Action / Resolution:
+1. Feedback Ergonomics (`frontend/static/js/app.js`):
+   Simplified incorrect feedback banner in `app.js` to `<span>✕ Incorrect</span>`.
+2. Cache Invalidation (`frontend/templates/base.html`):
+   Bumped static asset version to `app.js?v=2.0.6`.
+3. Manual Test Plan (`docs/manual-test-plan.md`):
+   Updated `TC-MAN-14` expected outcome to reflect clean feedback banner.
+
+Verification:
+Verified in browser and manual test suite. Submitting an incorrect answer displays clean `✕ Incorrect` banner matching the brevity of `✓ Correct! Well done.`.
+Status: CLOSED (Verified)
+================================================================================
+
+================================================================================
+DEFECT RECORD DEF-019
+================================================================================
+Title:          Duplicate Powerup Drops Across Consecutive Streaks (Drawing With Replacement)
+Severity:       Medium (P3)
+Category:       Game Engine / Reward Distribution Variety
+Stage Found:    Stage 9 (Manual QA Verification - TC-MAN-17 Powerup Progression)
+Stage Resolved: Stage 9
+Traceability:   FR-17, Game Design Inventory Principles (Novelty Preservation & Bag Drawing)
+
+Description:
+A student achieved a 3-streak, unlocked Double Surge, activated and spent it (leaving their
+active inventory empty), achieved a second consecutive 3-streak, and was awarded Double Surge
+again rather than unlocking an unearned powerup (50:50 or Second Chance).
+
+Root Cause (5-Whys):
+1. Why did the student receive Double Surge again? The candidate pool generator in `GameService.grade_interactive_answer()` included Double Surge.
+2. Why was Double Surge in the candidate pool? The candidate pool was filtered only against unspent active `inventory` (`[p for p in CORE_POWERUPS if p not in inventory]`).
+3. Why was it not in active inventory? The student had already activated/spent it, reducing `inventory` to empty `[]`.
+4. Why is this a defect? With `MAX_POWERUPS = 3` and exactly 3 core powerups in the game, drawing with replacement allows a student to receive the same powerup repeatedly across streaks and miss experiencing the other powerup mechanics.
+5. Root Cause: Reward distribution logic tracked instantaneous inventory rather than session award history, violating the game design principle of drawing without replacement for milestone progression rewards.
+
+Corrective Action / Resolution:
+1. Game State Schema (`backend/services/game_service.py`):
+   Extended `init_game_state()` to initialize `"history_awarded": []`.
+2. Drawing Without Replacement (`backend/services/game_service.py`):
+   Updated streak reward evaluation in `grade_interactive_answer()`:
+   - Candidates are prioritized from `unearned = [p for p in CORE_POWERUPS if p not in history_awarded]`.
+   - Awarded powerups are simultaneously appended to `inventory` and `history_awarded`.
+   - Guarantees that across consecutive 3-streaks, the student is awarded distinct powerups (`50:50`, `Double Surge`, `Second Chance`) without duplicate rolls.
+3. Automated Regression Verification (`tests/test_game_service.py`):
+   Added `test_consecutive_streaks_award_distinct_powerups` verifying distinct powerup awards across consecutive 3-streaks with empty intermediate inventories.
+4. Manual Test Plan (`docs/manual-test-plan.md`):
+   Updated `TC-MAN-17` to specify distinct, non-repeating powerup drops.
+
+Verification:
+Verified via automated test `test_consecutive_streaks_award_distinct_powerups`. All 3 streaks produce mutually distinct powerups matching `CORE_POWERUPS`.
+Status: CLOSED (Verified)
+================================================================================
 ```
 
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 16 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 19 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`) | 4 | 25.0% | 25.0% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 18.8% | 43.8% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 18.8% | 62.6% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 12.5% | 75.1% |
-| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 6.25% | 81.35% |
-| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 6.25% | 87.6% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 6.2% | 93.8% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 3.1% | 96.9% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 3.1% | 100.0% |
-| **Total** | **17** | **100.0%** | — |
+| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`) | 5 | 26.3% | 26.3% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 15.8% | 42.1% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 15.8% | 57.9% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 10.5% | 68.4% |
+| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 5.3% | 73.7% |
+| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 5.3% | 79.0% |
+| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 5.3% | 84.3% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 5.3% | 89.6% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 5.3% | 94.9% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 5.1% | 100.0% |
+| **Total** | **19** | **100.0%** | — |
 
 ### Key TQM Insight
-Empirical defect analysis reveals that interface contracts, input validation, and real-time client state account for over 62% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, and active background telemetry ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
+Empirical defect analysis reveals that UI ergonomics, input validation, and interface contracts account for nearly 60% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, guaranteed novelty reward engines, and active background telemetry ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
