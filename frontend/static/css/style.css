@@ -573,15 +573,27 @@ body {
 }
 
 .badge-mode-learning {
-  background: rgba(109, 40, 217, 0.25);
-  color: #c4b5fd;
-  border: 1px solid rgba(109, 40, 217, 0.45);
+  background-color: #cffafe;
+  color: #0e7490;
+  border: 1px solid #67e8f9;
 }
 
 .badge-mode-assessment {
-  background: rgba(148, 163, 184, 0.2);
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.4);
+  background-color: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #c4b5fd;
+}
+
+.quiz-header-dark .badge-mode-learning {
+  background: rgba(6, 182, 212, 0.2);
+  color: #67e8f9;
+  border: 1px solid rgba(6, 182, 212, 0.45);
+}
+
+.quiz-header-dark .badge-mode-assessment {
+  background: rgba(109, 40, 217, 0.25);
+  color: #c4b5fd;
+  border: 1px solid rgba(109, 40, 217, 0.45);
 }
 
 .pulse-dot {
