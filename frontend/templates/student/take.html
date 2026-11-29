@@ -189,7 +189,7 @@
 <!-- ========================================================================
      ASSESSMENT MODE: Strict Proctored Summative Exam
      ======================================================================== -->
-<form action="/session/{{ session.session_code }}/submit" method="post" id="quizSubmitForm" data-confirm="Are you ready to submit your assessment? Once submitted, answers cannot be edited." data-confirm-title="Submit Assessment (Poka-Yoke)">
+<form action="/session/{{ session.session_code }}/submit" method="post" id="quizSubmitForm" data-confirm="Are you ready to submit your assessment? Once submitted, answers cannot be edited." data-confirm-title="Submit Assessment">
   <input type="hidden" name="participant_id" value="{{ participant.id }}">
 
   {% for q in questions %}

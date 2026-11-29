@@ -21,7 +21,7 @@
   </div>
   {% if results.status == 'active' %}
   <div>
-    <form action="/sessions/{{ results.session_id }}/end" method="post" data-confirm="Are you sure you want to end this session now? Students will no longer be able to submit." data-confirm-title="End Session (Poka-Yoke)">
+    <form action="/sessions/{{ results.session_id }}/end" method="post" data-confirm="Are you sure you want to end this session now? Students will no longer be able to submit." data-confirm-title="End Session">
       <button type="submit" class="btn btn-danger">End Live Session</button>
     </form>
   </div>

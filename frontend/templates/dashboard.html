@@ -74,7 +74,7 @@
           <td style="text-align: right;">
             <a href="/sessions/{{ s.id }}/results" class="btn btn-secondary btn-sm">Analytics & Leaderboard</a>
             {% if s.status == 'active' %}
-            <form action="/sessions/{{ s.id }}/end" method="post" style="display:inline;" data-confirm="Are you sure you want to terminate this live session? No more students will be able to join or submit." data-confirm-title="End Session (Poka-Yoke)">
+            <form action="/sessions/{{ s.id }}/end" method="post" style="display:inline;" data-confirm="Are you sure you want to terminate this live session? No more students will be able to join or submit." data-confirm-title="End Session">
               <button type="submit" class="btn btn-danger btn-sm">End</button>
             </form>
             {% endif %}
