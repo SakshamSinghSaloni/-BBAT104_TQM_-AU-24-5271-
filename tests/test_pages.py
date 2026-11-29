@@ -192,8 +192,8 @@ def test_session_results_page_renders_live_sync_monitor(auth_client):
     assert 'id="sessionResultsMonitor"' in html
     assert f'data-session-id="{session_id}"' in html
     assert 'data-session-status="active"' in html
-    assert 'id="liveSyncStatus"' in html
-    assert 'Live Sync (4s)' in html
+    assert 'id="sessionStatusBadge"' in html
+    assert 'pulse-dot' in html
     assert 'id="statTotalParticipants"' in html
     assert 'id="leaderboardContainer"' in html
 

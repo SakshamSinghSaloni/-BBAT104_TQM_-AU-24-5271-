@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initProfileSettings();
   initLearningRunner();
   initSessionResultsMonitor();
+  initSessionCodeCopy();
 });
 
 /**
@@ -1235,4 +1236,45 @@ function initSessionResultsMonitor() {
 
   // Poll every 4 seconds (simple, easy live sync)
   const pollTimer = setInterval(pollResults, 4000);
+}
+
+/**
+ * Click-to-Copy interaction for Session Code Hero Badge
+ */
+function initSessionCodeCopy() {
+  const badge = document.getElementById('sessionCodeBadge');
+  if (!badge) return;
+
+  badge.addEventListener('click', async () => {
+    const code = badge.dataset.code || badge.textContent.trim();
+    if (!code) return;
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = code;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+
+      const originalText = badge.textContent;
+      badge.textContent = '✓ COPIED!';
+      badge.style.background = 'rgba(16, 185, 129, 0.2)';
+      badge.style.borderColor = 'var(--success)';
+      badge.style.color = 'var(--success)';
+
+      setTimeout(() => {
+        badge.textContent = originalText;
+        badge.style.background = 'rgba(59, 130, 246, 0.1)';
+        badge.style.borderColor = 'rgba(59, 130, 246, 0.35)';
+        badge.style.color = 'var(--primary)';
+      }, 1500);
+    } catch (e) {
+      // Graceful fallback: text is already highlighted via user-select: all
+    }
+  });
 }
