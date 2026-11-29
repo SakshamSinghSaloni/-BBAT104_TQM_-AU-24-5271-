@@ -16,13 +16,13 @@
 <!-- Identity & Teaching Impact Overview -->
 <div class="grid-2" style="margin-bottom: 2rem; align-items: stretch;">
   <!-- Profile Summary Card -->
-  <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column;">
+  <div class="card card-column">
     <div class="card-title">
       <span>👤 Account Overview</span>
       <span class="badge badge-active" style="text-transform: capitalize;">{{ current_user.role }}</span>
     </div>
-    <div style="display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-color);">
-      <div id="userAvatarCircle" style="width: 64px; height: 64px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; border: 2px solid var(--border-focus); flex-shrink: 0;">
+    <div class="user-identity-row">
+      <div id="userAvatarCircle" class="avatar-circle">
         {{ current_user.name[:1] | upper }}
       </div>
       <div>
@@ -41,7 +41,7 @@
   </div>
 
   <!-- Teaching Activity Stats (Dynamic 2x2 Grid) -->
-  <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column;">
+  <div class="card card-column">
     <div class="card-title">
       <span>📊 Teaching Activity & Impact</span>
     </div>
@@ -52,7 +52,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">Active Sessions</div>
-        <div class="stat-value" style="color: var(--success);">{{ stats.active_sessions }}</div>
+        <div class="stat-value stat-value--success">{{ stats.active_sessions }}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Students Enrolled</div>

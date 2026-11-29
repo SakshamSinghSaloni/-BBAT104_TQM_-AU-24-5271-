@@ -3,23 +3,23 @@
 {% block title %}Take Quiz — {{ quiz.title }}{% endblock %}
 
 {% block content %}
-<div class="card" style="background: #1e293b; color: #fff; margin-bottom: 1.5rem;">
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+<div class="card quiz-header-dark">
+  <div class="quiz-header-content">
     <div>
       <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
         <span class="badge badge-active">Live Session: {{ session.session_code }}</span>
         {% if quiz_mode == 'learning' %}
-          <span class="badge badge-secondary" style="background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4);">🎓 Learning Mode</span>
+          <span class="badge badge-secondary badge-mode-learning">🎓 Learning Mode</span>
         {% else %}
-          <span class="badge badge-secondary" style="background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4);">📋 Assessment Mode</span>
+          <span class="badge badge-secondary badge-mode-assessment">📋 Assessment Mode</span>
         {% endif %}
       </div>
-      <h1 style="font-size: 1.45rem; font-weight: 700; color: #fff;">{{ quiz.title }}</h1>
-      <p style="color: #94a3b8; font-size: 0.88rem; margin-top: 0.2rem;">
+      <h1 class="quiz-header-title">{{ quiz.title }}</h1>
+      <p class="quiz-header-meta">
         Candidate: <strong>{{ participant.student_name }}</strong> (Roll No. <code>{{ participant.student_identifier }}</code>)
       </p>
     </div>
-    <div style="text-align: right;">
+    <div class="quiz-header-aside">
       <span style="font-size: 0.85rem; color: #94a3b8; display: block;">Total Questions</span>
       <span style="font-size: 1.4rem; font-weight: 700;">{{ questions|length }}</span>
     </div>

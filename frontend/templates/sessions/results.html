@@ -12,7 +12,7 @@
     <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
       <h1 class="page-title" style="margin: 0; font-size: 1.85rem; font-weight: 800; display: inline-flex; align-items: center; gap: 0.75rem;">
         Session Code:
-        <span id="sessionCodeBadge" class="session-code-hero" data-code="{{ results.session_code }}" title="Click to copy code" style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 2.3rem; font-weight: 900; letter-spacing: 0.12em; color: var(--primary); background: rgba(59, 130, 246, 0.1); border: 2px solid rgba(59, 130, 246, 0.35); padding: 0.15rem 0.85rem; border-radius: 10px; text-transform: uppercase; cursor: pointer; user-select: all; transition: all 0.2s ease;">{{ results.session_code }}</span>
+        <span id="sessionCodeBadge" class="session-code-hero" data-code="{{ results.session_code }}" title="Click to copy code">{{ results.session_code }}</span>
       </h1>
       <span id="sessionStatusBadge" class="badge {% if results.status == 'active' %}badge-active{% else %}badge-ended{% endif %}" style="font-size: 0.82rem; padding: 0.3rem 0.75rem; display: inline-flex; align-items: center; gap: 0.45rem;">
         {% if results.status == 'active' %}<span class="pulse-dot"></span>{% endif %}
@@ -48,11 +48,11 @@
   </div>
   <div class="stat-card">
     <div class="stat-label">Average Score</div>
-    <div class="stat-value" id="statAverageScore" style="color: var(--primary);">{{ results.average_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
+    <div class="stat-value stat-value--primary" id="statAverageScore">{{ results.average_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
   </div>
   <div class="stat-card">
     <div class="stat-label">Highest Score</div>
-    <div class="stat-value" id="statHighestScore" style="color: var(--success);">{{ results.highest_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
+    <div class="stat-value stat-value--success" id="statHighestScore">{{ results.highest_score }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ results.max_score }}</span></div>
   </div>
 </div>
 
