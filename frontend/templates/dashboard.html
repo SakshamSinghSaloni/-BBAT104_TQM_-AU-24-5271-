@@ -46,6 +46,7 @@
         <tr>
           <th>Session Code</th>
           <th>Quiz Title</th>
+          <th>Mode</th>
           <th>Status</th>
           <th>Participants</th>
           <th>Started At</th>
@@ -58,8 +59,12 @@
           <td><code style="font-weight: 700; font-size: 1rem; color: var(--primary);">{{ s.session_code }}</code></td>
           <td>
             <strong>{{ s.quiz.title if s.quiz else 'Quiz #' ~ s.quiz_id }}</strong>
+          </td>
+          <td>
             {% if s.quiz and s.quiz.mode == 'learning' %}
-              <span class="badge badge-secondary" style="font-size: 0.72rem; padding: 2px 6px;">🎓 Learning</span>
+              <span class="badge badge-secondary badge-mode-learning">🎓 Learning</span>
+            {% else %}
+              <span class="badge badge-secondary badge-mode-assessment">📋 Assessment</span>
             {% endif %}
           </td>
           <td>
@@ -104,6 +109,7 @@
       <thead>
         <tr>
           <th>Title</th>
+          <th>Mode</th>
           <th>Questions</th>
           <th>Created</th>
           <th style="text-align: right;">Actions</th>
@@ -114,11 +120,15 @@
         <tr>
           <td>
             <strong>{{ q.title }}</strong>
-            {% if q.mode == 'learning' %}
-              <span class="badge badge-secondary" style="font-size: 0.72rem; padding: 2px 6px;">🎓 Learning</span>
-            {% endif %}
             {% if q.description %}
-              <div style="font-size: 0.82rem; color: var(--text-muted);">{{ q.description }}</div>
+              <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">{{ q.description }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if q.mode == 'learning' %}
+              <span class="badge badge-secondary badge-mode-learning">🎓 Learning</span>
+            {% else %}
+              <span class="badge badge-secondary badge-mode-assessment">📋 Assessment</span>
             {% endif %}
           </td>
           <td>{{ q.question_count }} question{% if q.question_count != 1 %}s{% endif %}</td>
