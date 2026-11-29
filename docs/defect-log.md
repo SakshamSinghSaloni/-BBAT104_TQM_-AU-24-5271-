@@ -42,6 +42,7 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-017** | Medium | Stage 9 / Manual QA | Frontend / UX & Psychometrics | Mandatory question answering via HTML5 required constraint blocking test submission with skipped items | **CLOSED** |
 | **DEF-018** | Low | Stage 9 / Manual QA | UI / Student Feedback Ergonomics | Internal engine terminology ("spaced retrieval recovery") leaking into incorrect feedback banner | **CLOSED** |
 | **DEF-019** | Medium | Stage 9 / Manual QA | Game Engine / Reward Distribution | Duplicate powerup drops across consecutive streaks (drawing with replacement) | **CLOSED** |
+| **DEF-020** | Medium | Stage 9 / Manual QA | Security / Client Caching | Stale HTML document caching in browser bfcache leaking authenticated state after logout | **CLOSED** |
 
 ---
 
@@ -724,25 +725,66 @@ Status: CLOSED (Verified)
 ================================================================================
 ```
 
+```
+================================================================================
+DEFECT RECORD DEF-020
+================================================================================
+Title:          Stale HTML Document Caching in Browser bfcache Leaking Authenticated State After Logout
+Severity:       Medium (P3)
+Category:       Security / Session State & HTTP Cache-Control
+Stage Found:    Stage 9 (Manual QA Verification - Session Termination & History Navigation)
+Stage Resolved: Stage 9
+Traceability:   NFR-SEC-01, FR-15, OWASP Session Management Guidelines
+
+Description:
+After an instructor logged out via `/auth/logout`, navigating backward in browser history
+(using the browser's Back button) re-rendered the cached landing page (`/`), displaying the
+previous user's profile name in the navigation bar and rendering "Go to Dashboard" instead
+of the logged-out "Login / Register" prompt.
+
+Root Cause (5-Whys):
+1. Why did the landing page display the previous user's name? The browser rendered the HTML document from its local Back-Forward Cache (bfcache) without querying the server.
+2. Why did the browser cache the authenticated HTML document? The HTTP response for `/` (and other SSR HTML routes) did not supply a `Cache-Control` header prohibiting storage.
+3. Why was Cache-Control missing from HTML routes? The HTTP middleware in `backend/main.py` only evaluated `request.url.path.startswith("/static/")` (implemented in DEF-009 for static assets).
+4. Why is this a security/privacy defect? While the server-side session cookie was properly invalidated upon logout, client-side history caching creates visual state leakage and confusion on shared or public workstations.
+5. Root Cause: Lack of automated HTTP `Cache-Control: no-store` and `Pragma: no-cache` directives on dynamic HTML responses to instruct modern user-agents to bypass bfcache on sensitive authenticated pages.
+
+Corrective Action / Resolution:
+1. Automated HTTP Cache-Control Middleware (`backend/main.py`):
+   Updated `add_cache_control_headers` middleware:
+   - For static assets (`/static/`): Maintains `Cache-Control: no-cache, must-revalidate` (DEF-009).
+   - For all dynamic HTML/SSR documents: Injects `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` and `Pragma: no-cache`.
+   - Forces modern browsers (Chrome, Edge, Firefox, Safari) to bypass bfcache and revalidate with the server upon backward/forward history navigation.
+2. Cookie Invalidation Hardening (`backend/middleware/auth.py`):
+   Explicitly passed `path="/"` to `response.delete_cookie(key=SESSION_COOKIE_NAME, path="/", httponly=True, samesite="lax")` ensuring comprehensive cookie eradication across all URL paths.
+3. Automated Regression Verification (`tests/test_pages.py`):
+   Added `test_html_and_static_cache_control_headers` verifying that HTML routes return `no-store, no-cache, must-revalidate` and `Pragma: no-cache`, while static assets retain revalidation headers.
+
+Verification:
+Verified via automated test `test_html_and_static_cache_control_headers`. All HTML routes return `no-store`, and manual verification confirms that pressing the browser Back button after logout forces a full server re-check, preventing stale profile display.
+Status: CLOSED (Verified)
+================================================================================
+```
+
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 19 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 20 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`) | 5 | 26.3% | 26.3% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 15.8% | 42.1% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 15.8% | 57.9% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 10.5% | 68.4% |
-| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 5.3% | 73.7% |
-| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 5.3% | 79.0% |
-| **Frontend Asset Pipeline** (`DEF-009`) | 1 | 5.3% | 84.3% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 5.3% | 89.6% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 5.3% | 94.9% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 5.1% | 100.0% |
-| **Total** | **19** | **100.0%** | — |
+| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`) | 5 | 25.0% | 25.0% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 15.0% | 40.0% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 15.0% | 55.0% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 10.0% | 65.0% |
+| **HTTP Caching & Asset Pipeline** (`DEF-009`, `DEF-020`) | 2 | 10.0% | 75.0% |
+| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 5.0% | 80.0% |
+| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 5.0% | 85.0% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 5.0% | 90.0% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 5.0% | 95.0% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 5.0% | 100.0% |
+| **Total** | **20** | **100.0%** | — |
 
 ### Key TQM Insight
-Empirical defect analysis reveals that UI ergonomics, input validation, and interface contracts account for nearly 60% of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, guaranteed novelty reward engines, and active background telemetry ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.
+Empirical defect analysis reveals that UI ergonomics, input validation, interface contracts, and client-side HTTP caching account for the vast majority of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, guaranteed novelty reward engines, active background telemetry, and robust HTTP `no-store` cache boundaries ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

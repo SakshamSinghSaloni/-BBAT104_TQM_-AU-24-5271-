@@ -15,6 +15,26 @@ def test_public_pages_render(client):
         assert "text/html" in resp.headers["content-type"]
 
 
+def test_html_and_static_cache_control_headers(client):
+    """
+    Verify Cache-Control headers across static and dynamic HTML routes:
+    - /static/ assets return revalidation headers (DEF-009)
+    - Dynamic HTML pages return no-store/no-cache/must-revalidate to prevent bfcache leaks (DEF-020)
+    """
+    # Test HTML route
+    html_resp = client.get("/")
+    assert html_resp.status_code == 200
+    assert "no-store" in html_resp.headers["Cache-Control"]
+    assert "no-cache" in html_resp.headers["Cache-Control"]
+    assert "must-revalidate" in html_resp.headers["Cache-Control"]
+    assert html_resp.headers.get("Pragma") == "no-cache"
+
+    # Test static asset route
+    css_resp = client.get("/static/css/style.css")
+    assert css_resp.status_code == 200
+    assert css_resp.headers["Cache-Control"] == "no-cache, must-revalidate"
+
+
 def test_protected_pages_redirect_unauthenticated(client):
     """Verify that visiting protected instructor views redirects unauthenticated guests to login."""
     protected_routes = ["/dashboard", "/quizzes", "/quizzes/1/questions", "/sessions/1/results", "/profile"]

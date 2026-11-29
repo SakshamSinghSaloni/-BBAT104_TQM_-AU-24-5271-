@@ -49,16 +49,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Automated Cache-Control for Static Assets (DEF-009 Prevention)
+# Automated Cache-Control for Static Assets (DEF-009) and Dynamic HTML Documents (DEF-020 Prevention)
 @app.middleware("http")
 async def add_cache_control_headers(request: Request, call_next):
     """
-    Ensure static assets are served with revalidation headers so browsers
-    instantly reflect asset updates without serving stale JavaScript or CSS.
+    Ensure static assets are served with revalidation headers (DEF-009)
+    and dynamic HTML documents are never stored in browser history cache / bfcache (DEF-020),
+    preventing stale authenticated user data from leaking when navigating back after logout.
     """
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    else:
+        # Prevent browser bfcache and history cache from storing authenticated views
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
     return response
 
 # Mount static assets

@@ -50,6 +50,7 @@ def clear_session_cookie(response: Response) -> None:
     """Delete session cookie to log out user."""
     response.delete_cookie(
         key=SESSION_COOKIE_NAME,
+        path="/",
         httponly=True,
         samesite="lax",
     )
