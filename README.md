@@ -212,17 +212,17 @@ pytest tests/ -v
 ├── requirements.txt                 # Python project dependencies
 ├── test-results/
 │   └── automated-results.xml        # JUnit XML Test Execution Artifact
-└── tests/                           # Automated test suites (84 tests, 100% passing)
+└── tests/                           # Automated test suites (98 tests, 100% passing)
     ├── conftest.py                  # Shared isolated SQLite test client fixtures
     ├── test_api.py                  # REST API contract & CRUD endpoints (14 tests)
     ├── test_auth.py                 # Registration, login, profile & password auth (14 tests)
     ├── test_database.py             # Schema & cascading integrity (5 tests)
     ├── test_game_modes.py           # Dual modes, powerup drops, & spaced retrieval (9 tests)
-    ├── test_game_service.py         # Option shuffling, streak rewards, & cooldown engine (9 tests)
+    ├── test_game_service.py         # Option shuffling, streak rewards, distinct drops & cooldown engine (10 tests)
     ├── test_grading.py              # Evaluation & grading logic (4 tests)
-    ├── test_pages.py                # Web SSR page workflows, student flow & profile (12 tests)
+    ├── test_pages.py                # Web SSR page workflows, student flow & profile (23 tests)
     ├── test_services.py             # Pre-add validation & search-before-add (7 tests)
-    └── test_sessions.py             # Live session lifecycle & auto-grading (10 tests)
+    └── test_sessions.py             # Live session lifecycle & auto-grading (12 tests)
 ```
 
 ---
@@ -278,18 +278,18 @@ The system's user workflows, mistake-proofing mechanisms (Poka-Yoke), and Q06 an
 
 ## 8. Quality Assurance & Testing Summary
 
-All **84 automated unit and integration tests** execute successfully with a **100% pass rate** in ~29 seconds:
+All **98 automated unit and integration tests** execute successfully with a **100% pass rate** in ~53 seconds:
 - **`tests/test_auth.py` (14 tests):** Validates teacher registration, duplicate email rejection (409), password hashing, login, authentication cookies, logout, profile name update, Tier 2 blank name rejection, password changes, unauthenticated profile update rejection (401), and short password rejection (422).
-- **`tests/test_sessions.py` (10 tests):** Validates session code generation, participant enrollment, duplicate join rejection, student answer isolation, submission auto-grading, duplicate submission blocking, and analytics.
-- **`tests/test_pages.py` (12 tests):** Validates server-rendered HTML pages, unauthenticated redirect protection, teacher dashboard, web form quiz creation with duplicate detection, question authoring across MCQ/True-False/Short-Answer, student assessment flow, profile page rendering, display name updating, blank name rejection, password updating, and password mismatch rejection.
+- **`tests/test_sessions.py` (12 tests):** Validates session code generation, participant enrollment, duplicate join rejection, student answer isolation, submission auto-grading, duplicate submission blocking, session termination enforcement (DEF-016), optional question submission (DEF-017), and analytics.
+- **`tests/test_pages.py` (23 tests):** Validates server-rendered HTML pages, unauthenticated redirect protection, teacher dashboard, web form quiz creation with duplicate detection, question authoring across MCQ/True-False/Short-Answer, student assessment flow, sticky student join state (DEF-014), live session analytics telemetry (DEF-015), profile page rendering, display name updating, blank name rejection, password updating, password mismatch rejection, multi-tenancy isolation, and whitespace canonicalization (DEF-013).
 - **`tests/test_api.py` (14 tests):** Validates REST API endpoints for quizzes and questions, duplicate rejection responses (`409 Conflict`), and update constraints.
 - **`tests/test_game_modes.py` (9 tests):** Validates Dual Assessment Modes (Learning Mode vs Assessment Mode), real-time streak scoring, powerup drops (threshold = 3), Assessment Mode 403 blocks, 50:50 distractor elimination, Double Surge multiplier, Spaced Retrieval Second Chance 3-question cooldown gap, and student AJAX bridge routes.
-- **`tests/test_game_service.py` (9 tests):** Validates deterministic option shuffling across participants and attempts, streak increments, hard cap of 3 powerups (Upper Specification Limit), streak resets, cooldown mathematics, and strict single-submission database updates (Q06 compliance).
+- **`tests/test_game_service.py` (10 tests):** Validates deterministic option shuffling across participants and attempts, streak increments, hard cap of 3 powerups (Upper Specification Limit), streak resets, distinct powerup distribution without replacement across consecutive streaks (DEF-019), cooldown mathematics, and strict single-submission database updates (Q06 compliance).
 - **`tests/test_services.py` (7 tests):** Validates whitespace stripping, pre-add validation, MCQ structural consistency, and Search-Before-Add duplicate detection.
 - **`tests/test_database.py` (5 tests):** Validates table creation, foreign key cascading deletion, unique session code constraints, composite unique participant constraints (`uq_session_participant`), and user profile/password persistence.
 - **`tests/test_grading.py` (4 tests):** Validates case-insensitive short answer evaluation, whitespace trimming, and true/false verification.
 
-In addition, **26 structured manual test cases (`TC-MAN-01` to `TC-MAN-26`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **110 total verified checks**.
+In addition, **26 structured manual test cases (`TC-MAN-01` to `TC-MAN-26`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **124 total verified checks**.
 
 ---
 
