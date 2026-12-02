@@ -78,7 +78,48 @@ The 19 stakeholder requirements consolidate cleanly into **8 modular software & 
 | **M08** | **Quality Assurance, TQM Governance & Platform Operations** | `tqm/` (`fmea.md`, `sipoc.md`, `pareto.md`, `fishbone.md`, `pdca.md`), `docs/`, `tests/`, `alembic/`, `backend/database.py`, `backend/seed.py` | All 6 ORM Entities + TQM/QA Artifacts |
 
 > [!NOTE]
-> **Scope Boundary (Multi-Tenant Super Admin):** In alignment with [Scope Definition §4](scope.md#4-out-of-scope), complex multi-tenant SaaS organizational administration, subscription plans, and commercial billing are **explicitly out of scope** for the current release. Governance and platform operations are handled within **M07** and **M08** across `Teacher`, `Student (Ephemeral)`, `Institution Governance`, `Quality Manager / QA Lead`, `Engineering`, and `System Administrator` actors. Multi-tenant platform administration remains documented as a future roadmap enhancement.
+> **v2.0 Baseline vs. Planned v3.0 Expansion:** Modules **M01–M08** (`SH-01`–`SH-06`, Rows 1–19 above) represent the **Implemented & Verified `v2.0` Release** (125 passing QA checks). Multi-institutional onboarding, Solo Educator workspaces, commercial subscriptions, Super Admin governance, and proctored Real CBT workflows are specified below as **Planned `v3.0`** ([Roadmap](roadmap-v3.md), [Scope §4](scope.md#4-out-of-scope)).
+
+---
+
+## 4.1 Planned `v3.0` Expansion — Multi-Institutional SaaS & Real CBT (`SH-07` – `SH-12`, `M09` – `M13`)
+
+> [!IMPORTANT]
+> **Status — Planned (Not Yet Implemented):** None of the tables, routes, or modules in Section 4.1 exist in the `v2.0` codebase yet. They define the target SaaS & Real CBT architecture across Roadmap Phases 1–6.
+
+### Planned SaaS & CBT Stakeholder Extensions (`SH-07` – `SH-12`)
+
+| Stakeholder ID | Stakeholder / Actor | Category | Planned v3.0 System Scope | Q06 Relevance |
+| :--- | :--- | :--- | :--- | :--- |
+| **SH-07** | **Super Software Admin** | Platform Governance | Platform-wide tenant supervision, Institution KYB approval (unlocking `cbt` mode), suspension, plan overrides, audit review. | **High:** Enforces global tenant integrity and idempotent billing reconciliation. |
+| **SH-08** | **Institution Admin** | Tenant Organizational Owner | Registers institution (`Institution` + trial `Subscription`), invites/approves staff (`Instructor`, `Exam Controller`, `Proctor`), manages Solo/Org billing & quotas. | **High:** Protected by canonical name/domain Search-Before-Add (`HTTP 409`) and token-rotating invite deduplication. |
+| **SH-09** | **Exam Controller** | Institutional Assessment Authority | Schedules CBT windows, configures negative marking, locks question papers (`paper_locked`), imports CSV candidate rosters, publishes official results. | **High:** Uses Q06 CSV dry-run preview to catch duplicate roll numbers/emails before roster persistence. |
+| **SH-10** | **Proctor / Invigilator** | Live Exam Operations | Monitors real-time browser telemetry console (`tab_blur`, `fullscreen_exit`, heartbeat), issues warnings, grants audited extra time, force-submits. | **Medium:** Logs non-duplicative monotonic proctor events and audited force-submit state transitions. |
+| **SH-11** | **CBT Candidate** | High-Stakes Verified Student | Signs in via verified roster/Admit Code, answers with server timer + 5-state NTA palette + continuous autosave/resume, receives delayed published scorecards. | **High:** Protected by `UNIQUE(session_id, user_id)`, `UNIQUE(session_id, roll_number)`, and idempotent `UPSERT` autosave (`cbt_responses`). |
+| **SH-12** | **Billing / Finance Operations** | Commercial Platform Operations | Defines plan tiers (`free_trial`..`enterprise`), quota caps (`allow_cbt_mode`, seat/concurrency limits), and webhook payment reconciliation. | **High:** Enforces payment webhook `idempotency_key` uniqueness and single active subscription per tenant. |
+
+*(Note: Ephemeral **`SH-02` Learners & Class Test Students** continue with zero-account `/join` enhanced in Phase 1 with a Roll No. confirmation modal, while **Solo Educators** onboard under `SH-01` / `SH-08` via a 1-seat `inst_type="solo"` tenant.)*
+
+### Planned `v3.0` Additional Modules (`M09` – `M13`)
+
+| Module Code | Planned Module Allocation | Target Phase | Planned Key Entities |
+| :--- | :--- | :--- | :--- |
+| **M09** | **Multi-Institutional Onboarding, Solo Workspaces & Membership RBAC** | Phase 2 | `Institution`, `InstitutionMembership`, `InstitutionInvite`, `Quiz` (`institution_id`) |
+| **M10** | **Subscription Plans, Quota Guard & Super Admin Control Plane** | Phase 3 | `SubscriptionPlan`, `Subscription`, `AuditLog` |
+| **M11** | **CBT Candidate Roster, Scheduling, Admit Cards & Paper Locking** | Phase 4 | `CBTExamConfig`, `CBTRegistration` |
+| **M12** | **Real CBT Exam Runner (Server Timer, 5-State Palette, Autosave & Resume)** | Phase 5 | `CBTResponse`, `Participant` (extended), `Submission` |
+| **M13** | **Browser-Telemetry Proctor Console & Controller Result Release** | Phase 6 | `ProctorEvent`, `AuditLog`, `CBTExamConfig` (`results_published`) |
+
+### Planned `v3.0` Stakeholder Traceability Preview
+
+| No. | Stakeholder / Actor | Planned VOC Requirement | Target Module | Planned SRS IDs | Planned Controls / Poka-Yoke |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| **20** | Learner / Class Student (`SH-02`) | Confirm Roll No. on `/join` before submitting; keep `class_test` free of powerups. | **M03 / M04** (Phase 1) | `FR-MODE-01`, `FR-Q4` | Poka-Yoke Roll No. confirm modal before `POST`; `403` on powerups in `class_test` & `cbt` |
+| **21** | Institution Admin (`SH-08`) & Instructor (`SH-01`) | Register an institution or 1-seat Solo Educator workspace, or join via invite/code without duplicate orgs or duplicate emails. | **M09** (Phase 2) | `FR-INST-01`–`04`, `FR-Q5` | Canonical `institutions.canonical_name` (`UNIQUE`); exclude consumer domains (`gmail.com`) from domain match; token-rotating `InstitutionInvite`; tenant-scoped `UNIQUE(institution_id, title)` |
+| **22** | Super Admin (`SH-07`) & Billing Ops (`SH-12`) | Enforce subscription quotas, approve institutions (KYB) before Real CBT access, and prevent duplicate billing charges. | **M10** (Phase 3) | `FR-SUB-01`–`03`, `FR-Q6` | `PlanQuotaService` hard caps; KYB `verification_status == 'verified'` gate for `cbt`; webhook `idempotency_key` `UNIQUE`; out-of-band `super_admin` provisioning |
+| **23** | Exam Controller (`SH-09`) | Import CSV candidate rosters without duplicates, lock papers before live CBT, and schedule exam windows & negative marking. | **M11** (Phase 4) | `FR-CBT-01`–`03`, `FR-Q7` | Q06 CSV dry-run collision preview; `UNIQUE(session_id, user_id)` & `UNIQUE(session_id, roll_number)`; `paper_locked` HTTP `409` edit block |
+| **24** | CBT Candidate (`SH-11`) | Take timed CBTs with NTA 5-state palette, survive network disconnects seamlessly, and view official scores once published. | **M12** (Phase 5) | `FR-CBT-04`–`06`, `NFR-11` | Server-authoritative timer & auto-finalize; `UPSERT` `cbt_responses` (`UNIQUE(participant_id, question_id)`); single `Participant` resume; concealed score until `results_published` |
+| **25** | Proctor (`SH-10`) & Exam Controller (`SH-09`) | Supervise live browser integrity events, handle audited interventions, and publish moderated CBT scorecards/CSV exports. | **M13** (Phase 6) | `FR-PROCTOR-01`–`02`, `FR-CTRL-01`–`02` | Browser telemetry events (`tab_blur`, `fullscreen_exit`); Poka-Yoke modals + `AuditLog` for time extensions/force-submits/publish; PostgreSQL `func.lower()` case-insensitive parity |
 
 ---
 
@@ -119,8 +160,9 @@ quadrantChart
 
 ## 6. Downstream Traceability Links
 
-All rows and modules in this matrix trace forward through the completed project documentation:
-- **Voice of Stakeholder & CTQ Trees:** [docs/voice-of-stakeholder.md](voice-of-stakeholder.md)
+All rows and modules in Sections 2–4 reflect the **Implemented `v2.0` Release**, while Section 4.1 documents the **Planned `v3.0` SaaS & Real CBT** expansion:
+- **v3.0 Phased Implementation Roadmap:** [docs/roadmap-v3.md](roadmap-v3.md) (Phases 0–6, Solo Educator & Browser-Telemetry decisions)
+- **Voice of Stakeholder & CTQ Trees:** [docs/voice-of-stakeholder.md](voice-of-stakeholder.md) (`VoS-01`–`VoS-21` Verified; `VoS-22`–`VoS-33` Planned)
 - **Software Requirements Specification:** [docs/SRS.md](SRS.md)
 - **Relational Schema & Constraints:** [docs/database-design.md](database-design.md) & [backend/db_models.py](../backend/db_models.py)
 - **Verification & QA Evidence (99 Automated + 26 Manual = 125 Checks):** [docs/testing.md](testing.md) & [docs/manual-test-plan.md](manual-test-plan.md)

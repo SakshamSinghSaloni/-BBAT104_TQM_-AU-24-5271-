@@ -24,7 +24,7 @@ flowchart LR
     CTQ --> REQ["📝 SRS Requirement\n(Traceable ID)"]
 ```
 
-This document executes **Stage 2** of the project pipeline, consuming the 6 stakeholders identified in [Stage 1 (`docs/stakeholders.md`)](stakeholders.md) (`SH-01` through `SH-06`) and translating all **21 analyzed stakeholder voices (`VoS-01` through `VoS-21`)** into traceable SRS requirements.
+This document executes **Stage 2** of the project pipeline, consuming the 6 core stakeholders identified in [Stage 1 (`docs/stakeholders.md`)](stakeholders.md) (`SH-01` through `SH-06`) for the **Implemented `v2.0` Release** (`VoS-01`–`VoS-21`), and extending into **Planned `v3.0`** SaaS & Real CBT voices (`SH-07`–`SH-12`, `VoS-22`–`VoS-33` in Section 2.7).
 
 ---
 
@@ -129,6 +129,28 @@ flowchart TD
 
 ---
 
+### 2.7 Planned `v3.0` Voices — Multi-Institutional SaaS, Onboarding & Real CBT (`VoS-22` – `VoS-33`)
+
+> [!NOTE]
+> **Status — Planned (`v3.0` Roadmap):** Voices `VoS-22`–`VoS-33` define upcoming SaaS, Solo Tutor, 3-Mode, and Real CBT capabilities specified in [`docs/roadmap-v3.md`](roadmap-v3.md) and [`docs/SRS.md` §8](SRS.md#8-planned-v30-specifications-multi-institutional-saas-and-real-cbt). They are not yet active in the `v2.0` runtime.
+
+| VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target Planned SRS ID |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **VoS-22** | SH-02 (Learner / Class Student) | *"Separate fun Learning quizzes from strict Class Unit Tests, and let me double-check my Roll No. before joining so typos don't block me."* | Explicit `learning` vs `class_test` mode split + Roll No. typo guard without login friction. | 3-Mode taxonomy + `/join` Poka-Yoke Roll No. modal. | Confirm pop-up intercepts 100% of `/join` submits; `class_test` blocks powerups (`403`); account-free join preserved. | `FR-MODE-01`, `FR-Q4` (Phase 1) |
+| **VoS-23** | SH-08 (Institution Admin) & SH-01 (Solo Educator) | *"Let colleges register an organization or freelance tutors pick a Solo plan, and let staff join existing orgs via invite without creating duplicate orgs."* | Multi-tenant onboarding (Institution / Join / 1-seat Solo workspace) with Q06 tenant deduplication. | `Institution`, `InstitutionInvite`, `InstitutionMembership` + Search-Before-Add. | Canonical `canonical_name` (`UNIQUE`) returns `409` on duplicate org; resend invite rotates token; Solo plan provisions 1-seat tenant. | `FR-INST-01`, `FR-INST-02`, `FR-Q5` (Phase 2) |
+| **VoS-24** | SH-01 (Instructor) & SH-08 (Institution Admin) | *"Two colleges must both be able to name a quiz 'Midterm Exam', and teachers at two coaching institutes shouldn't need two logins."* | Tenant-scoped uniqueness + decoupled identity/membership roles. | `UNIQUE(institution_id, title)` + `InstitutionMembership` RBAC. | Zero cross-college title collisions; 1 global `User` holds distinct roles per tenant; `403/404` across tenants. | `FR-INST-03`, `FR-INST-04` (Phase 2) |
+| **VoS-25** | SH-07 (Super Software Admin) | *"Verify genuine institutions before letting them host high-stakes Real CBTs, and allow suspending abusive tenants cleanly."* | Platform trust gating (KYB) & tenant lifecycle governance. | `verification_status` gate + isolated `/super-admin` console. | Unverified orgs allowed `learning`/`class_test` trial, blocked from `cbt` (`403`); zero client self-promotion to `super_admin`. | `FR-SUB-01`, `FR-Q6` (Phase 3) |
+| **VoS-26** | SH-12 (Billing Ops) | *"Enforce plan seat and concurrency limits cleanly and prevent duplicate billing activation from webhook retries."* | Subscription quota governance & idempotent payment processing. | `PlanQuotaService` + `AuditLog` webhook `idempotency_key`. | Exceeding plan seats/quizzes/CBT flag fails cleanly (`402/403`); replayed webhook keys produce $0$ duplicate activations. | `FR-SUB-02`, `FR-SUB-03`, `FR-Q6` (Phase 3) |
+| **VoS-27** | SH-09 (Exam Controller) | *"Upload our candidate list via CSV, catch duplicate roll numbers before import, and generate verified Admit Cards."* |Verified candidate roster onboarding with pre-commit dedupe. | CSV dry-run Q06 validator + `CBTRegistration`. | 100% of duplicate CSV `roll_number`/`email` rows flagged prior to commit; unauthorized students blocked (`403`). | `FR-CBT-01`, `FR-Q7` (Phase 4) |
+| **VoS-28** | SH-09 (Exam Controller) | *"Schedule strict start/cutoff windows, configure negative marking, and lock the quiz paper so teachers can't edit it mid-exam."* | Exam schedule enforcement & immutable exam papers. | `CBTExamConfig` + `paper_locked` mutation guard. | Scheduled/live CBT quizzes reject question edits (`409`); early/late join boundaries enforced strictly by server UTC clock. | `FR-CBT-02`, `FR-CBT-03` (Phase 4) |
+| **VoS-29** | SH-11 (CBT Candidate) | *"Guarantee exact server countdown timing that submits automatically if time runs out even if my network drops at the end."* | Fair, tamper-proof CBT exam timing. | Authoritative server deadline + auto-finalization guard. | `remaining_seconds` computed from server UTC; expired attempts auto-finalize without client reliance. | `FR-CBT-04`, `NFR-11` (Phase 5) |
+| **VoS-30** | SH-11 (CBT Candidate) | *"Give me a real NTA-style 5-state question palette with Save & Next and Review flags, and restore everything if my browser reloads."* | Authentic CBT ergonomics + continuous autosave resilience. | `cbt_responses` (`UPSERT`) + idempotent `Participant` resume. | Reconnecting restores 100% of saved responses, 5-state badges, and remaining seconds with $0$ duplicate participant rows. | `FR-CBT-05`, `FR-CBT-06` (Phase 5) |
+| **VoS-31** | SH-10 (Proctor / Invigilator) | *"Show live connection/tab-switch flags during Real CBTs and keep an audit trail for extra time or force-submits."* | Non-invasive live exam supervision & accountable interventions. | `ProctorEvent` telemetry + `/proctor` console + `AuditLog`. | Tab-blur, fullscreen-exit, and heartbeat drops appear live; $100\%$ of extensions/force-submits log actor & reason. | `FR-PROCTOR-01`, `FR-PROCTOR-02` (Phase 6) |
+| **VoS-32** | SH-09 (Exam Controller) & SH-11 (CBT Candidate) | *"Hold Real CBT results privately until the Exam Controller reviews anomalies and publishes official scorecards."* | Controlled, verifiable result publication & grade exports. | Delayed reveal (`results_published` lock) + Controller release modal. | Candidate sees submission confirmation only until `results_published=True`; post-publish exposes graded breakdown & CSV/PDF. | `FR-CTRL-01`, `FR-CTRL-02` (Phase 6) |
+| **VoS-33** | SH-06 (Platform Ops) | *"Case-insensitive uniqueness constraints must run identically on PostgreSQL production as well as local SQLite."* | Zero-friction production PostgreSQL DDL parity. | Dialect-safe `func.lower()` / `CITEXT` unique indexing. | `alembic upgrade head` passes cleanly on both PostgreSQL and SQLite with $0$ `NOCASE` syntax errors. | `NFR-10`, `NFR-12` (Phase 6) |
+
+---
+
 ## 3. Master VoS-to-SRS Requirements Traceability Summary
 
 | Voice ID | Originating Stakeholder | Core Quality Need | Assigned SRS Requirement ID |
@@ -153,13 +175,26 @@ flowchart TD
 | **VoS-18** | SH-01 (Teacher) | Instructor profile dashboard, display name update & password change | `FR-15` |
 | **VoS-19** | SH-01, SH-02 | Dual Assessment Modes (`assessment` vs. `learning`) | `FR-16` |
 | **VoS-20** | SH-02 (Student) | Capped powerups (`MAX_POWERUPS=3`), distinct drops & Spaced Second Chance | `FR-17`, `FR-Q1` |
-| **VoS-21** | SH-01 (Teacher) | Instructor account registration, login security & anti-bfcache logout guard | `FR-AUTH-01`, `FR-AUTH-02`, `FR-AUTH-03` |
+| **VoS-21** | SH-01 (Teacher) | Instructor account registration, login security & anti-bfcache logout guard | `FR-AUTH-01`, `FR-AUTH-02`, `FR-AUTH-03` (`Verified v2.0`) |
+| **VoS-22** | SH-02 (Learner / Student) | 3-Mode taxonomy (`learning`/`class_test`/`cbt`) & `/join` Roll No. confirmation modal | `FR-MODE-01`, `FR-Q4` (`Planned v3.0`) |
+| **VoS-23** | SH-08 / SH-01 (Admin / Solo) | Institution signup, invite join, Solo Tutor 1-seat workspace & Q06 org dedupe | `FR-INST-01`, `FR-INST-02`, `FR-Q5` (`Planned v3.0`) |
+| **VoS-24** | SH-01 / SH-08 | Tenant-scoped quiz uniqueness & multi-org membership switcher | `FR-INST-03`, `FR-INST-04` (`Planned v3.0`) |
+| **VoS-25** | SH-07 (Super Admin) | Institution KYB verification gate for Real CBT & tenant suspension | `FR-SUB-01`, `FR-Q6` (`Planned v3.0`) |
+| **VoS-26** | SH-12 (Billing Ops) | Subscription plan quotas & idempotent billing webhook handling | `FR-SUB-02`, `FR-SUB-03`, `FR-Q6` (`Planned v3.0`) |
+| **VoS-27** | SH-09 (Exam Controller) | CSV candidate roster import with Q06 duplicate preview & Admit Cards | `FR-CBT-01`, `FR-Q7` (`Planned v3.0`) |
+| **VoS-28** | SH-09 (Exam Controller) | CBT schedule windows, negative marking & pre-exam paper locking | `FR-CBT-02`, `FR-CBT-03` (`Planned v3.0`) |
+| **VoS-29** | SH-11 (CBT Candidate) | Authoritative server timer & expiry auto-finalization | `FR-CBT-04`, `NFR-11` (`Planned v3.0`) |
+| **VoS-30** | SH-11 (CBT Candidate) | NTA 5-state question palette, continuous autosave & disconnect resume | `FR-CBT-05`, `FR-CBT-06` (`Planned v3.0`) |
+| **VoS-31** | SH-10 (Proctor) | Live browser telemetry monitoring, warnings & audited interventions | `FR-PROCTOR-01`, `FR-PROCTOR-02` (`Planned v3.0`) |
+| **VoS-32** | SH-09 / SH-11 | Concealed CBT scores until Exam Controller moderation & official publish | `FR-CTRL-01`, `FR-CTRL-02` (`Planned v3.0`) |
+| **VoS-33** | SH-06 (Platform Ops) | PostgreSQL & SQLite dialect-safe case-insensitive uniqueness parity | `NFR-10`, `NFR-12` (`Planned v3.0`) |
 
 ---
 
 ## 4. Downstream Traceability Status
 
-Stage 2 traceability feeds directly into the completed project specifications and quality evidence:
-1. **Requirements Specification:** [docs/SRS.md](SRS.md) (`FR-AUTH-01`–`03`, `FR-01`–`17`, `FR-Q1`–`Q4`, `NFR-01`–`08`).
-2. **Module Allocation:** [docs/stakeholders.md](stakeholders.md) (11-column traceability across `M01`–`M08`).
-3. **Verification & Quality Audits:** [docs/testing.md](testing.md), [docs/defect-log.md](defect-log.md), and [tqm/](../tqm/README.md).
+Stage 2 traceability feeds directly into both the completed `v2.0` project artifacts and the Planned `v3.0` roadmap:
+1. **Requirements Specification:** [docs/SRS.md](SRS.md) (`FR-AUTH-01`–`03`, `FR-01`–`17`, `FR-Q1`–`Q4`, `NFR-01`–`08` Implemented `v2.0`; §8 Planned `v3.0`).
+2. **Multi-Tenant & CBT Roadmap:** [docs/roadmap-v3.md](roadmap-v3.md) (Phases 0–6).
+3. **Module Allocation:** [docs/stakeholders.md](stakeholders.md) (11-column traceability across `M01`–`M08` Verified; `M09`–`M13` Planned).
+4. **Verification & Quality Audits:** [docs/testing.md](testing.md), [docs/defect-log.md](defect-log.md), and [tqm/](../tqm/README.md).

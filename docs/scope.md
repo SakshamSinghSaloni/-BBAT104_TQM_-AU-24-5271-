@@ -95,22 +95,36 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 
 ## 4. Out of Scope
 
-The following items remain explicitly **out of scope** for this academic capstone:
+### 4.1 Out of Scope for `v2.0` & Deferred Beyond `v3.0`
+
+The following items remain explicitly **out of scope** for both the `v2.0` release and the upcoming `v3.0` SaaS/CBT roadmap:
 
 | Item | Reason |
 |------|--------|
 | Native Mobile Applications | Responsive Deep Purple web interface functions cleanly across mobile/tablet/desktop viewports (`TC-MAN-26`); separate native binaries are unnecessary |
-| Hardware Video Proctoring / Biometrics | Beyond course scope; integrity focuses on answer-key payload stripping, deterministic option shuffling, and Q06 relational uniqueness |
-| Payment or Commercial Billing | Not applicable to academic TQM quality assessment |
-| Third-Party LMS Enterprise SSO (LTI / SAML) | Hybrid authentication (salted `bcrypt` signed cookies + ephemeral student PINs) satisfies requirements |
-| Complex Multi-Tenant SaaS Super-Admin & Subscriptions | Role segregation is scoped to **Instructor (`teacher`)** and **Ephemeral Student** actors (`Quiz.creator_id` enforces multi-instructor tenant isolation without commercial plan billing) |
-| Distributed Message Brokers / Distributed Cache | Single-node FastAPI + SQLite WAL / PostgreSQL meets latency targets ($< 200\text{ ms}$) cleanly |
+| Hardware Webcam / Microphone / WebRTC Video Proctoring | Explicitly deferred beyond `v3.0`; `v3.0` Phase 6 relies strictly on non-invasive **browser-telemetry proctoring** (fullscreen/tab-blur/heartbeat/console) |
+| Third-Party LMS Enterprise SSO (LTI / SAML) | Hybrid authentication (salted `bcrypt` signed cookies, institution invites, and Admit Codes / ephemeral PINs) satisfies requirements |
+| Distributed Message Brokers / Distributed Cache | Single-node FastAPI + SQLite WAL / PostgreSQL meets latency targets cleanly without broker sprawl |
+
+### 4.2 Promoted to Planned `v3.0` SaaS & Real CBT Roadmap
+
+Items previously excluded from the `v2.0` academic baseline are now scheduled across **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) (*not yet implemented in `v2.0` code*):
+
+| Planned Capability | Target Phase | Notes |
+|--------------------|:------------:|-------|
+| Three-Mode Split (`learning`, `class_test`, `cbt`) & `/join` Roll No. Confirm Modal | Phase 1 | Keeps learning & class/unit tests frictionless with Roll No. typo prevention |
+| Multi-Institutional Onboarding, **Solo Educator** 1-Seat Workspaces & Membership RBAC | Phase 2 | Register Institute, Join via Invite/Code, or Solo Educator tenant |
+| Commercial Subscription Plans, Quotas & Super Admin Control Plane | Phase 3 | Trial vs paid quotas, KYB verification gating Real CBT, webhook idempotency |
+| Real CBT Candidate Roster, Exam Scheduling, Paper Locking & 5-State NTA Runner | Phases 4–5 | Verified CSV/OTP roster, server timer, continuous autosave & reconnect resume |
+| Live Browser-Telemetry Proctor Console & Controller Result Release | Phase 6 | Tab/fullscreen alerts, audited extra time/force-submit, delayed official publish |
 
 ---
 
 ## 5. Duplicate Definition per Entity
 
-This section defines what constitutes a "duplicate" for each of the 6 core entities across Q06 defense tiers:
+### 5.1 Implemented Core Entities (`v2.0` Live Codebase)
+
+This table defines duplicate enforcement active today across the 6 implemented ORM entities:
 
 | Entity | Duplicate Condition | Enforcement Mechanism |
 |--------|-------------------|----------------------|
@@ -120,3 +134,16 @@ This section defines what constitutes a "duplicate" for each of the 6 core entit
 | **Session** | Same `session_code` (globally unique 6-char room PIN). Same quiz can have multiple live/ended sessions. | DB UNIQUE index (`ix_sessions_session_code`) + collision-retry generator |
 | **Participant** | Same `session_id` + uppercased `student_identifier`. Same student roll number may join other distinct sessions. | DB Composite UNIQUE constraint (`uq_session_participant`) + pre-join `HTTP 409` check + sticky SSR recovery (`DEF-014`) |
 | **Submission** | Same `participant_id` + `question_id`. Strictly one submission row per question per student; Learning Mode *Second Chance* retries update this existing row in place via SQL `UPDATE`. | DB Composite UNIQUE constraint (`uq_participant_question`) + pre-submit guard + client double-submit lock |
+
+### 5.2 Planned SaaS & Real CBT Entities (`v3.0` Roadmap — Not Yet Migrated)
+
+| Entity | Planned Duplicate Condition | Planned Enforcement Mechanism |
+|--------|-----------------------------|-------------------------------|
+| **Quiz (Updated in Phase 2)** | Same `institution_id` + canonicalized title (replacing global uniqueness so distinct colleges can share quiz titles). | Tenant-scoped `UNIQUE(institution_id, title)` (`func.lower()` / dialect-safe parity) + Search-Before-Add (`409`) |
+| **Institution** | Same canonicalized institution name (`canonical_name`), `slug`, or verified non-public `official_domain`. | DB `UNIQUE` indices + Search-Before-Add (`409` prompting "Join Existing Institute"); consumer domains excluded |
+| **InstitutionMembership** | Same `user_id` + `institution_id`. One human keeps one `User` login across multiple organizations. | DB `UNIQUE(user_id, institution_id)` |
+| **InstitutionInvite** | Same `institution_id` + pending normalized `email`. Resending rotates the existing invite token instead of stacking rows. | DB active invite uniqueness + token rotation |
+| **Subscription / AuditLog** | Duplicate active subscription per `institution_id` or duplicate billing webhook delivery (`idempotency_key`). | Single active subscription constraint + `UNIQUE(idempotency_key)` |
+| **CBTRegistration** | Same `session_id` + `user_id`, same `session_id` + `roll_number`, or duplicate `admit_code`. | CSV dry-run Q06 validator + Composite `UNIQUE` keys |
+| **CBTResponse** | Same `participant_id` + `question_id` in the live autosave buffer. | `UNIQUE(participant_id, question_id)` + idempotent `UPSERT` |
+| **ProctorEvent** | Identical event deduplicated by monotonic timestamp/sequence window per participant. | Monotonic telemetry stream + audit action logging |
