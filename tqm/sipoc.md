@@ -1,23 +1,23 @@
-# SIPOC Process Map — Online Quiz Assessment System
+# SIPOC Process Map — Online Quiz Assessment System (**QuizzUp**)
 
 **Project:** Online Quiz System — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
-**Milestone:** Stage 8 — TQM Quality Artefacts  
+**Milestone:** Stage 8+ — Expanded Process Architecture & Quality Artefacts  
 **Standard:** ISO 9001:2015 Clause 4.4 (Quality Management System & Its Processes)  
-**Last Updated:** 2026-11-19  
+**Last Updated:** 2026-12-02  
 
 ---
 
 ## 1. Process Overview & Objectives
 
-In Total Quality Management (TQM), **SIPOC** (**S**uppliers, **I**nputs, **P**rocess, **O**utputs, **C**ustomers) serves as a high-level visual tool to define the scope and boundaries of operational processes before detailed optimization.
+In Total Quality Management (TQM), **SIPOC** (**S**uppliers, **I**nputs, **P**rocess, **O**utputs, **C**ustomers) defines the exact boundaries, inputs, transformations, and measurable deliverables of every operational workflow.
 
-For the **Online Quiz Assessment System**, two distinct, coupled operational lifecycles govern the platform:
-1. **Lifecycle 1: Quiz Authoring & Assessment Administration** *(Instructor Perspective)*
-2. **Lifecycle 2: Live Assessment Participation & Automated Evaluation** *(Student Perspective)*
+For the **Online Quiz Assessment System (QuizzUp)**, two synchronized lifecycles govern platform operations:
+1. **Lifecycle 1: Instructor Authentication, Quiz Authoring & Session Administration** *(Instructor Perspective — Modules `M01`, `M02`, `M03`, `M06`)*
+2. **Lifecycle 2: Live Assessment / Learning Participation & Automated Evaluation** *(Student Perspective — Modules `M03`, `M04`, `M05`)*
 
-Both lifecycles integrate the **4-Tier Anti-Duplicate Defense Architecture** to eliminate data redundancy, duplicate records, and conflicting submissions.
+Both lifecycles embed the **4-Tier Q06 Anti-Duplicate Defense Architecture**, multi-instructor tenant isolation (`creator_id`), and real-time telemetry synchronization.
 
 ---
 
@@ -26,36 +26,36 @@ Both lifecycles integrate the **4-Tier Anti-Duplicate Defense Architecture** to 
 ```mermaid
 flowchart LR
     subgraph S["1. SUPPLIERS"]
-        S1["Instructors / TAs"]
-        S2["Academic Dept"]
-        S3["Students"]
+        S1["Instructors / Faculty (SH-01)"]
+        S2["QA & Institution Governance (SH-03, SH-04)"]
+        S3["Enrolled Students (SH-02)"]
     end
 
     subgraph I["2. INPUTS"]
-        I1["Course Syllabus"]
-        I2["Question Banks"]
-        I3["Student Roll Numbers"]
-        I4["Exam Responses"]
+        I1["Credentials & Profile Settings"]
+        I2["Quizzes, Mode (Assessment/Learning) & Items"]
+        I3["Student Names & Roll Numbers + PIN"]
+        I4["Exam Responses & Powerup Triggers"]
     end
 
-    subgraph P["3. PROCESS (Core System)"]
-        P1["Auth & Session Admin"]
-        P2["Sanitization & Validation"]
-        P3["Search-Before-Add Guard"]
-        P4["Assessment & Scoring"]
+    subgraph P["3. PROCESS (QuizzUp Core)"]
+        P1["Auth, Tenant Scoping & Profile SSOT"]
+        P2["Canonical Sanitization & Pydantic Guard"]
+        P3["Search-Before-Add & Collation Check"]
+        P4["Dual-Mode Delivery, Powerups & Grading"]
     end
 
     subgraph O["4. OUTPUTS"]
-        O1["Verified Quizzes"]
-        O2["Unique 6-Char Sessions"]
-        O3["Graded Scorecards"]
-        O4["Analytics & Leaderboards"]
+        O1["Signed Auth Cookies & Isolated Library"]
+        O2["Collision-Free 6-Char Room PINs"]
+        O3["Graded Scorecards & In-Place Retries"]
+        O4["Auto-Polling Leaderboard & SQC Accuracy"]
     end
 
     subgraph C["5. CUSTOMERS"]
-        C1["Enrolled Students"]
-        C2["Course Instructors"]
-        C3["University Exam Board"]
+        C1["Participating Students (SH-02)"]
+        C2["Course Instructors (SH-01)"]
+        C3["Institution & QA Governance (SH-03, SH-04)"]
     end
 
     S --> I
@@ -63,104 +63,79 @@ flowchart LR
     P --> O
     O --> C
 
-    classDef stage fill:#f8fafc,stroke:#3b82f6,stroke-width:2px;
+    classDef stage fill:#f5f3ff,stroke:#6d28d9,stroke-width:2px;
     class S,I,P,O,C stage;
 ```
 
 ---
 
-## 3. Lifecycle 1: Quiz Authoring & Administration
+## 3. Lifecycle 1: Instructor Auth, Authoring & Live Session Admin
 
 ### 3.1 Process Boundaries
-- **Start Trigger:** Instructor authenticates via `/auth/login` and accesses the authoring interface.
-- **Stop Trigger:** Instructor launches an active session, generating a live 6-character code (`/quizzes/{id}/sessions`).
+- **Start Trigger:** Instructor registers (`/auth/register`) or logs in (`/auth/login`), manages `/profile`, authors quizzes/questions (`/quizzes`), and launches a live session (`/quizzes/{id}/sessions`).
+- **Stop Trigger:** Active 6-character PIN is monitored live via 4-second auto-polling analytics (`/sessions/{id}/results`) and closed cleanly via **End Live Session**.
 
 ### 3.2 SIPOC Matrix Table
 
 | Element | Component | Detailed Specifications & Criteria |
 | :--- | :--- | :--- |
-| **Suppliers (S)** | • Course Instructor (`SH-01`)<br>• Academic Curriculum Committee (`SH-03`)<br>• System Administrator (`SH-06`) | Qualified faculty authoring assessment materials conforming to course learning objectives and syllabus criteria. |
-| **Inputs (I)** | • Teacher Credentials (`email`, `password`)<br>• Quiz Metadata (`title`, `description`)<br>• Question Items (MCQ, True/False, Short Answer)<br>• Point Weights & Correct Answer Keys | Valid UTF-8 strings, normalized whitespace, distinct multiple-choice option arrays ($2 \le n \le 6$). |
-| **Process (P)** | **Step 1:** Instructor Authentication (`POST /auth/login`)<br>**Step 2:** Pre-Add Validation & Whitespace Stripping (Tier 2)<br>**Step 3:** Search-Before-Add Duplicate Check (Tier 3)<br>**Step 4:** Atomic Database Persistence (Tier 1 ORM)<br>**Step 5:** Session Generation (`POST /quizzes/{id}/sessions`) | Sequential pipeline guarded by database transactions and Pydantic validation schemas. |
-| **Outputs (O)** | • Authenticated Session Cookie (`session_user_id`)<br>• Clean Quiz Entity (`id`, `title`, `question_count`)<br>• Live Session Record (`session_code`, `status='active'`)<br>• Deletion Confirmation Modals (Poka-Yoke Tier 4) | Tamper-proof signed session token, collision-free 6-character uppercase session code. |
-| **Customers (C)**| • Enrolled Course Students (`SH-02`)<br>• Course Instructors (`SH-01`)<br>• Academic Dept / Evaluators (`SH-03 / SH-04`) | End users consuming the created assessment for formal evaluation. |
+| **Suppliers (S)** | • Instructor (`SH-01`)<br>• Quality Manager / QA Lead (`SH-03`)<br>• System Administrator (`SH-06`) | Authenticated educators (`role='teacher'`) creating assessments under `Quiz.creator_id` tenant boundaries. |
+| **Inputs (I)** | • Credentials (`email`, `password`, display `name`)<br>• Quiz Metadata (`title`, `description`, `mode`: `assessment`/`learning`)<br>• Question Items (MCQ `2–6` options, True/False, Short Answer) & Point Weights ($1\text{–}100$) | Canonical UTF-8 strings (`" ".join(v.split())`), verified answer keys, bcrypt hashes. |
+| **Process (P)** | **Step 1:** Bcrypt Auth & `login_count` Onboarding (`AuthService`)<br>**Step 2:** Tier 2 Canonical Input Sanitization (Pydantic v2)<br>**Step 3:** Tier 3 Search-Before-Add Check (`409` Conflict)<br>**Step 4:** Tier 1 ORM Persistence (`COLLATE NOCASE` + `creator_id` isolation)<br>**Step 5:** 6-Char Session Generation, 4s Polling Sync & Session Close (`SessionService`) | Sequential server-enforced pipeline backed by SQLAlchemy transactions and HTTP `no-store` anti-bfcache headers (`DEF-020`). |
+| **Outputs (O)** | • Signed HTTP-only cookie (`quiz_session`)<br>• Creator-Scoped Quiz & Question Catalog<br>• Collision-Free 6-Char Session PIN (`active` / `ended`)<br>• Live Leaderboard & SQC Accuracy Breakdown<br>• Poka-Yoke Delete/Close Modals (`_confirm_modal.html`) | Unified metrics across `/dashboard` & `/profile` (`get_instructor_stats` SSOT), live polling analytics (`DEF-015`). |
+| **Customers (C)**| • Participating Students (`SH-02`)<br>• Instructors (`SH-01`)<br>• Institution & QA Leads (`SH-03`, `SH-04`) | End users consuming reliable, duplicate-free classroom assessments and live metrics. |
 
 ### 3.3 Detailed Process Flow Diagram
 
 ```mermaid
 flowchart TD
-    Start(["Instructor Logs In"]) --> InputQuiz["Input Quiz Title & Description"]
-    InputQuiz --> Tier2{"Tier 2: Pre-Add Validation<br>(Empty / Whitespace Check)"}
+    Start(["Instructor Authenticates / Profile Verified"]) --> InputQuiz["Enter Quiz Title, Description & Mode\n(Assessment vs Learning)"]
+    InputQuiz --> Tier2{"Tier 2: Canonical Pre-Add\nCollapse Spaces & Empty Check"}
     
-    Tier2 -- "Fails (Empty)" --> Flash1["Flash Danger Alert<br>(Title cannot be empty)"] --> InputQuiz
-    Tier2 -- "Passes" --> Tier3{"Tier 3: Search-Before-Add<br>(Case-Insensitive Match?)"}
+    Tier2 -- "Fails (Empty)" --> Flash1["Flash Danger Alert\n(Title cannot be empty)"] --> InputQuiz
+    Tier2 -- "Passes" --> Tier3{"Tier 3: Search-Before-Add\n(COLLATE NOCASE Match?)"}
     
-    Tier3 -- "Duplicate Exists" --> Flash2["Flash Danger Alert<br>(Quiz already exists)"] --> InputQuiz
-    Tier3 -- "Unique Title" --> Tier1["Tier 1: Atomic DB Insert<br>(SQLAlchemy ORM + Unique Constraint)"]
+    Tier3 -- "Duplicate Exists" --> Flash2["Flash Danger Alert\n(HTTP 409 Conflict)"] --> InputQuiz
+    Tier3 -- "Unique Title" --> Tier1["Tier 1: Insert Quiz scoped to creator_id\n(SQLAlchemy ORM + UNIQUE Constraint)"]
     
     Tier1 --> AddQ["Add Questions (MCQ / TF / Short Answer)"]
-    AddQ --> ValQ{"Validate Options & Answer Key"}
-    ValQ -- "Valid" --> SaveQ["Persist Question & Update Points"]
+    AddQ --> ValQ{"Validate Options & Answer Key\n+ Unique Prompt per Quiz"}
+    ValQ -- "Valid" --> SaveQ["Persist Question & Update Counts"]
     
-    SaveQ --> LaunchSession["Click 'Launch Live Session'"]
-    LaunchSession --> GenCode["Generate 6-Char Session Code<br>(Guarded by UNIQUE constraint)"]
-    GenCode --> End(["Live Session Active on Dashboard"])
+    SaveQ --> LaunchSession["Click 'Launch Session'"]
+    LaunchSession --> GenCode["Generate 6-Char Session PIN\n(Omits 0, O, 1, I; UNIQUE enforced)"]
+    GenCode --> LiveSync["Monitor Live 4s Auto-Polling Analytics\n& End Session via Poka-Yoke Modal"]
 ```
 
 ---
 
-## 4. Lifecycle 2: Live Assessment Participation & Auto-Grading
+## 4. Lifecycle 2: Student Dual-Mode Participation & Auto-Grading
 
 ### 4.1 Process Boundaries
-- **Start Trigger:** Student navigates to `/join` and enters a 6-character session code.
-- **Stop Trigger:** Student submits answers and receives an immediate graded scorecard (`/session/{code}/results`).
+- **Start Trigger:** Student visits `/join` (zero login required) and submits Name, Roll Number, and 6-character PIN.
+- **Stop Trigger:** Student completes either Proctored **Assessment Mode** (batch submit) or Gamified **Learning Mode** (stepper + streaks + Spaced Second Chance) and receives their instant scorecard (`/session/{code}/results`).
 
 ### 4.2 SIPOC Matrix Table
 
 | Element | Component | Detailed Specifications & Criteria |
 | :--- | :--- | :--- |
-| **Suppliers (S)** | • Enrolled Students (`SH-02`)<br>• Active Session Engine (`SH-01`)<br>• University Enrollment Database (`SH-04`) | Authenticated or registered course candidates presenting official Student ID credentials. |
-| **Inputs (I)** | • 6-Character Session Code (e.g., `TQM101`)<br>• Student Full Name (`student_name`)<br>• University Roll Number (`student_identifier`)<br>• Answer Submissions (`q_{id}` form fields) | Case-insensitive normalized code, uppercase-normalized roll number string, form payloads. |
-| **Process (P)** | **Step 1:** Session Availability Check (`status == 'active'`)<br>**Step 2:** Participant Anti-Duplicate Join Guard (Tier 1 & 3)<br>**Step 3:** Answer-Omitted Assessment Delivery (`GET /take`)<br>**Step 4:** Double-Submit Interception (Poka-Yoke Tier 4)<br>**Step 5:** Automated Multi-Type Evaluation (Grading Engine)<br>**Step 6:** Scorecard Compilation & Analytics Aggregation | Fast transaction pipeline ($< 100\text{ ms}$ evaluation response time). |
-| **Outputs (O)** | • Participant Record (`id`, `session_id`, `joined_at`)<br>• Immutable Submissions Table (`points_awarded`)<br>• Instant Student Scorecard (`total_score`, `% score`)<br>• Teacher Analytics Summary (Accuracy rate per question) | Detailed breakdown showing points awarded per question, correct answers, and leaderboard rank. |
-| **Customers (C)**| • Individual Participating Student (`SH-02`)<br>• Course Instructor (`SH-01`)<br>• Academic Dept / Evaluators (`SH-03 / SH-04`) | Consumers of accurate, tamper-proof academic assessment metrics. |
-
-### 4.3 Detailed Assessment Flow Diagram
-
-```mermaid
-flowchart TD
-    SStart(["Student Visits /join"]) --> SInput["Enter Session Code, Name, Roll Number"]
-    SInput --> SCheckSess{"Is Session Code Valid<br>& Status == 'active'?"}
-    
-    SCheckSess -- "No / Ended" --> SAlert1["Flash Danger Alert<br>(Invalid or closed session)"] --> SInput
-    SCheckSess -- "Yes" --> SCheckPart{"Tier 1 & 3: Participant Check<br>(Roll Number Already Joined?)"}
-    
-    SCheckPart -- "Duplicate Found" --> SAlert2["Flash Danger Alert<br>(Roll Number already joined)"] --> SInput
-    SCheckPart -- "New Participant" --> SEnroll["Enroll Participant Record<br>(UNIQUE constraint enforced)"]
-    
-    SEnroll --> SRenderExam["Render Assessment Screen<br>(Answers OMITTED from DOM/Payload)"]
-    SRenderExam --> SFillAns["Student Fills Answers"]
-    SFillAns --> SSubmit["Click 'Submit Assessment'"]
-    
-    SSubmit --> SPoka{"Tier 4: Poka-Yoke<br>(Double-Submit Prevention)"}
-    SPoka -- "First Submit" --> SGrade["Automated Grading Engine<br>• MCQ: Exact Match<br>• T/F: Normalized Boolean<br>• Short Answer: Case/Whitespace Trim"]
-    SPoka -- "Duplicate Submit" --> SBlock["Reject Submission (HTTP 409)"]
-    
-    SGrade --> SPersistSub["Atomic Persistence of Submissions"]
-    SPersistSub --> SScorecard(["Instant Scorecard Displayed<br>& Leaderboard Updated"])
-```
+| **Suppliers (S)** | • Participating Students (`SH-02`)<br>• Active Session Engine (`M03`)<br>• Institutional Enrollment Roster (`SH-04`) | Ephemeral candidates presenting Roll Number / Student ID and valid active session code. |
+| **Inputs (I)** | • 6-Char Session PIN (`TQM101`)<br>• Student Name & Uppercased Roll No. (`student_identifier`)<br>• Assessment Answers (optional skips allowed) or Learning Mode Powerup Requests (`50:50`, `double_surge`, `second_chance`) | Normalized strings, validated participant IDs, single/batch answer payloads. |
+| **Process (P)** | **Step 1:** Active Room Check (`status == 'active'`; evicts if ended `DEF-016`)<br>**Step 2:** Duplicate Join Block + Sticky SSR Form (`DEF-014`)<br>**Step 3:** Answer-Key Omitted Delivery & Deterministic Option Shuffling<br>**Step 4:** Mode-Specific Execution:<br>&nbsp;&nbsp;• *Assessment Mode:* Poka-Yoke Confirm Modal + Batch Auto-Grading (`GradingService`)<br>&nbsp;&nbsp;• *Learning Mode:* Real-time feedback, 3-streak distinct powerups (`MAX=3`, `DEF-019`), 3-Q cooldown Second Chance (`UPDATE` in place)<br>**Step 5:** Instant Scorecard & Instructor Leaderboard Sync | Sub-$100\text{ ms}$ grading response with strictly 1 `Submission` row per `(participant_id, question_id)`. |
+| **Outputs (O)** | • Unique `Participant` record (with `game_state_json` in Learning Mode)<br>• Immutable `Submission` rows (`uq_participant_question`)<br>• Student Scorecard (Score, %, Peak Streak, Powerups Used, Review)<br>• Live Teacher Leaderboard & Question Accuracy Analytics | Deterministic, tamper-resistant evaluation metrics with 0 duplicate submissions. |
+| **Customers (C)**| • Participating Student (`SH-02`)<br>• Instructor (`SH-01`)<br>• Institution & QA Governance (`SH-03`, `SH-04`) | Direct consumers of fast, fair, error-proof educational evaluation. |
 
 ---
 
 ## 5. Critical-to-Quality (CTQ) Process Measures
 
-Linking the SIPOC process steps directly to the customer voices identified in `docs/voice-of-stakeholder.md`:
-
 | Process Step | Quality Characteristic | Target CTQ Metric | Verification Mechanism |
 | :--- | :--- | :---: | :--- |
-| **Session Code Generation** | Randomness & Non-Collision | $0\%$ Duplicate Codes | Relational `UNIQUE` constraint on `Session.session_code`. |
-| **Student Enrollment** | Participant Uniqueness | $0\%$ Duplicate Joins | Composite `UNIQUE(session_id, student_identifier)`. |
-| **Assessment Delivery** | Academic Integrity | $0\%$ Answer Exposure | Inspection of `GET /api/sessions/{code}/questions` payload. |
-| **Assessment Submission** | Non-Repudiation | Exactly 1 submission/student | Constraint on `Submission(participant_id, question_id)`. |
-| **Automated Grading** | Evaluation Accuracy | $100\%$ Grading Precision | Case-insensitive and whitespace-tolerant evaluator. |
-| **System Response** | Latency Performance | $< 200\text{ ms}$ Response Time | Verified via automated test execution (current test suite: 66 automated tests passing in ~25–40s). |
+| **Instructor Tenant Isolation** | Cross-Account Privacy & Security | $0$ Cross-Tenant Leaks & $0$ bfcache Leaks | `Quiz.creator_id` scoping + `Cache-Control: no-store` (`test_pages.py`) |
+| **Title & Prompt Canonicalization** | Case & Multi-Space Uniqueness | $0\%$ Duplicate Quizzes / Prompts | `" ".join(v.split())` + `COLLATE NOCASE` + HTTP `409` checks |
+| **Session Code & Lifecycle** | Uniqueness & Termination Guard | $0\%$ Code Collisions / Late Submits | `ix_sessions_session_code` + `status == 'active'` gate (`DEF-016`) |
+| **Student Enrollment** | Participant Uniqueness & Sticky UX | $0\%$ Duplicate Joins | `uq_session_participant` + sticky form preservation (`DEF-014`) |
+| **Assessment Delivery** | Answer-Key Security & Shuffling | $0\%$ Answer Exposure | `correct_answer` stripped + `get_shuffled_options` |
+| **Submission & Spaced Retry** | Single-Row Integrity & Powerup Cap | $1$ row / `(participant_id, question_id)`, $\le 3$ Powerups | `uq_participant_question` + in-place SQL `UPDATE` (`test_game_modes.py`) |
+| **Automated Grading** | Normalization & Skip Tolerance | $100\%$ Grading Accuracy | `strip().casefold()` + blank item `0` pt grading (`test_grading.py`) |
+| **System Verification** | Full QA Suite Pass Rate | **125 / 125 Checks Passing ($100\%$)** | **99 automated tests** (`pytest tests/ -v`) + **26 manual cases** |

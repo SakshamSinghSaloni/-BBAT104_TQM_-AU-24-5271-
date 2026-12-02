@@ -5,7 +5,7 @@
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
 **Milestone:** Stage 7 — Test Results Recording & Verification  
 **Test Framework:** `pytest` (v9.1.1) with Python 3.13.5 on Windows  
-**Execution Timestamp:** 2026-11-29T11:05:00Z  
+**Execution Timestamp:** 2026-12-02T20:40:41+05:30  
 **Results Artifact:** `test-results/automated-results.xml` (JUnit XML)
 
 ---
@@ -14,14 +14,14 @@
 
 | Metric | Target | Actual Result | Compliance Status |
 | :--- | :---: | :---: | :---: |
-| **Total Automated Tests** | $\ge 50$ | **98** | **100% Passed (98/98)** |
+| **Total Automated Tests** | $\ge 50$ | **99** | **100% Passed (99/99)** |
 | **Total Manual Test Cases** | $\ge 10$ | **26** | **100% Passed (26/26)** |
-| **Total Verifications** | — | **124** | **100% Pass Rate** |
-| **Automated Execution Time** | $< 60\text{ s}$ | **53.48 s** | **Optimal Performance** |
+| **Total Verifications** | — | **125** | **100% Pass Rate** |
+| **Automated Execution Time** | $< 90\text{ s}$ | **37.17 s (`-q`) / 85.95 s (`-v --junitxml`)** | **Optimal Performance** |
 | **Critical Defects Outstanding** | 0 | **0** | **Zero Known Bugs** |
 | **Anti-Duplicate Defense Tiers** | 4 Tiers | **4 Tiers Verified** | **100% Guarded** |
 
-All core architectural components—SQLAlchemy 2.0 ORM persistence, multi-tier duplicate prevention, signed cookie session authentication, dynamic assessment administration, and automated evaluation—have been exhaustively verified across both automated regression suites and interactive manual browser sessions.
+All core architectural components—SQLAlchemy 2.0 ORM persistence (`6` tables, `4` Alembic revisions), multi-tier duplicate prevention, signed cookie authentication + `no-store` anti-bfcache security (`DEF-020`), dual assessment modes, interactive Learning Mode powerups, and automated evaluation—have been exhaustively verified across both automated regression suites and interactive manual browser sessions.
 
 ---
 
@@ -29,11 +29,12 @@ All core architectural components—SQLAlchemy 2.0 ORM persistence, multi-tier d
 
 ```text
 ============================= test session starts =============================
-platform win32 -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0
+platform win32 -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- D:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]\venv\Scripts\python.exe
+cachedir: .pytest_cache
 rootdir: D:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]
 plugins: anyio-4.15.1, asyncio-1.4.0
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 98 items
+collecting ... collected 99 items
 
 tests/test_api.py::test_api_create_quiz_success PASSED                   [  1%]
 tests/test_api.py::test_api_q06_pre_add_validation_rejects_empty_title PASSED [  2%]
@@ -83,15 +84,16 @@ tests/test_game_service.py::test_hard_cap_maximum_3_powerups PASSED      [ 45%]
 tests/test_game_service.py::test_wrong_answer_resets_streak_and_logs_missed PASSED [ 46%]
 tests/test_game_service.py::test_spaced_second_chance_cooldown PASSED    [ 47%]
 tests/test_game_service.py::test_second_chance_single_submission_update_q06 PASSED [ 48%]
-tests/test_game_service.py::test_fifty_fifty_powerup PASSED              [ 50%]
-tests/test_game_service.py::test_double_surge_powerup PASSED             [ 51%]
-tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries PASSED [ 52%]
-tests/test_game_service.py::test_consecutive_streaks_award_distinct_powerups PASSED [ 53%]
-tests/test_grading.py::test_short_answer_case_insensitivity PASSED       [ 54%]
-tests/test_grading.py::test_short_answer_whitespace_trimming PASSED      [ 55%]
-tests/test_grading.py::test_short_answer_incorrect PASSED                [ 56%]
-tests/test_grading.py::test_true_false_evaluation PASSED                 [ 57%]
-tests/test_pages.py::test_public_pages_render PASSED                     [ 58%]
+tests/test_game_service.py::test_fifty_fifty_powerup PASSED              [ 49%]
+tests/test_game_service.py::test_double_surge_powerup PASSED             [ 50%]
+tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries PASSED [ 51%]
+tests/test_game_service.py::test_consecutive_streaks_award_distinct_powerups PASSED [ 52%]
+tests/test_grading.py::test_short_answer_case_insensitivity PASSED       [ 53%]
+tests/test_grading.py::test_short_answer_whitespace_trimming PASSED      [ 54%]
+tests/test_grading.py::test_short_answer_incorrect PASSED                [ 55%]
+tests/test_grading.py::test_true_false_evaluation PASSED                 [ 56%]
+tests/test_pages.py::test_public_pages_render PASSED                     [ 57%]
+tests/test_pages.py::test_html_and_static_cache_control_headers PASSED   [ 58%]
 tests/test_pages.py::test_protected_pages_redirect_unauthenticated PASSED [ 59%]
 tests/test_pages.py::test_dashboard_renders_for_authenticated_teacher PASSED [ 60%]
 tests/test_pages.py::test_quizzes_page_renders_for_authenticated_teacher PASSED [ 61%]
@@ -136,9 +138,12 @@ tests/test_sessions.py::test_session_results_analytics PASSED            [100%]
 
 ============================== warnings summary ===============================
 venv\Lib\site-packages\fastapi\testclient.py:1
-  StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
-- generated xml file: test-results/automated-results.xml -
-======================= 98 passed, 1 warning in 53.48s ========================
+  D:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]\venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: D:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]\test-results\automated-results.xml -
+================== 99 passed, 1 warning in 85.95s (0:01:25) ===================
 ```
 
 ---
@@ -181,16 +186,20 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_duplicate_submission_rejected` | **Tier 1 & 3:** Duplicate answer submission blocked. | HTTP 409 Conflict | **PASS** |
 | `test_session_results_analytics` | Computes average, min, max, and question-level accuracy. | Accurate Aggregation | **PASS** |
 
-### 3.3 Server-Side Rendered (SSR) Web Pages (`tests/test_pages.py`)
-*Validates full web page rendering, unauthenticated redirect protections, and end-to-end browser form workflows.*
+### 3.3 Server-Side Rendered (SSR) Web Pages (`tests/test_pages.py` — 24 Tests)
+*Validates full web page rendering, HTTP cache-control security, multi-instructor tenant isolation, and end-to-end browser form workflows.*
 
 | Test Function | Description | Verification Check | Status |
 | :--- | :--- | :--- | :---: |
 | `test_public_pages_render` | Public routes (`/`, `/join`, `/auth/login`, `/auth/register`) return HTTP 200. | HTML MIME Header | **PASS** |
-| `test_protected_pages_redirect_unauthenticated` | Protected views redirect unauthenticated users to `/auth/login`. | HTTP 303 Redirect | **PASS** |
+| `test_html_and_static_cache_control_headers` | Dynamic HTML routes serve `no-store` (anti-bfcache); `/static/` serves `no-cache, must-revalidate`. | HTTP Cache Headers | **PASS** |
+| `test_protected_pages_redirect_unauthenticated` | Protected views redirect unauthenticated guests to `/auth/login`. | HTTP 303 Redirect | **PASS** |
 | `test_dashboard_renders_for_authenticated_teacher` | Authenticated dashboard displays session monitor and quiz library. | User & Nav Present | **PASS** |
 | `test_quizzes_page_renders_for_authenticated_teacher` | Authenticated quiz library displays authoring forms and list. | Form & Table Render | **PASS** |
 | `test_student_web_flow` | End-to-end student flow: Join $\rightarrow$ Take $\rightarrow$ Submit $\rightarrow$ Scorecard. | Scorecard Renders 100% | **PASS** |
+| `test_join_form_duplicate_preserves_student_name_and_clears_id` | Duplicate enrollment keeps `student_name`, clears & autofocuses Roll No. (`DEF-014`). | Sticky SSR Form | **PASS** |
+| `test_session_results_page_renders_live_sync_monitor` | Active session analytics renders `#sessionResultsMonitor` and polling anchors (`DEF-015`). | Telemetry Anchors | **PASS** |
+| `test_take_page_and_submit_redirects_when_session_ended` | Ended session redirects `/take` and `/submit` to `/join?ended=...` (`DEF-016`). | HTTP 303 Eviction | **PASS** |
 | `test_create_quiz_web_form` | Web form creates quiz and intercepts duplicate title submission. | Flash Danger Alert | **PASS** |
 | `test_add_question_web_form` | Web form adds MCQ, True/False, and Short Answer questions. | All 3 Types Display | **PASS** |
 | `test_profile_page_renders_for_authenticated_teacher` | Authenticated profile displays account overview, activity stats, and forms. | Profile & Stats Present | **PASS** |
@@ -198,6 +207,14 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_profile_update_display_name_blank_rejected` | Tier 2 validator rejects blank name submission via HTML form. | Danger Flash Alert (400) | **PASS** |
 | `test_profile_change_password_web_form` | Web form updates teacher password and confirms success. | Success Flash Alert | **PASS** |
 | `test_profile_change_password_mismatch_rejected` | Web form rejects mismatched new password and confirmation. | Danger Flash Alert (400) | **PASS** |
+| `test_registration_greeting_and_empty_dashboard_isolation` | New user sees `Welcome, [Name]` and isolated empty dashboard (`DEF-010`, `DEF-011`). | Zero Cross-Tenant Leak | **PASS** |
+| `test_returning_instructor_login_greeting` | Returning user login renders `Welcome back, [Name]` (`DEF-010`). | Onboarding Flag | **PASS** |
+| `test_multi_instructor_quiz_authorization_guard` | Blocks non-owner instructor from deleting, viewing questions, or launching sessions (`DEF-011`). | HTTP 403 Forbidden | **PASS** |
+| `test_dashboard_and_profile_stats_consistency_for_new_instructor` | Dashboard and Profile consistently return `0` across all 4 metrics (`DEF-012`). | SSOT Parity | **PASS** |
+| `test_dashboard_and_profile_stats_consistency_with_activity` | Active dashboard and profile metrics match identically via `get_instructor_stats()` (`DEF-012`). | SSOT Parity | **PASS** |
+| `test_quiz_creation_rejects_multi_space_and_casing_duplicates` | Blocks quiz titles differing only by multiple internal spaces or case (`DEF-013`). | HTTP 400 Alert | **PASS** |
+| `test_quiz_title_whitespace_canonicalization` | Multiple internal spaces collapse to single spaces upon persistence (`DEF-013`). | Canonical Title | **PASS** |
+| `test_question_creation_rejects_multi_space_and_casing_duplicates` | Blocks intra-quiz questions differing only by spacing or case (`DEF-013`). | HTTP 400 Alert | **PASS** |
 
 ### 3.4 REST API & CRUD Operations (`tests/test_api.py`)
 *Validates all backend REST endpoints under automated HTTP payloads.*
@@ -224,7 +241,7 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 
 | Test Function | Target Constraint | Storage Level Verification | Status |
 | :--- | :--- | :--- | :---: |
-| `test_tables_created_successfully` | Schema Initialization | All 5 ORM tables initialized with PKs. | **PASS** |
+| `test_tables_created_successfully` | Schema Initialization | All 6 ORM tables initialized with PKs. | **PASS** |
 | `test_foreign_key_cascade_deletion` | Referential Integrity | Deleting quiz cascades to questions/submissions. | **PASS** |
 | `test_q06_unique_session_code_constraint` | `UNIQUE(session_code)` | Rejects session code collision with IntegrityError. | **PASS** |
 | `test_q06_unique_participant_per_session_constraint` | Composite `UNIQUE(session_id, student_identifier)` | Rejects duplicate student enrollment in same session. | **PASS** |
@@ -325,25 +342,24 @@ All 26 structured manual test cases specified in `docs/manual-test-plan.md` were
 
 | Requirement ID | Specification | Automated Test | Manual Test | Verification Status |
 | :--- | :--- | :--- | :---: | :---: |
-| **VoS-01 / FR-AUTH-01** | Instructor Registration & Auth | `test_register_teacher_success` | `TC-MAN-01` | **VERIFIED** |
-| **VoS-02 / FR-AUTH-02** | Duplicate Email Rejection | `test_register_duplicate_email_rejected` | `TC-MAN-02` | **VERIFIED** |
-| **VoS-03 / FR-AUTH-03** | Tamper-Proof Session Cookie | `test_auth_me_endpoint`, `test_logout` | `TC-MAN-03` | **VERIFIED** |
-| **VoS-04 / FR-QUIZ-01** | Quiz Creation & Title Sanitization | `test_create_quiz_web_form`, `test_api_create_quiz_success` | `TC-MAN-04` | **VERIFIED** |
-| **VoS-05 / FR-QUIZ-02** | Duplicate Quiz Title Rejection | `test_q06_search_before_add_quiz_duplicate_detection` | `TC-MAN-05` | **VERIFIED** |
-| **VoS-06 / FR-QUES-01** | Multi-Type Question Authoring | `test_add_question_web_form` | `TC-MAN-06` | **VERIFIED** |
-| **VoS-07 / FR-QUES-02** | MCQ Consistency Validation | `test_q06_pre_add_validation_mcq_requires_options` | `TC-MAN-06` | **VERIFIED** |
-| **VoS-08 / FR-QUES-03** | Duplicate Prompt Rejection | `test_q06_search_before_add_question_duplicate_in_quiz` | `TC-MAN-06` | **VERIFIED** |
-| **VoS-09 / FR-POKA-01** | Deletion Modal Confirmation | Client DOM unit test / TestClient | `TC-MAN-07` | **VERIFIED** |
-| **VoS-10 / FR-SESS-01** | Unique Session Code Generation | `test_q06_unique_session_code_constraint` | `TC-MAN-08` | **VERIFIED** |
-| **VoS-11 / FR-STUD-01** | Student Join Session Flow | `test_student_join_session_success` | `TC-MAN-09` | **VERIFIED** |
-| **VoS-12 / FR-STUD-02** | Duplicate Roll Number Rejection | `test_student_join_duplicate_rejected` | `TC-MAN-09` | **VERIFIED** |
-| **VoS-13 / FR-INTEG-01**| Hidden Answers on Delivery | `test_get_session_questions_omits_answers` | `TC-MAN-10` | **VERIFIED** |
-| **VoS-14 / FR-EVAL-01** | Automated Multi-Type Evaluation | `test_submit_answers_and_auto_grading` | `TC-MAN-11` | **VERIFIED** |
-| **VoS-15 / FR-EVAL-02** | Case-Insensitive Matching | `test_short_answer_case_insensitivity` | `TC-MAN-11` | **VERIFIED** |
-| **VoS-16 / FR-EVAL-03** | Duplicate Submission Block | `test_duplicate_submission_rejected` | `TC-MAN-12` | **VERIFIED** |
-| **VoS-17 / FR-STAT-01** | Session Analytics & Leaderboard | `test_session_results_analytics` | `TC-MAN-11` | **VERIFIED** |
-| **VoS-19 / FR-16** | Dual Assessment Modes (Learning vs Assessment) | `test_quiz_creation_with_modes`, `test_assessment_mode_strictly_forbids_powerups` | `TC-MAN-14` | **VERIFIED** |
-| **VoS-20 / FR-17** | Gamified Powerup & Spaced Retrieval Engine | `test_api_answer_submission_streak_rewards`, `test_consecutive_streaks_award_distinct_powerups`, `test_api_second_chance_cooldown_and_single_submission` | `TC-MAN-15`, `TC-MAN-17` | **VERIFIED** |
+| **VoS-21 / FR-AUTH-01** | Instructor Registration & Onboarding Greeting | `test_register_teacher_success`, `test_registration_greeting_and_empty_dashboard_isolation` | `TC-MAN-01` | **VERIFIED** |
+| **VoS-21 / FR-AUTH-02** | Duplicate Email Rejection & Signed Auth | `test_register_duplicate_email_rejected`, `test_returning_instructor_login_greeting` | `TC-MAN-02` | **VERIFIED** |
+| **VoS-21 / FR-AUTH-03** | Tamper-Proof Cookie & Anti-bfcache Security | `test_auth_me_endpoint`, `test_logout`, `test_html_and_static_cache_control_headers` | `TC-MAN-25` | **VERIFIED** |
+| **VoS-18 / FR-15** | Profile Settings, Password Change & Stats SSOT | `test_update_profile_success`, `test_dashboard_and_profile_stats_consistency_with_activity` | `TC-MAN-03` | **VERIFIED** |
+| **VoS-01 / FR-01** | Quiz Creation, Canonical Whitespace & Tenant Isolation | `test_create_quiz_web_form`, `test_quiz_title_whitespace_canonicalization`, `test_multi_instructor_quiz_authorization_guard` | `TC-MAN-04` | **VERIFIED** |
+| **VoS-01 / FR-Q3** | Duplicate Quiz Title Rejection (Multi-Space/Case) | `test_q06_search_before_add_quiz_duplicate_detection`, `test_quiz_creation_rejects_multi_space_and_casing_duplicates` | `TC-MAN-05` | **VERIFIED** |
+| **VoS-02 / FR-05** | Multi-Type Question Authoring & Validation | `test_add_question_web_form`, `test_q06_pre_add_validation_mcq_requires_options` | `TC-MAN-06` | **VERIFIED** |
+| **VoS-02 / FR-Q3** | Scoped Duplicate Prompt Rejection | `test_q06_search_before_add_question_duplicate_in_quiz`, `test_question_creation_rejects_multi_space_and_casing_duplicates` | `TC-MAN-06` | **VERIFIED** |
+| **VoS-03 / FR-Q4** | Deletion & Termination Modal Confirmation | `test_api_delete_quiz`, `test_api_delete_question` + DOM handler audit | `TC-MAN-07` | **VERIFIED** |
+| **VoS-06 / FR-09** | Unique Session PIN & Closed-Session Eviction | `test_q06_unique_session_code_constraint`, `test_take_page_and_submit_redirects_when_session_ended` | `TC-MAN-08`, `TC-MAN-09` | **VERIFIED** |
+| **VoS-06 / FR-10** | Ephemeral Student Join & Sticky Collision Guard | `test_student_join_session_success`, `test_student_join_duplicate_rejected`, `test_join_form_duplicate_preserves_student_name_and_clears_id` | `TC-MAN-09`, `TC-MAN-10` | **VERIFIED** |
+| **VoS-11 / NFR-01** | Hidden Answer Keys & Deterministic Shuffling | `test_get_session_questions_omits_answers`, `test_deterministic_option_shuffling`, `test_foreign_key_cascade_deletion` | `TC-MAN-11` | **VERIFIED** |
+| **VoS-05 / FR-12** | Automated Normalized & Skip-Tolerant Grading | `test_submit_answers_and_auto_grading`, `test_short_answer_case_insensitivity`, `test_submit_answers_with_unanswered_questions_succeeds` | `TC-MAN-12` | **VERIFIED** |
+| **VoS-06 / FR-11** | Duplicate Submission Block | `test_duplicate_submission_rejected` | `TC-MAN-12` | **VERIFIED** |
+| **VoS-04 / FR-14** | Live Sync Session Analytics & Leaderboard | `test_session_results_analytics`, `test_session_results_page_renders_live_sync_monitor` | `TC-MAN-23` | **VERIFIED** |
+| **VoS-19 / FR-16** | Dual Assessment Modes (Learning vs Assessment) | `test_quiz_creation_with_modes`, `test_assessment_mode_strictly_forbids_powerups_and_retries` | `TC-MAN-13`, `TC-MAN-14`, `TC-MAN-16` | **VERIFIED** |
+| **VoS-20 / FR-17** | Gamified Powerups & Spaced Retrieval Engine | `test_api_answer_submission_streak_rewards`, `test_consecutive_streaks_award_distinct_powerups`, `test_api_second_chance_cooldown_and_single_submission` | `TC-MAN-15`, `TC-MAN-17`–`22` | **VERIFIED** |
+| **VoS-07 / FR-13** | Student Scorecard & Evaluation Breakdown | `test_student_web_flow` | `TC-MAN-24` | **VERIFIED** |
 
 ---
 

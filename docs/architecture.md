@@ -1,51 +1,52 @@
 # System Architecture
 
-**Project:** Online Quiz System — Q06: Reduce Duplicate Entries  
-**Version:** 2.0 | **Date:** 2026-11-16  
-**Stack:** FastAPI + Jinja2 Web Server | SQLAlchemy 2.0 ORM | PostgreSQL / SQLite  
+**Project:** Online Quiz System (**QuizzUp**) — Q06: Reduce Duplicate Entries  
+**Version:** 3.0 (Dual Assessment Modes, Learning Engine, Tenant Isolation & Security Hardening)  
+**Date:** 2026-12-02  
+**Stack:** FastAPI + Jinja2 SSR + Vanilla JS (CSP Level 3) | SQLAlchemy 2.0 ORM | PostgreSQL / SQLite  
 
 ---
 
 ## 1. Architecture Overview
 
-The Online Quiz System is built as a **unified server-rendered web application** with an integrated REST API. It eliminates external desktop dependencies, enabling instructors and students to interact seamlessly via standard web browsers.
+The Online Quiz System (**QuizzUp**) is engineered as a **unified server-rendered web application** paired with a REST JSON API. It delivers zero-install classroom accessibility for instructors and students while enforcing strict 3-tier separation of concerns, tenant ownership scoping, and the **4-Tier Q06 Anti-Duplicate Defense Architecture**.
 
 ```mermaid
 flowchart TD
-    subgraph Clients["Web Clients (Browser)"]
-        TC["🧑‍🏫 Instructor\n(/dashboard, /quizzes, /sessions)"]
-        SC["🧑‍🎓 Student\n(/join, /session/{code}/take)"]
+    subgraph Clients["Web Clients (Browser — QuizzUp UI)"]
+        TC["🧑‍🏫 Instructor\n(/dashboard, /quizzes, /sessions, /profile)"]
+        SC["🧑‍🎓 Student\n(/join, /session/{code}/take, /results)"]
     end
 
     subgraph AppServer["Unified Application Server (FastAPI + Uvicorn)"]
         direction TB
-        ROUTER["Router & Web Pages Layer\n(FastAPI + Jinja2 Templates)"]
-        MW["Security & Session Middleware\n(itsdangerous, bcrypt)"]
-        SVC["Service Layer\n(QuizService, QuestionService,\nSessionService, GradingService)"]
-        REPO["Repository Layer\n(SQLAlchemy 2.0 ORM)"]
+        MW["HTTP Cache-Control & Auth Middleware\n(no-store HTML anti-bfcache, signed cookie, bcrypt)"]
+        ROUTER["Web SSR & REST API Layers\n(frontend/routes/* & backend/api/*)"]
+        SVC["Domain Service Layer\n(AuthService, QuizService, QuestionService,\nSessionService, GradingService, GameService)"]
+        REPO["Repository Layer\n(SQLAlchemy 2.0 ORM Queries)"]
     end
 
     subgraph Persistence["Persistence & Relational Integrity"]
-        DB[("Database Engine\nPostgreSQL (Production)\nSQLite (Dev/Test)")]
-        ALEMBIC["Alembic Migration Engine\n(Versioned DDL)"]
+        DB[("Database Engine\nPostgreSQL (Production)\nSQLite WAL (Dev/Test)")]
+        ALEMBIC["Alembic Migration Engine\n(4 Versioned DDL Revisions)"]
     end
 
-    TC -->|"HTTP / HTTPS\n(Session Cookie)"| ROUTER
-    SC -->|"HTTP / HTTPS\n(Ephemeral Session Code)"| ROUTER
+    TC -->|"HTTP / HTTPS\n(Signed Session Cookie)"| MW
+    SC -->|"HTTP / HTTPS\n(Ephemeral PIN / AJAX Fetch)"| MW
 
-    ROUTER --> MW
-    MW --> SVC
+    MW --> ROUTER
+    ROUTER --> SVC
     SVC --> REPO
     REPO --> DB
-    ALEMBIC -.->|"Auto-migrations"| DB
+    ALEMBIC -.->|"alembic upgrade head"| DB
 
-    style TC fill:#2563eb,color:#fff
-    style SC fill:#16a34a,color:#fff
+    style TC fill:#6d28d9,color:#fff
+    style SC fill:#06b6d4,color:#fff
     style ROUTER fill:#0284c7,color:#fff
     style MW fill:#d97706,color:#fff
-    style SVC fill:#9333ea,color:#fff
+    style SVC fill:#7c3aed,color:#fff
     style REPO fill:#dc2626,color:#fff
-    style DB fill:#475569,color:#fff
+    style DB fill:#334155,color:#fff
 ```
 
 ---
@@ -54,34 +55,41 @@ flowchart TD
 
 ### 2.1 Web Presentation & Routing Layer (`frontend/`)
 - **Jinja2 Server-Side Templates (`frontend/templates/`):**
-  - Modular templates with base layout (`base.html`), navigation, flash notifications (`_flash.html`), and modal components.
-  - Dedicated views for Instructor Dashboard, Quiz Library, Question Editor, and Live Analytics.
-  - Dedicated student workflows for Session Entry (`/join`), Assessment Taking (`/session/{code}/take`), and Graded Results (`/session/{code}/results`).
-- **Static Assets (`frontend/static/`):**
-  - Responsive modern CSS (`style.css`) with CSS custom properties.
-  - JavaScript client runtime (`app.js`) handling Q06 Poka-Yoke confirmation dialogs, double-click submission prevention, and dynamic question option controls.
+  - Base layout (`base.html`) featuring the **QuizzUp** vector logo (`logo.svg`, `favicon.svg`), responsive navbar, flash alerts (`partials/_flash.html`), and Poka-Yoke confirmation modal (`partials/_confirm_modal.html`).
+  - **Instructor Views:** Login/Registration (`auth/`), Onboarding & KPI Dashboard (`dashboard.html`), Quiz Library with Dual Mode radio selector (`quizzes/list.html`), Multi-type Question Editor (`quizzes/questions.html`), Live Session Analytics & Auto-Polling Leaderboard (`sessions/results.html`), and Instructor Profile with 2×2 impact subgrid & progressive-disclosure AJAX forms (`profile.html`).
+  - **Student Views:** Zero-login Sticky Join Form (`student/join.html`), Dual-Mode Quiz Runner (`student/take.html` supporting both batch Proctored Assessment Mode and interactive Learning Mode stepper/powerup dock), and Itemized Scorecard (`student/results.html`).
+- **Static Assets & CSP Level 3 Compliance (`frontend/static/`):**
+  - Deep Purple & Cyan EdTech stylesheet (`css/style.css?v=2.0.10`) with CSS custom properties, mobile/tablet responsive breakpoints, and accessible contrast ratios.
+  - Unified Vanilla JS controller (`js/app.js?v=2.0.7`) containing 100% of DOM behavior (zero inline `onclick`/scripts): Poka-Yoke modals, double-submit button lock, dynamic question-type validator switcher, AJAX profile/password forms, interactive Learning Mode state machine + Web Audio API tone synthesizer, and 4s visibility-aware live session polling (`initSessionResultsMonitor`).
 
-### 2.2 Security & Authentication Layer (`backend/middleware/auth.py`)
-- **Hybrid Security Model:**
-  - Instructors authenticate via email and bcrypt-hashed password; identity is preserved via tamper-proof signed session cookies (`itsdangerous.URLSafeTimedSerializer`).
-  - Students enter sessions ephemerally using their Student Identifier (Roll Number) and a 6-character session code; validated against duplicate entry constraints without account friction.
+### 2.2 Middleware, Cache-Control & Hybrid Security (`backend/main.py` & `backend/middleware/auth.py`)
+- **Hybrid Security Model (`ADR-004`):**
+  - Instructors register and log in via email and salted native `bcrypt` password hashing; authenticated identity is stored in tamper-proof HTTP-only cookies signed via `itsdangerous.URLSafeTimedSerializer`.
+  - Multi-instructor tenant ownership is enforced (`Quiz.creator_id`), blocking unauthorized access (`HTTP 403`) across dashboard, quizzes, questions, and sessions (`DEF-011`).
+  - Students enter sessions ephemerally via Name, uppercased Roll Number (`student_identifier`), and 6-character PIN without account creation friction.
+- **Automated Cache-Control Middleware (`DEF-009` & `DEF-020`):**
+  - `/static/*` responses return `Cache-Control: no-cache, must-revalidate` so frontend asset updates take effect immediately.
+  - All dynamic HTML SSR responses return `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` and `Pragma: no-cache`, preventing browser Back-Forward Cache (bfcache) from leaking prior authenticated views after `/auth/logout`.
 
 ### 2.3 Domain Service Layer (`backend/services/`)
-- **`QuizService`:** Handles quiz business logic, whitespace sanitization, and Search-Before-Add validation.
-- **`QuestionService`:** Manages questions, options JSON serialization, and unique question prompts within a quiz.
-- **`SessionService`:** Governs session lifecycle, collision-free code generation, student join validations, answer processing, and aggregated score analytics.
-- **`GradingService`:** Deterministic auto-grading supporting MCQ exact matches, case-insensitive and whitespace-trimmed true/false and short answer evaluations.
+- **`AuthService`:** Manages registration, bcrypt credential authentication, onboarding `login_count` tracking, display name updates, and password changes without leaking cross-domain queries (`DEF-012`).
+- **`QuizService`:** Enforces canonical multi-whitespace sanitization, Search-Before-Add uniqueness, `assessment`/`learning` mode persistence, and `creator_id` scoping.
+- **`QuestionService`:** Manages MCQ (2–6 options JSON), True/False, and Short Answer items, verifying answer-in-options integrity and per-quiz unique question text.
+- **`SessionService`:** Generates collision-free 6-character codes (omitting ambiguous `0, O, 1, I`), enforces `status == 'active'` lifecycle locks (`DEF-016`), strips `correct_answer` from student payloads, executes batch grading, aggregates session leaderboards/question stats, and computes unified instructor KPIs (`get_instructor_stats()` SSOT).
+- **`GradingService`:** Performs whitespace-trimmed, case-insensitive (`strip().casefold()`) auto-grading across question types, cleanly grading unattempted items as `0` pts (`DEF-017`).
+- **`GameService`:** Powers **Dual Assessment Modes** — deterministic per-participant option shuffling (`get_shuffled_options`), Learning Mode 3-streak powerup rewards (`MAX_POWERUPS = 3`, draw-without-replacement across `fifty_fifty`, `double_surge`, `second_chance` per `DEF-019`), Spaced Retrieval 3-question cooldown + Final Redemption Round, HTTP `403` enforcement against powerups in Assessment Mode, and in-place SQL `UPDATE` on existing `Submission` rows (`uq_participant_question`).
 
 ### 2.4 Data Access & Persistence Layer (`backend/repositories/` & `backend/database.py`)
-- **SQLAlchemy 2.0 ORM:** Modern declarative models (`backend/db_models.py`) with explicit foreign key cascading (`ondelete="CASCADE"`) and session boundaries.
-- **Engine Interoperability:** Automatically operates on PostgreSQL in production via `psycopg2-binary` or SQLite in local test environments with `PRAGMA foreign_keys = ON` connection listeners.
-- **Alembic:** Reversible, versioned database schema migration scripts (`alembic/versions/`).
+- **SQLAlchemy 2.0 ORM:** Six declarative entities (`User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission`) in `backend/db_models.py` with `COLLATE NOCASE` unique titles/prompts (`DEF-013`) and foreign key cascading (`ON DELETE CASCADE` / `SET NULL`).
+- **Engine Interoperability:** Configured for PostgreSQL in production (`DATABASE_URL`) or SQLite in local dev/test with `PRAGMA foreign_keys = ON`, WAL journaling, and thread-check compatibility (`DEF-001`).
+- **Alembic Migrations:** Four versioned DDL scripts tracked under `alembic/versions/`.
+- **Health Observability:** `GET /health` and `GET /api/health` return JSON readiness status.
 
 ---
 
 ## 3. Data Flow Diagrams
 
-### 3.1 Quiz Creation Flow (Q06 Protected)
+### 3.1 Quiz Creation Flow (Q06 & Canonical Ingress Protected)
 
 ```mermaid
 sequenceDiagram
@@ -91,11 +99,11 @@ sequenceDiagram
     participant Rep as QuizRepository
     participant D as Database
 
-    T->>R: POST /quizzes {title, description}
-    R->>S: create_quiz(QuizCreate)
-    S->>S: Pre-Add Validation (Trim whitespace, check non-empty)
-    S->>Rep: find_by_title(title)
-    Rep->>D: SELECT WHERE title = :title
+    T->>R: POST /quizzes {title, description, mode}
+    R->>S: create_quiz(QuizCreate, creator_id)
+    S->>S: Tier 2 Validation (Collapse whitespace, check non-empty)
+    S->>Rep: find_by_title(canonical_title)
+    Rep->>D: SELECT WHERE lower(title) = lower(:clean)
     alt Title Exists (Search Before Add)
         D-->>Rep: Found record
         Rep-->>S: Record
@@ -103,16 +111,16 @@ sequenceDiagram
         R-->>T: Re-render with Error Banner
     else Title Unique
         D-->>Rep: None
-        S->>Rep: create(title, description)
-        Rep->>D: INSERT INTO quizzes
+        S->>Rep: create(title, description, mode, creator_id)
+        Rep->>D: INSERT INTO quizzes (COLLATE NOCASE UNIQUE)
         D-->>Rep: Success
         Rep-->>S: Quiz entity
-        S-->>R: 201 Created / Redirect
-        R-->>T: 303 Redirect to /quizzes
+        S-->>R: 201 Created / 303 Redirect
+        R-->>T: Redirect to /quizzes
     end
 ```
 
-### 3.2 Student Session Entry Flow (Q06 Protected)
+### 3.2 Student Session Entry & Lifecycle Flow (Q06 Protected)
 
 ```mermaid
 sequenceDiagram
@@ -125,22 +133,22 @@ sequenceDiagram
     St->>R: POST /join {session_code, name, student_id}
     R->>S: join_session(code, name, student_id)
     S->>Rep: get_session_by_code(code)
-    alt Session Inactive / Missing
-        S-->>R: HTTP 400 Bad Request
-        R-->>St: Flash "Session not active"
+    alt Session Ended or Missing
+        S-->>R: HTTP 400 / 404
+        R-->>St: Flash Warning / Danger Alert
     else Session Active
-        S->>Rep: get_participant(session_id, student_id)
+        S->>Rep: get_participant(session_id, clean_upper_id)
         alt Roll Number Already Joined (Search Before Add)
             Rep-->>S: Found participant
             S-->>R: HTTP 409 Conflict
-            R-->>St: Flash "Roll Number already joined"
+            R-->>St: Re-render /join preserving name, clearing & autofocusing Roll No.
         else New Participant
             S->>Rep: create_participant(session_id, name, student_id)
-            Rep->>D: INSERT INTO participants (UNIQUE checked)
+            Rep->>D: INSERT INTO participants (uq_session_participant checked)
             D-->>Rep: Success
             Rep-->>S: Participant record
-            S-->>R: Redirect URL
-            R-->>St: 303 Redirect to /session/{code}/take
+            S-->>R: 303 Redirect
+            R-->>St: Redirect to /session/{code}/take?participant_id={id}
         end
     end
 ```
@@ -151,7 +159,7 @@ sequenceDiagram
 
 | Tier | Quality Defense Layer | Architectural Implementation |
 |------|-----------------------|------------------------------|
-| **Tier 1 (Storage)** | Relational Integrity | Unique constraints `ix_quizzes_title`, `ix_users_email`, `ix_sessions_session_code`, `uq_quiz_question_text`, `uq_session_participant`, `uq_participant_question`. |
-| **Tier 2 (Pre-Add)** | Input Sanitization | Pydantic model validators + HTML5 input attributes strip whitespace and enforce bounds. |
-| **Tier 3 (Service)** | Search-Before-Add | Explicit pre-insert query checks in `AuthService`, `QuizService`, and `SessionService` returning HTTP 409 early. |
-| **Tier 4 (Poka-Yoke)** | User Interface Guard | Client-side modal dialogs (`_confirm_modal.html`) and rapid double-submit button disabling. |
+| **Tier 1 (Storage)** | Relational Integrity | Unique & composite constraints `ix_quizzes_title` (`COLLATE NOCASE`), `ix_users_email`, `ix_sessions_session_code`, `uq_quiz_question_text` (`COLLATE NOCASE`), `uq_session_participant`, `uq_participant_question`. Second Chance updates `Submission` in place (zero duplicate rows). |
+| **Tier 2 (Pre-Add)** | Input Sanitization | Pydantic validators (`backend/models.py`) collapse internal multi-whitespace (`" ".join(v.split())`), trim bounds, and enforce MCQ answer consistency. |
+| **Tier 3 (Service)** | Search-Before-Add | Canonical pre-insert checks in `AuthService`, `QuizService`, `QuestionService`, and `SessionService` returning HTTP `409` early, plus `Session.status == 'active'` guards (`DEF-016`). |
+| **Tier 4 (Poka-Yoke)** | User Interface Guard | Confirmation modals (`_confirm_modal.html`), double-submit button lock, sticky join error recovery (`DEF-014`), and 3-question cognitive cooldown on Learning Mode retries. |

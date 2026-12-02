@@ -5,14 +5,14 @@
 **Quality Goal:** **Q06 — Reduce Duplicate Entries ($D = 0$)**  
 **Benchmark:** Wayground (formerly Quizizz) — Reliability & Robustness Baseline  
 **Standard Compliance:** ISO/IEC/IEEE 29119 (Software Testing) & AIAG/VDA FMEA  
-**Document Version:** 2.2 (Production Sign-Off) | **Date:** 2026-11-29  
+**Document Version:** 2.3 (Production Sign-Off) | **Date:** 2026-12-02  
 
 ---
 
 ## 1. Executive Summary & Test Strategy
 
 ### 1.1 Objectives
-While our automated testing harness (98 automated tests across Unit, Service, Repository, and API layers) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for human verification of:
+While our automated testing harness (**99 automated tests** across 9 Unit, Service, Repository, Game Engine, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for human verification of:
 1. **Interactive Client Experiences:** Real-time feedback banners, question-by-question stepper animations, and audio synthesizer cues.
 2. **Dual Assessment Mode Governance:** Structural divergence between **Assessment Mode** (strict, summative, randomized option order, zero retries) and **Learning Mode** (interactive, formative, streak rewards, powerups, and spaced recovery).
 3. **Spaced Retrieval Engine:** Cooldown constraints (3-question spacing gap), deterministic option reshuffling on retries, and in-place SQL updates preserving Q06 relational integrity.
@@ -36,9 +36,9 @@ flowchart LR
 
 | Parameter | Specification | Verification Method |
 | :--- | :--- | :--- |
-| **Application Host** | `http://127.0.0.1:8000` | HTTP GET `/` health probe ($< 50\text{ ms}$) |
+| **Application Host** | `http://127.0.0.1:8000` | HTTP GET `/health` & `/api/health` ($< 50\text{ ms}$) |
 | **Supported Browsers** | Google Chrome 90+, Mozilla Firefox 88+, Microsoft Edge 90+, Apple Safari 14+ | Cross-browser interactive execution |
-| **Database Engine** | SQLite 3 (`quiz_system.db`) via SQLAlchemy 2.0 ORM | Schema verified via Alembic migration `2cb33e28f368` |
+| **Database Engine** | SQLite 3 (`quiz_system.db`) via SQLAlchemy 2.0 ORM | Schema verified via 4 Alembic migrations (Head: `c4fb143acc99`) |
 | **Audio Engine** | Web Audio API (`AudioContext`) — Zero external MP3 downloads | Client audio synthesis verification |
 | **Demo Session PIN** | `TQM101` (Pre-seeded in test database) | Join view entry validation |
 

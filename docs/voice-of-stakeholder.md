@@ -5,8 +5,8 @@
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Project Baseline:** Baseline No. 9 — Online Quiz System  
 **Assigned Quality Goal:** Q06 — Reduce Duplicate Entries  
-**Document Version:** 1.0  
-**Date:** 2026-11-16  
+**Document Version:** 2.0 (Updated with Instructor Auth/Profile, Dual Modes & Gamified Powerups)  
+**Date:** 2026-12-02  
 
 ---
 
@@ -24,7 +24,7 @@ flowchart LR
     CTQ --> REQ["📝 SRS Requirement\n(Traceable ID)"]
 ```
 
-This document executes **Stage 2** of the project pipeline, directly consuming the 6 stakeholders identified in Stage 1 (`SH-01` through `SH-06`) and translating their voices into traceable quality requirements.
+This document executes **Stage 2** of the project pipeline, consuming the 6 stakeholders identified in [Stage 1 (`docs/stakeholders.md`)](stakeholders.md) (`SH-01` through `SH-06`) and translating all **21 analyzed stakeholder voices (`VoS-01` through `VoS-21`)** into traceable SRS requirements.
 
 ---
 
@@ -36,7 +36,7 @@ This document executes **Stage 2** of the project pipeline, directly consuming t
 flowchart TD
     V1["Voice: 'I don't want to accidentally create the same quiz twice when clicking save.'"]
     N1["Need: Duplicate quiz prevention"]
-    D1["Driver: Title uniqueness check before persistence"]
+    D1["Driver: Title uniqueness check & canonical whitespace check"]
     C1["CTQ: 0 duplicate quiz titles in DB; 409 Conflict returned if exists"]
     V1 --> N1 --> D1 --> C1
 
@@ -55,11 +55,13 @@ flowchart TD
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **VoS-01** | SH-01 (Teacher) | *"I don't want to accidentally create the same quiz twice when clicking save."* | Prevent duplicate quiz entries. | Search Before Add + DB Unique constraint. | Title collision check (case-insensitive, trimmed). HTTP 409 returned on collision. $0$ duplicate quiz titles allowed. | `FR-Q1`, `FR-Q3`, `FR-01` |
-| **VoS-02** | SH-01 (Teacher) | *"I shouldn't accidentally put the same question into a quiz multiple times."* | Prevent duplicate questions within a quiz. | Composite uniqueness validation. | Search before adding question to quiz. Duplicate question text in the same `quiz_id` rejected with 409. | `FR-Q1`, `FR-Q3`, `FR-05` |
-| **VoS-03** | SH-01 (Teacher) | *"If I misclick delete, my entire quiz shouldn't vanish without warning."* | Error-proofing against accidental data deletion. | Poka-Yoke confirmation dialogs. | Every delete request must be preceded by an interactive prompt requiring user confirmation. | `FR-Q4`, `FR-04`, `FR-08` |
-| **VoS-04** | SH-01 (Teacher) | *"I need to see how many questions are in each quiz at a glance."* | Intuitive assessment management. | Aggregate reporting in list views. | Quiz list view displays real-time question count and creation timestamps. | `FR-02` |
-| **VoS-18** | SH-01 (Teacher) | *"I need to view my teaching impact metrics, keep my profile name up to date, and maintain secure account credentials."* | Instructor profile, teaching analytics, and credential management. | Authenticated profile dashboard and Tier 2 validated updates. | Profile view renders accurate live stats; display name updates sanitize whitespace; password updates verify current credentials. | `FR-15` |
+| **VoS-01** | SH-01 (Teacher) | *"I don't want to accidentally create the same quiz twice when clicking save."* | Prevent duplicate quiz entries. | Search Before Add + Canonical DB Unique constraint (`NOCASE`). | Title collision check (case-insensitive, multi-space collapsed). HTTP 409 returned on collision. $0$ duplicate quiz titles allowed. | `FR-Q1`, `FR-Q3`, `FR-01`, `FR-03` |
+| **VoS-02** | SH-01 (Teacher) | *"I shouldn't accidentally put the same question into a quiz multiple times."* | Prevent duplicate questions within a quiz. | Composite uniqueness validation (`uq_quiz_question_text`). | Search before adding question to quiz. Duplicate question text in the same `quiz_id` rejected with 409. | `FR-Q1`, `FR-Q3`, `FR-05`, `FR-07` |
+| **VoS-03** | SH-01 (Teacher) | *"If I misclick delete, my entire quiz shouldn't vanish without warning."* | Error-proofing against accidental data deletion or room close. | Poka-Yoke confirmation dialogs. | 100% of delete and session termination UI actions require explicit confirmation via modal dialog. | `FR-Q4`, `FR-04`, `FR-08` |
+| **VoS-04** | SH-01 (Teacher) | *"I need to see how many questions are in each quiz and monitor live sessions without refreshing."* | Intuitive assessment management and workspace isolation. | Tenant-scoped aggregates & live polling telemetry. | Dashboard & quiz list show live question counts scoped strictly by `creator_id`; active sessions auto-sync every 4s. | `FR-02`, `FR-14` |
+| **VoS-18** | SH-01 (Teacher) | *"I need to view my teaching impact metrics, keep my profile name up to date, and maintain secure account credentials."* | Instructor profile, unified teaching analytics, and password lifecycle. | Single Source of Truth stats (`get_instructor_stats`) & Tier 2 validated AJAX updates. | Dashboard & Profile show identical tenant-scoped stats; display name trims whitespace; password update verifies bcrypt hash. | `FR-15` |
+| **VoS-19** | SH-01, SH-02 | *"Instructors need both strict summative exams and interactive formative practice sessions."* | Support Dual Assessment Modes per quiz. | Mode configuration (`assessment` vs. `learning`) & mode governance. | Instructors toggle `assessment` or `learning` on creation; Assessment mode rejects powerups/retries with HTTP 403. | `FR-16` |
+| **VoS-21** | SH-01 (Teacher) | *"My account should stay private across logouts and shared computers, with no duplicate instructor signups."* | Secure instructor authentication and session invalidation. | Signed HTTP-only cookie + `Cache-Control: no-store` middleware + unique email guard. | `ix_users_email` blocks duplicate signup (409); logout clears cookie and HTML routes bypass bfcache (`no-store`). | `FR-AUTH-01`, `FR-AUTH-02`, `FR-AUTH-03` |
 
 ---
 
@@ -70,7 +72,7 @@ flowchart TD
     V4["Voice: 'My answer should be marked right even if I typed Python vs python.'"]
     N4["Need: Fair, intelligent evaluation"]
     D4["Driver: Normalized automated grading"]
-    C4["CTQ: Exact match after lowercasing and whitespace trimming = 100% score"]
+    C4["CTQ: Exact match after casefolding and whitespace trimming = 100% accuracy"]
     V4 --> N4 --> D4 --> C4
 
     V5["Voice: 'If my Wi-Fi jitters, I shouldn't submit twice or get disqualified.'"]
@@ -82,81 +84,82 @@ flowchart TD
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **VoS-05** | SH-02 (Student) | *"My answer should be counted correct even if I used different capital letters or accidental spaces."* | Case-insensitive and whitespace-tolerant grading. | Robust string normalization algorithm. | Grading normalizes both expected and submitted answers: $\text{strip}(s).\text{lower}()$. False negatives $= 0\%$. | `NFR-03`, `FR-12` |
-| **VoS-06** | SH-02 (Student) | *"If my internet lags and I double-click submit, I shouldn't get an error or duplicate score."* | Submission idempotency; duplicate join prevention. | Database composite uniqueness. | Enforce `UNIQUE(session_id, student_identifier)` and `UNIQUE(participant_id, question_id)`. Re-submits handled gracefully. | `FR-Q1`, `FR-10`, `FR-11` |
-| **VoS-07** | SH-02 (Student) | *"I want to see my score and which questions I got right as soon as I finish."* | Immediate, transparent performance feedback. | Automated result calculation. | Score and question-by-question breakdown available immediately upon submission. | `FR-13` |
+| **VoS-05** | SH-02 (Student) | *"My answer should be counted correct even if I used different capital letters or accidental spaces."* | Case-insensitive and whitespace-tolerant grading. | Canonical string normalization (`GradingService`). | Grading normalizes both expected and submitted answers: `strip().casefold()`. False negatives $= 0\%$. Blank/skipped items cleanly score $0$ pts. | `NFR-03`, `FR-12` |
+| **VoS-06** | SH-02 (Student) | *"If my internet lags and I double-click submit, I shouldn't get an error or duplicate score."* | Submission idempotency; duplicate join prevention; sticky form recovery. | Database composite uniqueness + Poka-Yoke double-submit lock + sticky join SSR. | Enforce `uq_session_participant` and `uq_participant_question`; closed sessions evict cleanly; duplicate join preserves `student_name`. | `FR-Q1`, `FR-10`, `FR-11` |
+| **VoS-07** | SH-02 (Student) | *"I want to see my score and which questions I got right as soon as I finish."* | Immediate, transparent performance feedback. | Automated result compilation. | Scorecard with points, accuracy rate, optional peak streak/powerups, and question breakdown renders in $< 100\text{ ms}$. | `FR-13` |
+| **VoS-20** | SH-02 (Student) | *"In practice mode, give me streaks and second-chance learning tools without letting people cheat or game scores."* | Gamified formative recovery with anti-abuse Q06 guardrails. | Gamified Streak & Spaced Retrieval Engine (`GameService`). | 1 powerup every 3 streaks (`MAX_POWERUPS=3`, distinct draw); Second Chance enforces 3-question cooldown (or Final Redemption) and updates existing `Submission` row in place (`0` duplicates). | `FR-17`, `FR-Q1` |
 
 ---
 
-### 2.3 SH-03: Professor / Course Evaluator (Sponsor & Quality Auditor)
+### 2.3 SH-03: Quality Manager / QA Lead (Quality Governance & Release Gatekeeper)
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **VoS-08** | SH-03 (Professor) | *"Follow the TQM pipeline sequentially: Stakeholders $\rightarrow$ Voices $\rightarrow$ SRS $\rightarrow$ Web App $\rightarrow$ Tests."* | Methodological rigor and process traceability. | TQM Pipeline adherence. | $100\%$ bidirectional traceability matrix linking every Voice to SRS, Code, and Test. | `Stage 1–8`, `SRS §9` |
-| **VoS-09** | SH-03 (Professor) | *"Every test result must be documented to feed real defect data into FMEA and Pareto charts."* | Empirical data collection for statistical quality tools. | Defect logging & automated reporting. | Automated test logs export to JUnit XML; manual test log records severity, root cause, and status for $100\%$ of defects. | `Stage 6–7`, `docs/testing.md` |
-| **VoS-10** | SH-03 (Professor) | *"Demonstrate that all Q06 duplicate reduction features actually work through automated tests."* | Objective verification of assigned quality goal. | Automated test suite execution. | $100\%$ pass rate on unit/integration test suite covering all 4 Q06 features with execution time $< 2.0\text{s}$. | `FR-Q1`–`FR-Q4`, `tests/` |
+| **VoS-08** | SH-03 (QA Lead) | *"Maintain full end-to-end traceability from stakeholder voices through requirements, code modules, and test evidence."* | Process rigor and auditability across releases. | Quality governance & 11-column traceability matrix. | $100\%$ bidirectional traceability linking every Stakeholder & Voice to Module, Code, Test, and Defect Log. | `SRS §1.3`, `SRS §7` |
+| **VoS-09** | SH-03 (QA Lead) | *"Every discovered defect must be logged with empirical metrics and 5-Why root cause data to drive FMEA and Pareto controls."* | Empirical defect analytics for continuous improvement. | IEEE 829 Defect Register & SQC charts. | Automated JUnit XML reports + Defect Register tracking severity, 5-Why RCA, and closure for $100\%$ of 20 defects (`DEF-001`–`DEF-020`). | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | *"Verify objectively before release that every Q06 anti-duplicate defense and dual-mode workflow passes 100%."* | Repeatable automated and manual release gating. | CI automated regression suite + manual verification. | $100\%$ pass rate across **99 automated pytest tests** (9 modules) and **26 manual test scenarios (`TC-MAN-01`–`26`)** = **125 verified checks**. | `FR-Q1`–`FR-Q4`, `NFR-08` |
 
 ---
 
-### 2.4 SH-04: University / Academic Institution (Governance & Compliance)
+### 2.4 SH-04: Institution / Assessment Governance (Client Compliance)
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **VoS-11** | SH-04 (University) | *"Assessment data must remain consistent and untampered with; deleting a quiz must not leave orphaned questions."* | Relational referential integrity and audit compliance. | Foreign key constraints with cascade deletes. | `PRAGMA foreign_keys = ON` in SQLite / PostgreSQL FK constraints. Orphaned records $= 0$. | `NFR-01`, `database-design` |
-| **VoS-12** | SH-04 (University) | *"System timestamps must record exactly when quizzes are authored and submitted."* | Chronological audit trail. | ISO 8601 UTC timestamps. | All tables include non-nullable `created_at` / `submitted_at` in standardized ISO format. | `NFR-02` |
+| **VoS-11** | SH-04 (Institution) | *"Assessment data must remain consistent and untampered with; deleting a quiz must not leave orphaned questions."* | Relational referential integrity and answer-key security. | Foreign key cascade rules + answer stripping + deterministic shuffling. | `ON DELETE CASCADE` yields $0$ orphans; student question payloads omit `correct_answer` (`0` leaks); options shuffle per participant. | `NFR-01`, `FR-Q1`, `FR-16` |
+| **VoS-12** | SH-04 (Institution) | *"System timestamps must record exactly when quizzes, sessions, and submissions occur."* | Chronological audit trail. | ISO 8601 UTC timestamps. | All tables include non-nullable `created_at` / `started_at` / `joined_at` / `submitted_at` in standardized ISO format. | `NFR-02` |
 
 ---
 
-### 2.5 SH-05: Software Developer (Internal Maintainer)
+### 2.5 SH-05: Software Engineering Team (Internal Maintainers)
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **VoS-13** | SH-05 (Developer) | *"The codebase should have clean separation so UI changes don't break database queries or business rules."* | Maintainable, decoupled system architecture. | Three-tier architecture (API $\rightarrow$ Service $\rightarrow$ Repository). | Service layer contains zero SQL; Repository layer contains zero UI logic. Modules tested in isolation. | `NFR-04`, `architecture` |
-| **VoS-14** | SH-05 (Developer) | *"Input validation should catch bad data at the boundary before it hits the database."* | Robust defensive programming (Pre-add validation). | Pydantic schema validation. | Empty titles, invalid MCQ option counts ($<2$ or $>6$), or correct answers missing from options rejected with 422 before DB call. | `FR-Q2`, `backend/models.py` |
+| **VoS-13** | SH-05 (Engineering) | *"The codebase should have clean separation so UI changes don't break database queries, and follow CSP Level 3 security."* | Maintainable, decoupled architecture & clean frontend boundary. | Three-tier separation (API $\rightarrow$ Service $\rightarrow$ Repo) + SSOT `app.js`. | Services contain zero SQL; Repositories contain zero HTTP/UI logic; templates have zero inline JS handlers (`0` CSP violations). | `NFR-04`, `architecture` |
+| **VoS-14** | SH-05 (Engineering) | *"Input validation should catch bad data at the boundary before it hits the database."* | Robust defensive programming (Pre-add validation). | Pydantic schema validation. | Empty/whitespace strings, invalid MCQ option counts ($<2$ or $>6$), or answers absent from options rejected with `422`/`400` before DB call. | `FR-Q2`, `backend/models.py` |
 
 ---
 
-### 2.6 SH-06: System Administrator / DevOps (Support & Operations)
+### 2.6 SH-06: System Administrator / Platform Ops (Support & Operations)
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **VoS-15** | SH-06 (SysAdmin) | *"The system must handle multiple concurrent student submissions during an exam without database file-lock errors."* | Concurrency and multi-user scalability. | Production-grade RDBMS with connection pooling. | Database engine supports concurrent row-level writes (PostgreSQL + SQLAlchemy pooling). Write timeouts $= 0$. | `NFR-05`, `ADR-002` |
-| **VoS-16** | SH-06 (SysAdmin) | *"Database schema changes must be reproducible and automated across environments."* | Version-controlled schema management. | Database migration framework. | All DDL managed through Alembic migration scripts (`alembic upgrade head`). Manual SQL scripts on prod $= 0$. | `NFR-06`, `alembic/` |
-| **VoS-17** | SH-06 (SysAdmin) | *"I need a health-check endpoint to verify backend availability and uptime."* | Operational observability. | System health probes. | `GET /` returns `200 OK` with service name, status, and OpenAPI `/docs` link within $< 50\text{ms}$. | `NFR-07`, `backend/main.py` |
+| **VoS-15** | SH-06 (Platform Ops) | *"The system must handle multiple concurrent student submissions during an exam without database file-lock errors."* | Concurrency and multi-user scalability. | Production RDBMS support & SQLite concurrency pragmas. | Engine supports concurrent writes via PostgreSQL pooling or SQLite WAL + `check_same_thread=False`. Write timeouts $= 0$. | `NFR-05`, `ADR-002` |
+| **VoS-16** | SH-06 (Platform Ops) | *"Database schema changes must be reproducible and automated across environments."* | Version-controlled schema management. | Alembic schema migration scripts. | All DDL managed through 4 tracked Alembic migrations (`alembic upgrade head`). Manual SQL scripts on prod $= 0$. | `NFR-06`, `alembic/` |
+| **VoS-17** | SH-06 (Platform Ops) | *"I need health-check endpoints to verify backend availability and uptime."* | Operational observability. | Readiness health probes. | `GET /health` and `GET /api/health` return `200 OK` JSON status with documentation link in $< 50\text{ ms}$. | `NFR-07`, `backend/main.py` |
 
 ---
 
 ## 3. Master VoS-to-SRS Requirements Traceability Summary
 
-The table below unifies all 17 analyzed stakeholder voices (`VoS-01` to `VoS-17`) into a reference mapping for the upcoming **Stage 3: Rebuild SRS**:
-
 | Voice ID | Originating Stakeholder | Core Quality Need | Assigned SRS Requirement ID |
 | :--- | :--- | :--- | :--- |
-| **VoS-01** | SH-01 (Teacher) | Duplicate quiz prevention | `FR-Q1`, `FR-Q3`, `FR-01` |
-| **VoS-02** | SH-01 (Teacher) | Scoped duplicate question prevention | `FR-Q1`, `FR-Q3`, `FR-05` |
-| **VoS-03** | SH-01 (Teacher) | Interactive deletion confirmation | `FR-Q4`, `FR-04`, `FR-08` |
-| **VoS-04** | SH-01 (Teacher) | Overview quiz statistics | `FR-02` |
-| **VoS-05** | SH-02 (Student) | Case-insensitive & normalized grading | `NFR-03`, `FR-12` |
-| **VoS-06** | SH-02 (Student) | Idempotent joins & submissions | `FR-Q1`, `FR-10`, `FR-11` |
-| **VoS-07** | SH-02 (Student) | Instant result transparency | `FR-13` |
-| **VoS-08** | SH-03 (Professor) | TQM pipeline compliance | `Stage 1–8`, `SRS §9` |
-| **VoS-09** | SH-03 (Professor) | Test logging for FMEA/Pareto | `Stage 6–7`, `docs/testing.md` |
-| **VoS-10** | SH-03 (Professor) | Automated Q06 test verification | `FR-Q1`–`FR-Q4`, `tests/` |
-| **VoS-11** | SH-04 (University) | Cascade integrity & zero orphans | `NFR-01` |
-| **VoS-12** | SH-04 (University) | Chronological audit timestamps | `NFR-02` |
-| **VoS-13** | SH-05 (Developer) | Layered decoupling | `NFR-04` |
-| **VoS-14** | SH-05 (Developer) | Pre-add boundary validation | `FR-Q2` |
-| **VoS-15** | SH-06 (SysAdmin) | Concurrent multi-user persistence | `NFR-05`, `ADR-002` |
-| **VoS-16** | SH-06 (SysAdmin) | Reproducible Alembic migrations | `NFR-06` |
-| **VoS-17** | SH-06 (SysAdmin) | Uptime health check endpoint | `NFR-07` |
+| **VoS-01** | SH-01 (Teacher) | Duplicate quiz title prevention & canonical matching | `FR-Q1`, `FR-Q3`, `FR-01`, `FR-03` |
+| **VoS-02** | SH-01 (Teacher) | Scoped duplicate question prevention | `FR-Q1`, `FR-Q3`, `FR-05`, `FR-07` |
+| **VoS-03** | SH-01 (Teacher) | Interactive deletion & termination confirmation | `FR-Q4`, `FR-04`, `FR-08`, `FR-09` |
+| **VoS-04** | SH-01 (Teacher) | Overview quiz stats & tenant-scoped monitoring | `FR-02`, `FR-14` |
+| **VoS-05** | SH-02 (Student) | Case-insensitive, whitespace-trimmed & skip-tolerant grading | `NFR-03`, `FR-12` |
+| **VoS-06** | SH-02 (Student) | Idempotent joins, double-submit protection & sticky form recovery | `FR-Q1`, `FR-10`, `FR-11` |
+| **VoS-07** | SH-02 (Student) | Instant result transparency & scorecard | `FR-13` |
+| **VoS-08** | SH-03 (QA Lead) | TQM pipeline compliance & 11-column traceability | `SRS §1.3`, `SRS §7` |
+| **VoS-09** | SH-03 (QA Lead) | Empirical defect logging for FMEA & Pareto (`DEF-001`–`DEF-020`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (99 + 26 = 125 checks) | `FR-Q1`–`FR-Q4`, `NFR-08` |
+| **VoS-11** | SH-04 (Institution) | Cascade integrity, answer-key omission & option shuffling | `NFR-01`, `FR-Q1`, `FR-16` |
+| **VoS-12** | SH-04 (Institution) | Chronological ISO 8601 audit timestamps | `NFR-02` |
+| **VoS-13** | SH-05 (Engineering) | 3-tier decoupling & strict CSP Level 3 frontend | `NFR-04` |
+| **VoS-14** | SH-05 (Engineering) | Pre-add Pydantic boundary validation | `FR-Q2` |
+| **VoS-15** | SH-06 (Platform Ops) | Concurrent multi-user persistence | `NFR-05`, `ADR-002` |
+| **VoS-16** | SH-06 (Platform Ops) | Reproducible Alembic migrations (4 revisions) | `NFR-06` |
+| **VoS-17** | SH-06 (Platform Ops) | Uptime health check endpoints (`/health`, `/api/health`) | `NFR-07` |
+| **VoS-18** | SH-01 (Teacher) | Instructor profile dashboard, display name update & password change | `FR-15` |
+| **VoS-19** | SH-01, SH-02 | Dual Assessment Modes (`assessment` vs. `learning`) | `FR-16` |
+| **VoS-20** | SH-02 (Student) | Capped powerups (`MAX_POWERUPS=3`), distinct drops & Spaced Second Chance | `FR-17`, `FR-Q1` |
+| **VoS-21** | SH-01 (Teacher) | Instructor account registration, login security & anti-bfcache logout guard | `FR-AUTH-01`, `FR-AUTH-02`, `FR-AUTH-03` |
 
 ---
 
-## 4. Next Step: Stage 3 (Rebuild SRS From Voices)
+## 4. Downstream Traceability Status
 
-With **Stage 2** complete, every requirement in the project now has an empirical origin anchored to a stakeholder voice. 
-
-In **Stage 3**, we will modify `docs/SRS.md` to:
-1. Embed the formal stakeholder references (`SH-01` to `SH-06`).
-2. Add a **"Source Voice"** column to every Functional and Non-Functional Requirement table.
-3. Build the expanded **End-to-End Traceability Matrix** ($\text{Voice} \rightarrow \text{Requirement} \rightarrow \text{Code Module} \rightarrow \text{Test Case} \rightarrow \text{Defect Log}$).
+Stage 2 traceability feeds directly into the completed project specifications and quality evidence:
+1. **Requirements Specification:** [docs/SRS.md](SRS.md) (`FR-AUTH-01`–`03`, `FR-01`–`17`, `FR-Q1`–`Q4`, `NFR-01`–`08`).
+2. **Module Allocation:** [docs/stakeholders.md](stakeholders.md) (11-column traceability across `M01`–`M08`).
+3. **Verification & Quality Audits:** [docs/testing.md](testing.md), [docs/defect-log.md](defect-log.md), and [tqm/](../tqm/README.md).

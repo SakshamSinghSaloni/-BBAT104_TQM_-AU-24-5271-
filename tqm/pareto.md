@@ -1,95 +1,93 @@
 # Pareto Analysis of Software Defects
 
-**Project:** Online Quiz System — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
+**Project:** Online Quiz System (**QuizzUp**) — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
-**Milestone:** Stage 8 — TQM Quality Artefacts  
+**Milestone:** Stage 8+ — Complete Empirical SQC Defect Analysis (`DEF-001`–`DEF-020`)  
 **Standard:** ISO 9004:2018 (Quality of an Organization — Guidance to Achieve Sustained Success)  
-**Last Updated:** 2026-11-19  
+**Last Updated:** 2026-12-02  
 
 ---
 
 ## 1. Principles of Pareto Analysis
 
-Pareto Analysis is rooted in the **80/20 Rule** formulated by Vilfredo Pareto and adapted for quality control by Dr. Joseph M. Juran. In software quality engineering:
-$$\text{"80\% of software defects arise from 20\% of root-cause categories."}$$
+Pareto Analysis applies Dr. Joseph M. Juran's adaptation of Vilfredo Pareto's **80/20 Principle** to software quality control:
+$$\text{"Roughly 80\% of defect volume originates from a vital few root-cause categories."}$$
 
-By categorizing and prioritizing defects discovered during design, automated testing, and manual browser verification (`docs/defect-log.md`), engineering resources are focused on the **vital few** systemic drivers rather than the **trivial many**.
+By aggregating every closed empirical defect logged in [docs/defect-log.md](../docs/defect-log.md) (`DEF-001` through `DEF-020`, **Total = 20**), engineering and QA controls prioritize the highest-leverage failure categories rather than piecemeal symptom patching.
 
 ---
 
-## 2. Empirical Defect Distribution
+## 2. Empirical Defect Distribution (All 20 Closed Defects)
 
-The empirical defects logged during the project lifecycle (`DEF-001` through `DEF-008`) are categorized into 5 distinct causal classifications:
+The complete **20 empirical defects (`DEF-001` through `DEF-020`)** logged across Stages 4–9 map identically to [docs/defect-log.md §3](../docs/defect-log.md#3-defect-metrics--empirical-distribution):
 
 | Rank | Defect Category | Defect IDs | Frequency ($f$) | Relative % | Cumulative % | Juran Classification |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
-| **1** | **Interface & Contract Mismatch** | `DEF-003`, `DEF-005`, `DEF-008` | 3 | $37.5\%$ | $37.5\%$ | **Vital Few** |
-| **2** | **Input Validation & Constraint Handling** | `DEF-004`, `DEF-006` | 2 | $25.0\%$ | $62.5\%$ | **Vital Few** |
-| **3** | **Dependency & Version Conflict** | `DEF-002` | 1 | $12.5\%$ | $75.0\%$ | Useful Many |
-| **4** | **Concurrency & Database Locking** | `DEF-001` | 1 | $12.5\%$ | $87.5\%$ | Useful Many |
-| **5** | **Environment & Harness Boundary** | `DEF-007` | 1 | $12.5\%$ | $100.0\%$ | Useful Many |
-| **Total** | — | — | **8** | **100.0%** | — | — |
+| **1** | **UI / Real-Time Synchronization & Ergonomics** | `DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018` | 5 | $25.0\%$ | $25.0\%$ | **Vital Few** |
+| **2** | **Input Validation & Error Handling** | `DEF-004`, `DEF-006`, `DEF-013` | 3 | $15.0\%$ | $40.0\%$ | **Vital Few** |
+| **3** | **Interface & Contract Mismatch** | `DEF-003`, `DEF-005`, `DEF-008` | 3 | $15.0\%$ | $55.0\%$ | **Vital Few** |
+| **4** | **Multi-Tenancy & Data Isolation** | `DEF-011`, `DEF-012` | 2 | $10.0\%$ | $65.0\%$ | **Vital Few** |
+| **5** | **HTTP Caching & Asset Pipeline** | `DEF-009`, `DEF-020` | 2 | $10.0\%$ | $75.0\%$ | **Vital Few** |
+| **6** | **Game Engine & Reward Distribution** | `DEF-019` | 1 | $5.0\%$ | $80.0\%$ | **Vital Few (80% Cutoff)** |
+| **7** | **Session Lifecycle & State Machine** | `DEF-016` | 1 | $5.0\%$ | $85.0\%$ | Useful Many |
+| **8** | **Dependency & Library Incompatibility** | `DEF-002` | 1 | $5.0\%$ | $90.0\%$ | Useful Many |
+| **9** | **Concurrency & Database Locking** | `DEF-001` | 1 | $5.0\%$ | $95.0\%$ | Useful Many |
+| **10** | **Environment & Harness Boundary** | `DEF-007` | 1 | $5.0\%$ | $100.0\%$ | Useful Many |
+| **Total** | — | **`DEF-001`–`DEF-020`** | **20** | **100.0%** | — | **All 20 Verified Closed** |
 
-> **Scoping Note:** `DEF-009` (*Instructor Profile Name Modification Bypass & CSP Violation*) was identified during post-Stage 8 security hardening and is tracked in `docs/defect-log.md`. It is excluded from this baseline Stage 8 analysis; including it would not alter the *Vital Few* classification (which remains dominated by Interface Mismatch and Input Validation at $> 60\%$).
+> [!NOTE]
+> **Historical Comparison (Stage 8 vs. Complete Project):** During Stage 8 baseline reporting (`DEF-001`–`DEF-008`), Interface Mismatches and Input Validation alone represented **62.5% ($5/8$)**. Following Stage 9 manual QA sweeps across Dual Modes and multi-instructor workflows (`DEF-009`–`DEF-020`), **UI/Client Ergonomics**, **Input Validation**, and **Contract Mismatches** account for **55.0% ($11/20$)**, with the top 5–6 Vital Few categories spanning **75.0%–80.0%**.
 
 ---
 
 ## 3. High-Resolution Pareto Chart
 
-The Pareto distribution is visualized below. A 300 DPI graphical chart is generated and persisted at `tqm/pareto_chart.png`:
+Generated at 300 DPI directly from `tqm/generate_pareto.py` at `tqm/pareto_chart.png`:
 
 ![Pareto Chart](pareto_chart.png)
 
 ```mermaid
 xychart-beta
-    title "Defect Frequency by Category (Pareto Distribution)"
-    x-axis ["Interface Mismatch", "Input Validation", "Dependency Conflict", "Concurrency Lock", "Environment Boundary"]
-    y-axis "Defects Logged" 0 --> 4
-    bar [3, 2, 1, 1, 1]
+    title "Defect Frequency by Category (All 20 Closed Defects)"
+    x-axis ["UI/UX Sync", "Validation", "Contracts", "Multi-Tenant", "HTTP Cache", "Game Engine", "State Gate", "Deps", "DB Lock", "Sandbox"]
+    y-axis "Defects Logged" 0 --> 6
+    bar [5, 3, 3, 2, 2, 1, 1, 1, 1, 1]
 ```
 
 ---
 
 ## 4. In-Depth Root Cause & Quality Engineering Insights
 
-### 4.1 The "Vital Few" (62.5% of Total Defects)
+### 4.1 The Top Vital Few Drivers (Up to 80% Cumulative)
 
-#### Category 1: Interface & Contract Mismatches (37.5%)
-- **Incidents:**
-  - `DEF-003`: Web route passed `QuizCreate` model object to `create_quiz(title: str)` expecting a raw string.
-  - `DEF-005`: Template evaluated `q.questions|length` on a dictionary containing `q["question_count"]`.
-  - `DEF-008`: Service called `QuestionRepository.list_by_quiz_id` on repository defining `list_by_quiz`.
-- **Engineering Root Cause:**
-  Boundary divergence between architectural layers (Repository $\leftrightarrow$ Service $\leftrightarrow$ Route Controller $\leftrightarrow$ Template). When refactoring from desktop PySide6 to server-rendered web templates, implicit object attribute expectations collided with dictionary data structures.
-- **Implemented Prevention (Poka-Yoke):**
-  - **Polymorphic Parameter Acceptance:** Service methods inspect arguments (`if not isinstance(title, str) and hasattr(title, "title")`) to safely accept both strings and Pydantic models.
-  - **Safe Dictionary Aliases:** Repositories export both scalar counters (`question_count`) and collections (`questions`).
-  - **Automated Integration Tests:** `tests/test_pages.py` exercises full HTML form POST and GET cycles to catch contract breakage before manual QA.
+1. **UI / Real-Time Synchronization & Ergonomics (25.0% — 5 defects):**
+   - *Incidents:* `DEF-010` (static greeting), `DEF-014` (lost student name on join collision), `DEF-015` (stale session analytics without refresh), `DEF-017` (mandatory HTML5 `required` blocking skipped answers), `DEF-018` (internal jargon in feedback).
+   - *Poka-Yoke Resolution:* Onboarding `login_count`, sticky SSR `/join` form preserving Name & autofocusing Roll No., 4-second visibility-aware polling (`initSessionResultsMonitor`), removal of `required` on Assessment items, and clean student banners.
+2. **Input Validation & Canonical Sanitization (15.0% — 3 defects):**
+   - *Incidents:* `DEF-004` (hidden `required` freeze), `DEF-006` (uncaught `ValidationError` 500), `DEF-013` (multi-space/case title bypass).
+   - *Poka-Yoke Resolution:* Dynamic field toggle in `app.js`, global `ValidationError` flash formatting, `" ".join(v.split())` whitespace canonicalization, and `COLLATE NOCASE` columns.
+3. **Interface & Contract Mismatches (15.0% — 3 defects):**
+   - *Incidents:* `DEF-003` (`QuizCreate` arg mismatch), `DEF-005` (`question_count` key drift), `DEF-008` (`list_by_quiz_id` repo alias).
+   - *Poka-Yoke Resolution:* Polymorphic service signatures, repository aliases, and full-stack SSR page integration tests (`tests/test_pages.py` — 24 tests).
+4. **Multi-Tenancy & Data Isolation (10.0% — 2 defects):**
+   - *Incidents:* `DEF-011` (unscoped global dashboard/library) & `DEF-012` (cross-view Profile/Dashboard metric drift).
+   - *Poka-Yoke Resolution:* `Quiz.creator_id` ownership FK + HTTP `403` guards and unified `SessionService.get_instructor_stats()` SSOT.
+5. **HTTP Caching & Asset Pipeline Security (10.0% — 2 defects):**
+   - *Incidents:* `DEF-009` (cached `app.js` breaking profile toggle / CSP leak) & `DEF-020` (browser bfcache leaking logged-out dashboard/home state).
+   - *Poka-Yoke Resolution:* Strict CSP Level 3 JS consolidation in `app.js`, `no-cache, must-revalidate` for `/static/`, and `no-store, no-cache, must-revalidate` for dynamic HTML routes.
+6. **Game Engine Variety (5.0% — 1 defect at 80% cutoff):**
+   - *Incident:* `DEF-019` (drawing powerups with replacement across consecutive 3-streaks).
+   - *Poka-Yoke Resolution:* Persisted `history_awarded` inside `game_state_json` for non-repeating distinct drops across `50:50`, `Double Surge`, and `Second Chance`.
 
-#### Category 2: Input Validation & Constraint Handling (25.0%)
-- **Incidents:**
-  - `DEF-004`: Conditionally hidden inputs retained static HTML5 `required` attribute, blocking True/False and Short Answer form submissions.
-  - `DEF-006`: Route handlers failed to catch `pydantic.ValidationError`, resulting in unformatted HTTP 500 responses on whitespace submissions.
-- **Engineering Root Cause:**
-  Static client-side DOM constraints conflicting with dynamic JavaScript visibility state, combined with an assumption that `ValidationError` inherited from `ValueError`.
-- **Implemented Prevention (Poka-Yoke):**
-  - **Dynamic Constraint Binding:** Upgraded `app.js` (`initQuestionTypeSwitcher`) to dynamically toggle `disabled` and `required` attributes when the user changes question types.
-  - **Robust Exception Handling:** Route controllers catch `(HTTPException, ValueError, ValidationError)` and format human-friendly alert banners.
-
----
-
-### 4.2 The "Useful Many" (37.5% of Total Defects)
-
-- **Dependency Obsolescence (`DEF-002` — 12.5%):**
-  Passlib 1.7.4 dependency on deprecated `bcrypt.__about__`. Resolved by replacing third-party wrappers with direct, native `bcrypt` library calls.
-- **Persistence Concurrency (`DEF-001` — 12.5%):**
-  SQLite thread-locking under concurrent writes. Resolved by configuring `connect_args={"check_same_thread": False}`, WAL journaling pragmas, and SQLAlchemy static pools.
-- **OS / Test Harness Sandbox (`DEF-007` — 12.5%):**
-  Python 3.13 ProactorEventLoop socketpair isolation on Windows. Resolved by documenting network socket requirements for test harnesses.
+### 4.2 The Useful Many (20% — 4 defects)
+- **`DEF-016` (Session State Machine):** Server `status != 'active'` checks + `/join?ended=` student eviction.
+- **`DEF-002` (Dependency Conflict):** Replaced legacy `passlib` with native `bcrypt`.
+- **`DEF-001` (SQLite Concurrency Lock):** Added `check_same_thread=False`, WAL pragmas, and PostgreSQL portability.
+- **`DEF-007` (Harness Loopback Boundary):** Documented Windows asyncio TestClient socket requirement.
 
 ---
 
 ## 5. Statistical Quality Control (SQC) Conclusion
 
-Targeting the top two defect categories (**Interface Mismatches** and **Input Validation**) resolved **$62.5\%$** of all system failures. By introducing automated integration suites and dynamic client validation, the project achieved zero outstanding defects and a **$100\%$ pass rate** across all subsequent test cycles.
+Addressing the top Vital Few defect drivers permanently eliminated recurring defects across ergonomics, validation, interface contracts, tenant isolation, and cache security. Across the complete **99 automated tests** and **26 manual verification scenarios** (**125 checks**), the platform sustains **zero open defects** and a **$100\%$ pass rate**.

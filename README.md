@@ -1,4 +1,4 @@
-# Online Quiz Assessment System — Q06: Reduce Duplicate Entries
+# Online Quiz Assessment System (**QuizzUp**) — Q06: Reduce Duplicate Entries
 
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No. `AU-24-5271`)  
@@ -133,20 +133,24 @@ pytest tests/ -v
 ```
 ├── .env.example                     # Environment template (DATABASE_URL, SECRET_KEY)
 ├── alembic.ini                      # Alembic migration configuration
-├── alembic/                         # Database schema migration scripts
+├── alembic/                         # Database schema migration scripts (4 revisions)
 │   └── versions/
-│       └── 5280994aae39_initial_schema_with_users.py
+│       ├── 5280994aae39_initial_schema_with_users.py
+│       ├── 2cb33e28f368_add_quiz_mode_and_game_state.py
+│       ├── fdc637787403_add_login_count_and_creator_id.py
+│       └── c4fb143acc99_add_nocase_collation_to_titles.py
 ├── backend/
 │   ├── config.py                    # Centralized twelve-factor app configuration
 │   ├── database.py                  # SQLAlchemy 2.0 engine & session factory
 │   ├── db_models.py                 # Declarative ORM entities (User, Quiz, Question, Session, Participant, Submission)
-│   ├── main.py                      # FastAPI app entry point & route mounting
-│   ├── models.py                    # Pydantic data schemas & validators (Q06 Tier 2)
+│   ├── main.py                      # FastAPI app entry point, Cache-Control middleware & /health probes
+│   ├── models.py                    # Pydantic data schemas & canonical validators (Q06 Tier 2)
+│   ├── seed.py                      # Demo database seeding script (`teacher@university.edu` / `TQM101`)
 │   ├── api/                         # REST API endpoints
-│   │   ├── auth.py                  # Instructor register, login, logout, me
-│   │   ├── quizzes.py               # Quiz CRUD endpoints
+│   │   ├── auth.py                  # Instructor register, login, logout, me, profile, change-password
+│   │   ├── quizzes.py               # Quiz CRUD & dual-mode endpoints
 │   │   ├── questions.py             # Question CRUD endpoints
-│   │   └── sessions.py              # Live session administration & student join/submit
+│   │   └── sessions.py              # Live session administration, join, submit & Learning Mode game routes
 │   ├── middleware/
 │   │   └── auth.py                  # Signed cookie session middleware & dependencies
 │   ├── repositories/                # Persistence & ORM queries
@@ -159,36 +163,39 @@ pytest tests/ -v
 │       ├── quiz_service.py
 │       ├── question_service.py
 │       ├── session_service.py
-│       └── grading_service.py
+│       ├── grading_service.py
+│       └── game_service.py          # Option shuffling, streaks, distinct powerups & Spaced Second Chance
 ├── frontend/
 │   ├── routes/                      # Server-rendered web route handlers
 │   │   ├── auth_routes.py           # Web login, register, logout pages
-│   │   ├── teacher_routes.py        # Web dashboard, quiz library, question editor, session analytics
-│   │   └── student_routes.py        # Web join, test taking, scorecard results
+│   │   ├── teacher_routes.py        # Web dashboard, quiz library, question editor, analytics & profile
+│   │   └── student_routes.py        # Web join, Assessment/Learning quiz runner, scorecard & AJAX bridge
 │   ├── static/
-│   │   ├── css/style.css            # Production stylesheet
-│   │   └── js/app.js                # Q06 Poka-Yoke modal, validation & double-submit guard
+│   │   ├── css/style.css            # Deep Purple/Cyan responsive EdTech stylesheet
+│   │   ├── img/                     # QuizzUp vector logo & favicon SVGs
+│   │   └── js/app.js                # CSP Level 3 event-delegated JS, modals, telemetry & audio synthesizer
 │   └── templates/                   # Jinja2 HTML templates
-│       ├── base.html                # Base layout & navbar
+│       ├── base.html                # Base layout & QuizzUp navbar
 │       ├── index.html               # Dual-portal landing page
-│       ├── dashboard.html           # Instructor dashboard
+│       ├── dashboard.html           # Tenant-scoped instructor dashboard
+│       ├── profile.html             # Instructor account profile, 2×2 stats & AJAX settings
 │       ├── auth/                    # Login & registration templates
-│       ├── quizzes/                 # Quiz & question management templates
-│       ├── sessions/                # Results & analytics templates
-│       ├── student/                 # Student assessment templates
+│       ├── quizzes/                 # Quiz library & question editor templates
+│       ├── sessions/                # Live polling results & analytics templates
+│       ├── student/                 # Student join, dual-mode quiz runner & scorecard templates
 │       └── partials/                # Reusable flash alerts & Poka-Yoke modal
 ├── docs/
-│   ├── SRS.md                       # Software Requirements Specification (v2.0)
-│   ├── user-manual.md               # End-User Manual & Operating Guide (Instructor & Student)
-│   ├── stakeholders.md              # Formal Stakeholder Register (Stage 1)
-│   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (Stage 2)
-│   ├── architecture.md              # System Architecture Specification (v2.0)
-│   ├── database-design.md           # Entity-Relationship & Schema Spec (v2.0)
-│   ├── api-design.md                # REST API Specification (v2.0)
-│   ├── manual-test-plan.md          # 26 Structured Manual Test Cases (Stage 6)
-│   ├── testing.md                   # Final Verification & QA Report (Stage 7)
-│   ├── defect-log.md                # Empirical Defect Register (IEEE 829 / ISO 9001)
-│   ├── scope.md                     # Review Phase Scope Boundaries
+│   ├── SRS.md                       # Software Requirements Specification (v3.0)
+│   ├── user-manual.md               # End-User Manual & Operating Guide (v2.0)
+│   ├── stakeholders.md              # 11-Column Stakeholder-to-Module & TQM Traceability Matrix (v2.0)
+│   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (v2.0 — 21 voices)
+│   ├── architecture.md              # System Architecture Specification (v3.0)
+│   ├── database-design.md           # Entity-Relationship & Schema Spec (v3.0)
+│   ├── api-design.md                # REST API Specification (v3.0)
+│   ├── manual-test-plan.md          # 26 Structured Manual Test Cases (v2.3)
+│   ├── testing.md                   # Final Verification & QA Report (99 Automated + 26 Manual)
+│   ├── defect-log.md                # Empirical Defect Register (20 closed defects: DEF-001–DEF-020)
+│   ├── scope.md                     # Review Phase Scope Boundaries (v3.0)
 │   └── decisions/                   # Architecture Decision Records (ADRs)
 │       ├── ADR-001-technology-stack.md
 │       ├── ADR-002-database-upgrade.md
@@ -198,11 +205,11 @@ pytest tests/ -v
 │   └── README.md                    # Visual evidence catalog & user journey mapping
 ├── scripts/                         # Automation & testing utilities
 │   └── capture_screenshots.py       # Playwright UI screenshot automation
-├── tqm/                             # Stage 8 TQM Quality Artefacts
+├── tqm/                             # Stage 8+ TQM Quality Artefacts
 │   ├── README.md                    # Executive index & chart regeneration guide
-│   ├── fmea.md                      # AIAG/VDA FMEA Matrix (98.97% RPN reduction)
+│   ├── fmea.md                      # AIAG/VDA FMEA Matrix (10 failure modes, 98.98% RPN reduction)
 │   ├── sipoc.md                     # ISO 9001 SIPOC Process Flowcharts
-│   ├── pareto.md                    # Juran Pareto Analysis (Vital Few 62.5%)
+│   ├── pareto.md                    # Juran Pareto Analysis (20 empirical defects)
 │   ├── pareto_chart.png             # 300 DPI Publication-Grade Pareto Chart
 │   ├── fishbone.md                  # 6M Ishikawa Cause-and-Effect Analysis
 │   ├── ishikawa_fishbone.png        # 300 DPI Publication-Grade Fishbone Diagram
@@ -212,15 +219,15 @@ pytest tests/ -v
 ├── requirements.txt                 # Python project dependencies
 ├── test-results/
 │   └── automated-results.xml        # JUnit XML Test Execution Artifact
-└── tests/                           # Automated test suites (98 tests, 100% passing)
+└── tests/                           # Automated test suites (99 tests, 100% passing)
     ├── conftest.py                  # Shared isolated SQLite test client fixtures
     ├── test_api.py                  # REST API contract & CRUD endpoints (14 tests)
     ├── test_auth.py                 # Registration, login, profile & password auth (14 tests)
     ├── test_database.py             # Schema & cascading integrity (5 tests)
-    ├── test_game_modes.py           # Dual modes, powerup drops, & spaced retrieval (9 tests)
+    ├── test_game_modes.py           # Dual modes, powerup drops & spaced retrieval (9 tests)
     ├── test_game_service.py         # Option shuffling, streak rewards, distinct drops & cooldown engine (10 tests)
     ├── test_grading.py              # Evaluation & grading logic (4 tests)
-    ├── test_pages.py                # Web SSR page workflows, student flow & profile (23 tests)
+    ├── test_pages.py                # Web SSR page workflows, cache headers, isolation & student flow (24 tests)
     ├── test_services.py             # Pre-add validation & search-before-add (7 tests)
     └── test_sessions.py             # Live session lifecycle & auto-grading (12 tests)
 ```
@@ -278,10 +285,10 @@ The system's user workflows, mistake-proofing mechanisms (Poka-Yoke), and Q06 an
 
 ## 8. Quality Assurance & Testing Summary
 
-All **98 automated unit and integration tests** execute successfully with a **100% pass rate** in ~53 seconds:
+All **99 automated unit and integration tests** execute successfully with a **100% pass rate** (~37s quiet / ~86s verbose JUnit):
 - **`tests/test_auth.py` (14 tests):** Validates teacher registration, duplicate email rejection (409), password hashing, login, authentication cookies, logout, profile name update, Tier 2 blank name rejection, password changes, unauthenticated profile update rejection (401), and short password rejection (422).
 - **`tests/test_sessions.py` (12 tests):** Validates session code generation, participant enrollment, duplicate join rejection, student answer isolation, submission auto-grading, duplicate submission blocking, session termination enforcement (DEF-016), optional question submission (DEF-017), and analytics.
-- **`tests/test_pages.py` (23 tests):** Validates server-rendered HTML pages, unauthenticated redirect protection, teacher dashboard, web form quiz creation with duplicate detection, question authoring across MCQ/True-False/Short-Answer, student assessment flow, sticky student join state (DEF-014), live session analytics telemetry (DEF-015), profile page rendering, display name updating, blank name rejection, password updating, password mismatch rejection, multi-tenancy isolation, and whitespace canonicalization (DEF-013).
+- **`tests/test_pages.py` (24 tests):** Validates server-rendered HTML pages, `no-store` anti-bfcache HTML & `/static/` cache headers (DEF-009, DEF-020), unauthenticated redirect protection, teacher dashboard, quiz creation & duplicate detection, question authoring across MCQ/True-False/Short-Answer, student assessment flow, sticky join recovery (DEF-014), live session analytics telemetry (DEF-015), profile page & stats SSOT parity (DEF-012), multi-tenancy isolation (DEF-011), and whitespace canonicalization (DEF-013).
 - **`tests/test_api.py` (14 tests):** Validates REST API endpoints for quizzes and questions, duplicate rejection responses (`409 Conflict`), and update constraints.
 - **`tests/test_game_modes.py` (9 tests):** Validates Dual Assessment Modes (Learning Mode vs Assessment Mode), real-time streak scoring, powerup drops (threshold = 3), Assessment Mode 403 blocks, 50:50 distractor elimination, Double Surge multiplier, Spaced Retrieval Second Chance 3-question cooldown gap, and student AJAX bridge routes.
 - **`tests/test_game_service.py` (10 tests):** Validates deterministic option shuffling across participants and attempts, streak increments, hard cap of 3 powerups (Upper Specification Limit), streak resets, distinct powerup distribution without replacement across consecutive streaks (DEF-019), cooldown mathematics, and strict single-submission database updates (Q06 compliance).
@@ -289,7 +296,7 @@ All **98 automated unit and integration tests** execute successfully with a **10
 - **`tests/test_database.py` (5 tests):** Validates table creation, foreign key cascading deletion, unique session code constraints, composite unique participant constraints (`uq_session_participant`), and user profile/password persistence.
 - **`tests/test_grading.py` (4 tests):** Validates case-insensitive short answer evaluation, whitespace trimming, and true/false verification.
 
-In addition, **26 structured manual test cases (`TC-MAN-01` to `TC-MAN-26`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **124 total verified checks**.
+In addition, **26 structured manual test cases (`TC-MAN-01` to `TC-MAN-26`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **125 total verified checks**.
 
 ---
 

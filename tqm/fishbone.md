@@ -1,23 +1,23 @@
 # Ishikawa (Fishbone) Cause-and-Effect Analysis
 
-**Project:** Online Quiz System — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
+**Project:** Online Quiz System (**QuizzUp**) — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
-**Milestone:** Stage 8 — TQM Quality Artefacts  
+**Milestone:** Stage 8+ — Root Cause & Prevention Synthesis  
 **Standard:** ISO 9001:2015 Clause 10.2 (Nonconformity and Corrective Action)  
-**Last Updated:** 2026-11-19  
+**Last Updated:** 2026-12-02  
 
 ---
 
 ## 1. Problem Statement & Context
 
-In academic online examination platforms, **duplicate entries** represent a severe threat to operational integrity. Duplicate records manifest in multiple ways:
-- **Duplicate Quizzes:** Instructors creating redundant assessments with identical titles.
-- **Duplicate Questions:** Identical prompts within a single quiz, skewing point weightings.
-- **Duplicate Student Enrollments:** Students joining the same live session from multiple browser tabs or devices using identical Student Roll Numbers.
-- **Duplicate Submissions:** Students submitting multiple conflicting answer sets for the same assessment session.
+In academic online examination platforms, **duplicate entries** and **state integrity breaches** represent severe threats to assessment reliability. Unchecked systems fail across multiple vectors:
+- **Duplicate Quizzes:** Instructors creating redundant assessments differing only by casing or accidental extra spacing (`DEF-013`).
+- **Duplicate Questions:** Identical prompts added within a single quiz, skewing point totals.
+- **Duplicate Student Enrollments:** Students joining the same live session from multiple browser tabs or retrying laggy forms (`DEF-014`).
+- **Duplicate Submissions & Retries:** Network double-clicks or unguarded practice-mode retries creating duplicate `Submission` rows (`FR-17`).
 
-The **Ishikawa (Fishbone) Diagram** systematically analyzes the root causes of this failure across the **6M Framework** (Man, Machine, Method, Material, Measurement, Milieu).
+The **Ishikawa (Fishbone) Diagram** systematically analyzes root causes across the **6M Framework** (Man, Machine, Method, Material, Measurement, Milieu).
 
 ---
 
@@ -54,14 +54,14 @@ flowchart LR
                 MA1["• High Network Latency & Server Lag"]
                 MA2["• Unthrottled API Ingestion"]
                 MA3["• SQLite File-Lock Concurrency Flaws"]
-                MA4["• Asynchronous Event Loop Freezes"]
+                MA4["• Browser Cache / bfcache State Leaks"]
             end
         end
 
         subgraph BottomBranches["Bottom Causes"]
             direction LR
             subgraph Material["4. MATERIAL (Data)"]
-                MT1["• Unsanitized Whitespace Variations"]
+                MT1["• Unsanitized Multi-Space Variations"]
                 MT2["• Inconsistent Letter Casing (A vs a)"]
                 MT3["• Empty / Blank Input Payloads"]
                 MT4["• Inconsistent MCQ Option Lists"]
@@ -71,7 +71,7 @@ flowchart LR
                 MS1["• Lack of Edge-Case Concurrency Tests"]
                 MS2["• Incomplete Schema Validation Rules"]
                 MS3["• Single-Threaded Mock Test Bias"]
-                MS4["• Unvalidated UI Form Assertions"]
+                MS4["• Unvalidated UI & Cache Assertions"]
             end
             
             subgraph Milieu["6. MILIEU (Environment)"]
@@ -100,33 +100,31 @@ flowchart LR
 
 | Category (6M) | Specific Root Cause Mechanism | Impact on System | Implemented Engineering Defense (Poka-Yoke) |
 | :--- | :--- | :--- | :--- |
-| **1. Man (People)** | • **Impatient Double-Clicking:** Students double-click "+ Add Quiz" or "Submit Assessment" when network response takes $>500\text{ ms}$.<br>• **Multi-Tab Join:** Student opens assessment in multiple tabs to test alternative answers. | Multiple identical records submitted within milliseconds. | **Tier 4 (Poka-Yoke):** `app.js` disables submit buttons immediately upon click (`Processing...`) and rejects secondary requests via composite keys. |
-| **2. Method (Process)** | • **Blind INSERT Operations:** Legacy systems executed raw `INSERT INTO` without querying if the title or record already existed.<br>• **No Destructive Confirmation:** Single-click deletions of quizzes. | Database bloat; duplicate test sets; accidental data erasure. | **Tier 3 (Service):** Search-Before-Add logic queries existing titles case-insensitively before persistence; modal confirmations guard deletes. |
-| **3. Machine (Technology)** | • **Unthrottled HTTP Endpoints:** API routers accepting rapid identical POST payloads.<br>• **Database File Lock Concurrency:** SQLite thread collision under simultaneous student write requests. | Race conditions; unhandled integrity crashes. | **Tier 1 (Storage):** Relational `UNIQUE` constraints (`title`, `session_code`, composite `participant_id` + `question_id`) enforce storage atomicity. |
-| **4. Material (Data)** | • **Whitespace Pollution:** `"  Computer Architecture  "` vs `"Computer Architecture"`.<br>• **Casing Variations:** `"math 101"` vs `"Math 101"`. | Duplicates bypass strict exact-string database matches. | **Tier 2 (Pre-Add):** Pydantic validators automatically strip surrounding whitespace and enforce lowercase matching on search queries. |
-| **5. Measurement (Testing)** | • **Superficial Happy-Path Testing:** Previous test suites only checked single insertions without simulating duplicate collisions. | Duplicate bugs slipped undetected into production. | **Stage 6 Automated Suites:** Dedicated tests (`test_register_duplicate_email_rejected`, `test_student_join_duplicate_rejected`, etc.) verify 100% rejection. |
-| **6. Milieu (Environment)** | • **Simultaneous Class Traffic Spike:** 100+ students clicking join at the exact same second.<br>• **Intermittent Mobile Network Drops:** Re-transmissions of identical payloads. | Network packet re-sends cause duplicated requests. | **Idempotent Handlers:** Controllers check active enrollment state and return HTTP 409 Conflict early without creating duplicate records. |
+| **1. Man (People)** | • **Impatient Double-Clicking:** Rapid clicks on submit/create during latency.<br>• **Multi-Tab Join:** Students opening parallel tabs or retrying after form errors (`DEF-014`). | Multiple identical records or wasted user rework. | **Tier 4 (Poka-Yoke):** `app.js` disables submit buttons immediately (`Processing...`), confirmation modals guard critical actions, and `/join` sticky forms retain valid names while focusing Roll No. |
+| **2. Method (Process)** | • **Blind INSERTs & Unguarded Retries:** Legacy inserts without existence checks; Learning Mode retries risking second rows.<br>• **Unclear Tenant/Close State:** Cross-instructor leaks (`DEF-011`) or post-close submissions (`DEF-016`). | Database bloat, accidental deletions, exam integrity leaks. | **Tier 3 (Service):** Canonical Search-Before-Add returns HTTP `409`; Learning Mode *Second Chance* executes SQL `UPDATE` in place; `creator_id` scoping & `status == 'active'` gates enforce strict boundaries. |
+| **3. Machine (Technology)** | • **Unthrottled Endpoints & SQLite Locks (`DEF-001`):** Thread lock failures under concurrent writes.<br>• **Client Asset & bfcache Staleness (`DEF-009`, `DEF-020`):** Cached JS or post-logout Back-button HTML leaks. | Integrity crashes, silent UI failures, session privacy leaks. | **Tier 1 & HTTP Middleware:** PostgreSQL pooling / SQLite WAL (`check_same_thread=False`), relational `UNIQUE` indices, CSP Level 3 SSOT (`app.js`), and `Cache-Control: no-store` on HTML routes. |
+| **4. Material (Data)** | • **Multi-Whitespace & Casing Variants (`DEF-013`):** `"  Stats   Quiz "` vs `"stats quiz"`.<br>• **Malformed Payloads:** Blank titles or MCQ keys absent from options. | Duplicates bypass binary exact-match constraints. | **Tier 2 & DB Collation:** Pydantic `" ".join(v.split())` canonicalization (`DEF-013`) paired with storage-level `COLLATE NOCASE` unique columns and option bounds checks. |
+| **5. Measurement (Testing)** | • **Superficial Happy-Path Testing:** Initial testing missed multi-instructor, cache headers, whitespace variants, and powerup drops (`DEF-019`). | Edge-case defects reached manual QA stages. | **99-Test Automated Regression Suite + 26 Manual Checks:** Dedicated tests across 9 modules (`test_pages.py` 24 tests, `test_game_service.py` 10 tests, etc.) achieve 100% pass rate. |
+| **6. Milieu (Environment)** | • **Classroom Spikes & Wi-Fi Dropouts:** Simultaneous joins and packet retries.<br>• **Hidden HTML5 DOM Quirks (`DEF-004`, `DEF-017`) & Sandbox Loops (`DEF-007`).** | Blocked non-MCQ/skip submissions; flaky test harnesses. | Dynamic JS `required`/`disabled` binding (`DEF-004`), optional answer support (`DEF-017`), idempotent HTTP `409` responses, and documented `BypassSandbox` runner parity. |
 
 ---
 
 ## 4. Synthesis: How the 4-Tier Defense Directly Counteracts the 6Ms
 
-The Ishikawa diagram revealed that no single defense layer is sufficient to prevent duplicate entries. The 4-tier anti-duplicate architecture provides overlapping safeguards:
-
 ```
 [6M Root Causes] 
        │
        ▼
-[Tier 4: Poka-Yoke (Client)]  ──> Blocks Man (Double-clicking) & Milieu (Fast re-submissions)
+[Tier 4: Poka-Yoke & HTTP Guards] ──> Blocks Man (Double-click, sticky join) & Machine cache leaks
        │
        ▼
-[Tier 2: Pre-Add Validation]  ──> Blocks Material (Whitespace, empty fields, invalid options)
+[Tier 2: Pre-Add Canonicalization] ─> Blocks Material (Multi-whitespace, case, empty fields, bad MCQs)
        │
        ▼
-[Tier 3: Service Layer Guard] ──> Blocks Method (Blind inserts, search-before-add duplicate check)
+[Tier 3: Service & State Guards]  ──> Blocks Method (Blind inserts, closed-room submits, tenant leaks)
        │
        ▼
-[Tier 1: Relational Database] ──> Blocks Machine (Race conditions, thread collisions, storage integrity)
+[Tier 1: Relational DB & NOCASE]  ──> Blocks Machine race conditions & enforces 1 submission/question
        │
        ▼
 [ZERO DUPLICATE ENTRIES GUARANTEED]

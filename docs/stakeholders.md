@@ -1,93 +1,90 @@
-# Stakeholder Register: Online Quiz System
+# Stakeholder Register & Module Traceability Matrix: Online Quiz System
 
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Academic Session:** 2026–27  
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Project Baseline:** Baseline No. 9 — Online Quiz System  
 **Assigned Quality Goal:** Q06 — Reduce Duplicate Entries  
-**Document Version:** 1.0  
-**Date:** 2026-11-16  
+**Document Version:** 2.0 (Comprehensive 11-Column Stakeholder-to-Module & TQM Matrix)  
+**Date:** 2026-12-02  
 
 ---
 
 ## 1. Executive Summary & TQM Context
 
-In Total Quality Management (TQM), quality is defined by satisfying customer and stakeholder requirements through process discipline and continuous improvement. Software projects often fail to achieve quality goals when requirements are gathered solely from direct operators while ignoring secondary and institutional stakeholders.
+In Total Quality Management (TQM), quality is defined by translating every stakeholder and customer expectation into measurable process discipline, verified software modules, error-proofing (**Poka-Yoke**) mechanisms, and quantifiable **Key Performance Indicators (KPIs)**.
 
-Following the quality pipeline prescribed for this project:
-$$\text{Identify Stakeholders} \longrightarrow \text{Capture Voices (VoS)} \longrightarrow \text{Derive SRS} \longrightarrow \text{Implement System} \longrightarrow \text{Verify \& Test} \longrightarrow \text{Log Defects} \longrightarrow \text{TQM Analysis}$$
+Following the quality pipeline executed across this project:
+$$\text{Identify Stakeholders} \longrightarrow \text{Capture Voices (VoS)} \longrightarrow \text{Derive SRS} \longrightarrow \text{Allocate Modules} \longrightarrow \text{Implement Controls} \longrightarrow \text{Verify (QA)} \longrightarrow \text{TQM Analysis}$$
 
-This document executes **Stage 1: Stakeholder Identification**. It establishes a formal Stakeholder Register identifying all internal and external parties with an interest in the Online Quiz System, detailing their roles, operational impact, expectations, and relevance to **Quality Goal Q06 (Reduce Duplicate Entries)**.
-
----
-
-## 2. Comprehensive Stakeholder Register
-
-| Stakeholder ID | Stakeholder Name | Category | Primary Role / Responsibility | Key Quality Interest / Expectation | Q06 Relevance |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **SH-01** | **Teacher / Quiz Conductor** | Primary User (Internal Customer) | Creates and manages quizzes, authors questions, initiates sessions, monitors progress, and exports grades. | Efficiency in assessment creation, zero data loss, unambiguous UI, prevention of accidental quiz/question duplication. | **High:** Primary beneficiary of Search-Before-Add and confirmation prompts to prevent duplicate quizzes or identical questions. |
-| **SH-02** | **Student / Participant** | Primary User (External Customer) | Joins active quiz sessions via session codes, submits answers under time constraints, and reviews feedback. | Fair, deterministic evaluation; error-free submission handling; zero duplicate session joins; robust auto-grading. | **High:** Dependent on storage-level uniqueness to prevent double submissions or duplicate participant records. |
-| **SH-03** | **Professor / Course Evaluator** | Project Sponsor & Customer | Evaluates academic deliverables against TQM principles (ISO 9001 / Six Sigma frameworks) and syllabus rubric. | Strict adherence to TQM pipeline, end-to-end traceability, empirical defect logging, statistical quality control (SQC). | **High:** Requires demonstrable multi-layered defense against duplicate entries with verifiable test evidence. |
-| **SH-04** | **University / Academic Institution** | Regulatory / Governance Body | Enforces academic integrity, grading standardization, data privacy, and institutional audit standards. | Reliable audit trails, tamper-proof score records, prevention of fraudulent duplicate submissions, high availability. | **Medium:** Institutional compliance depends on database uniqueness and data integrity constraints. |
-| **SH-05** | **Software Developer (Student)** | Internal (Project Creator) | Designs, implements, refactors, tests, and maintains the application architecture, code, and documentation. | Maintainable layered architecture, rapid test execution, clean separation of concerns, CI/CD compatibility. | **High:** Responsible for translating Q06 requirements into database constraints, Pydantic schemas, and service logic. |
-| **SH-06** | **System Administrator / DevOps** | Support & Operations | Manages hosting environment, database provisioning, migration deployment, backups, and health monitoring. | Production readiness, concurrent database access, reproducible migrations (Alembic), low maintenance overhead. | **Medium:** Needs relational integrity enforced at the storage engine level so bad data cannot corrupt the database. |
+This document serves two synchronized purposes:
+1. Preserves the formal **Stakeholder IDs (`SH-01` through `SH-06`)** referenced across [Voice of the Stakeholder](voice-of-stakeholder.md), [Software Requirements Specification (SRS)](SRS.md), and [SIPOC Process Map](../tqm/sipoc.md).
+2. Establishes the **11-Column Master Stakeholder-to-Module & TQM Traceability Matrix** (Section 3), mapping every customer requirement (`VoC`) to business activities, numbered system modules (`M01`–`M08`), user roles, SRS IDs, SQLAlchemy database entities, 4-tier Poka-Yoke controls, and empirical TQM KPIs.
 
 ---
 
-## 3. Detailed Stakeholder Profiles
+## 2. Stakeholder Classification Summary (`SH-01` – `SH-06`)
 
-### 3.1 SH-01: Teacher / Quiz Conductor
-- **Profile:** Faculty members and instructors responsible for creating assessments to evaluate student learning outcomes.
-- **Pain Points:** Accidental double-clicks creating duplicate quizzes; pasting identical questions across multiple rounds; accidental deletion of question banks without confirmation.
-- **Critical Success Factors:**
-  1. Instant notification if an existing quiz has the same or similar title (Search Before Add).
-  2. Immediate rejection when attempting to insert an identical question into the same quiz.
-  3. Mandatory interactive confirmation before deleting quizzes or questions (Poka-Yoke / Error Proofing).
-
-### 3.2 SH-02: Student / Participant
-- **Profile:** Undergraduates taking timed evaluations from varying network conditions and devices.
-- **Pain Points:** Network lag causing duplicate submit clicks; session timeout re-joins creating conflicting participant records; grade penalties due to case mismatches in short-answer questions.
-- **Critical Success Factors:**
-  1. Strict composite uniqueness ensuring one participant per session identifier (`uq_session_participant`).
-  2. Idempotent submission endpoint ensuring one answer record per question per participant (`uq_participant_question`).
-  3. Case-insensitive, whitespace-trimmed evaluation for objective short-answer questions.
-
-### 3.3 SH-03: Professor / Course Evaluator
-- **Profile:** TQM faculty evaluating project execution across Reviews 1 through 4.
-- **Pain Points:** Disjointed project deliverables where code does not reflect the SRS, or where quality tools (FMEA, Pareto) use fictional data rather than real test findings.
-- **Critical Success Factors:**
-  1. Full traceability matrix: $\text{Voice} \rightarrow \text{SRS Requirement} \rightarrow \text{Source Module} \rightarrow \text{Test Case} \rightarrow \text{TQM Defect Log}$.
-  2. Verifiable test suite demonstrating $\ge 100\%$ automated coverage of assigned quality goal features.
-  3. Seamless transition from desktop prototype to production-grade web architecture.
-
-### 3.4 SH-04: University / Academic Institution
-- **Profile:** University administration and accreditation boards (e.g., NAAC / NBA / UGC).
-- **Pain Points:** Grade manipulation, duplicate grade postings, inconsistent assessment records across departments.
-- **Critical Success Factors:**
-  1. Relational database constraints enforcing strict foreign key cascade rules and ACID compliance.
-  2. Immutable timestamping for all quiz creations, session starts, and student submissions.
-
-### 3.5 SH-05: Software Developer (Student Author)
-- **Profile:** Single student engineer responsible for end-to-end delivery under academic timelines.
-- **Pain Points:** Brittle architectures, monolithic scripts where database changes break UI code, slow test suites.
-- **Critical Success Factors:**
-  1. Layered architecture: decoupled API, Service, Repository, and Database layers.
-  2. Reusable validation models (Pydantic) and declarative schema models (SQLAlchemy ORM).
-  3. Fast, automated unit and integration tests executing in under 2 seconds.
-
-### 3.6 SH-06: System Administrator / DevOps
-- **Profile:** Operational role responsible for keeping the assessment platform online, secure, and performant during peak exam loads.
-- **Pain Points:** SQLite database lock errors under concurrent multi-user writes; schema migrations requiring manual SQL scripts on production servers.
-- **Critical Success Factors:**
-  1. Migration to concurrent relational database (PostgreSQL) with connection pooling.
-  2. Version-controlled schema migrations via Alembic.
-  3. Standardized health-check endpoints (`GET /`) and structured logging.
+| Stakeholder ID | Stakeholder / Actor | Category | Primary System Scope | Q06 Relevance |
+| :--- | :--- | :--- | :--- | :--- |
+| **SH-01** | **Teacher / Instructor** | Primary User (Internal Customer) | Auth & profile management, quiz & question authoring, dual-mode setup, live session administration, analytics & leaderboards. | **High:** Primary beneficiary of Search-Before-Add HTTP 409 guards, whitespace canonicalization, and destructive confirmation modals. |
+| **SH-02** | **Student / Participant** | Primary User (External Customer) | Ephemeral PIN join, proctored Assessment Mode, interactive Learning Mode (streaks, powerups, Spaced Second Chance), scorecards. | **High:** Protected by composite DB uniqueness (`uq_session_participant`, `uq_participant_question`), double-submit locks, and normalized grading. |
+| **SH-03** | **Quality Manager / QA Lead** | Quality Governance & Release Readiness | Enforces TQM pipeline rigor, FMEA/Pareto/Fishbone/PDCA controls, defect tracking, and automated/manual QA gates. | **High:** Requires verifiable 100% pass evidence and multi-tier Q06 defense traceability before release. |
+| **SH-04** | **Institution / Exam Governance** | Organizational Customer & Compliance | Enforces assessment integrity (answer-key isolation, shuffled choices), audit timestamps, and zero orphan records. | **Medium:** Relies on relational integrity (`ON DELETE CASCADE`, `UNIQUE` constraints) and ISO 8601 UTC audit trails. |
+| **SH-05** | **Software Engineering Team** | Internal Maintainer | Maintains 3-tier decoupled codebase, Pydantic boundary validation, CSP Level 3 frontend, and anti-bfcache headers. | **High:** Translates Q06 requirements across ORM, Pydantic, Service, API, and DOM layers. |
+| **SH-06** | **System Administrator / Platform Ops** | Support & Operations | Manages PostgreSQL/SQLite persistence, concurrency pragmas, Alembic schema migrations, seeding, and health probes. | **Medium:** Ensures storage-engine integrity, reproducible DDL upgrades, and production availability. |
 
 ---
 
-## 4. Stakeholder Power vs. Interest Grid (Mendelow's Matrix)
+## 3. Master Stakeholder-to-Module & TQM Traceability Matrix
 
-To prioritize quality requirements and manage project communications, stakeholders are mapped across the **Power vs. Interest Grid**:
+| No. | Stakeholder / Actor | Voice of Customer (VOC) – Requirements | Business Processes / Activities | Final Module Allocation | Submodules / Functionalities | Software User Role | SRS / Functional Requirements | Key Database Entities | Controls / Poka-Yoke | TQM KPI |
+| :---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **1** | Teacher / Instructor (`SH-01`) | Register an instructor account easily without creating duplicate accounts for the same email. | Instructor signup, credential capture, email uniqueness verification | **M01 – Instructor Authentication & Account Management** | Instructor registration (`/auth/register`, `/api/auth/register`), password hashing, automatic session cookie login, new-user onboarding flag | Teacher | `FR-AUTH-01`, `FR-AUTH-02`, `FR-Q1`, `FR-Q2`, `FR-Q3` | `User` | Unique constraint `ix_users_email`; trimmed/lowercased email validation; Search-Before-Add HTTP `409` duplicate email rejection; min 6-char password | Duplicate email registration rate ($0\%$); signup validation accuracy ($100\%$) |
+| **2** | Teacher / Instructor (`SH-01`) | Sign in securely, update display identity, change passwords safely, and log out without stale session leaks. | Login/logout lifecycle, profile viewing, credential & identity management | **M01 – Instructor Authentication & Account Management** | Login (`/auth/login`), logout (`/auth/logout`), `/profile` AJAX display name edit, password update, `login_count` tracking, signed cookie auth | Teacher | `FR-15`, `FR-AUTH-03`, `FR-Q2` | `User` | Native `bcrypt` verification; tamper-proof `itsdangerous` HTTP-only cookie (`quiz_session`); Tier 2 blank-name rejection (`422`); `Cache-Control: no-store` anti-bfcache header (`DEF-020`) | Unauthorized access incidents ($0$); post-logout session leakage ($0$) |
+| **3** | Teacher / Instructor (`SH-01`) | Create and edit quizzes with clear titles, descriptions, and Assessment vs. Learning modes without title collisions. | Quiz authoring, metadata editing, assessment mode selection, workspace isolation | **M02 – Quiz & Question Bank Management** | Quiz library (`/quizzes`, `/api/quizzes`), quiz create/update, mode toggle (`assessment` / `learning`), creator-scoped listing (`creator_id`) | Teacher | `FR-01`, `FR-02`, `FR-03`, `FR-16`, `FR-Q1`, `FR-Q2`, `FR-Q3` | `Quiz`, `User` | `UNIQUE` case-insensitive `quizzes.title` (`NOCASE`); multi-whitespace collapse (`DEF-013`); Search-Before-Add HTTP `409`; owner authorization guard (`creator_id`, `DEF-011`) | Duplicate quiz title rate ($0\%$); HTTP `409` collision interception rate ($100\%$) |
+| **4** | Teacher / Instructor (`SH-01`) | Add and edit MCQ, True/False, and Short Answer questions without duplicate prompts or invalid answer keys. | Question bank authoring, option configuration, point weighting, ordering | **M02 – Quiz & Question Bank Management** | Question editor (`/quizzes/{id}/questions`, `/api/questions`), MCQ (2–6 options JSON), True/False, Short Answer, points ($1\text{–}100$), `order_index` | Teacher | `FR-05`, `FR-06`, `FR-07`, `FR-Q1`, `FR-Q2`, `FR-Q3` | `Question`, `Quiz` | Composite `UNIQUE(quiz_id, question_text)` (`uq_quiz_question_text`); Pydantic validation ensuring `correct_answer in options`; dynamic JS field disabling (`DEF-004`) | Scoped duplicate question rate ($0\%$); invalid MCQ answer-key defects ($0\%$) |
+| **5** | Teacher / Instructor (`SH-01`) | Prevent accidental permanent loss of quizzes or question banks from a single misclick on delete. | Destructive confirmation verification & cascading relational cleanup | **M02 – Quiz & Question Bank Management** | Quiz deletion (`DELETE /api/quizzes/{id}`) and question deletion (`DELETE /api/questions/{id}`) with interactive confirmation guard | Teacher | `FR-04`, `FR-08`, `FR-Q4`, `NFR-01` | `Quiz`, `Question`, `Session`, `Participant`, `Submission` | Client-side Poka-Yoke modal (`_confirm_modal.html`, `data-confirm`) intercepting all destructive UI clicks; storage-level `ON DELETE CASCADE` | Accidental deletion rate ($0\%$); post-delete orphan record count ($0$) |
+| **6** | Teacher / Instructor (`SH-01`) | Launch live sessions with readable, collision-free room codes and close sessions cleanly when testing ends. | Live room creation, PIN generation, session status lifecycle control | **M03 – Live Session & Participant Access Control** | Launch session (`/quizzes/{id}/sessions`, `/api/sessions`), unambiguous 6-char code generator (excludes `0, O, 1, I`), End Session workflow | Teacher | `FR-09`, `FR-Q1`, `FR-Q4` | `Session`, `Quiz` | `UNIQUE(session_code)` (`ix_sessions_session_code`); 10-attempt collision-retry loop; Poka-Yoke end-session modal; server guard blocking ended sessions (`DEF-016`) | Session code collision rate ($0\%$); post-close unauthorized submissions ($0$) |
+| **7** | Student / Participant (`SH-02`) | Join live quizzes immediately with Name, Roll No., and Session Code without registration friction or duplicate joins. | Ephemeral student enrollment, room validation, Roll No. deduplication | **M03 – Live Session & Participant Access Control** | Student join portal (`/join`, `/api/sessions/{code}/join`), Roll No. uppercasing, closed-session block, form name preservation on collision | Student (Ephemeral) | `FR-10`, `FR-Q1`, `FR-Q2`, `FR-Q3` | `Participant`, `Session` | Composite `UNIQUE(session_id, student_identifier)` (`uq_session_participant`); Search-Before-Add HTTP `409`; closed-session rejection (`400`); name retention on error (`DEF-014`) | Duplicate roll-number joins per session ($0\%$); enrollment error handling accuracy ($100\%$) |
+| **8** | Student / Participant (`SH-02`) & Institution Governance (`SH-04`) | Take fair evaluations where answer keys cannot be inspected in network traffic and nearby screens show shuffled options. | Secure assessment delivery, payload stripping, deterministic option shuffling | **M04 – Proctored Assessment & Auto-Grading Engine** | Quiz delivery (`/session/{code}/take`, `/api/sessions/{code}/questions`), answer-omitted payload (`get_session_questions`), seeded option shuffle per `(participant_id, question_id, attempt)` | Student (Ephemeral) | `FR-16`, `NFR-03` | `Question`, `Session`, `Participant` | Explicit server-side removal of `correct_answer` from student payloads; deterministic `random.Random` shuffling without extra DB rows; ended-session redirect | Answer-key payload exposure incidents ($0$); FMEA FM-06 RPN reduction ($504 \rightarrow 2$, $-99.6\%$) |
+| **9** | Student / Participant (`SH-02`) | Submit answers without double-submit crashes on slow Wi-Fi and receive fair grading despite capitalization or extra spaces. | Batch quiz submission, duplicate submission block, automated objective grading | **M04 – Proctored Assessment & Auto-Grading Engine** | Batch submit (`/session/{code}/submit`), MCQ/True-False/Short-Answer evaluator (`GradingService`), unanswered-item tolerance, submit confirmation modal | Student (Ephemeral) | `FR-11`, `FR-12`, `FR-Q1`, `FR-Q4`, `NFR-03` | `Submission`, `Participant`, `Question` | Composite `UNIQUE(participant_id, question_id)` (`uq_participant_question`); pre-submit guard (`409`); JS double-submit button lock + confirm modal; `.strip().casefold()` grading | Duplicate submission rate ($0\%$); short-answer false-negative rate ($0\%$); grading latency ($<100\text{ ms}$) |
+| **10** | Student / Participant (`SH-02`) | View total score, percentage accuracy, and itemized correct/incorrect feedback right after finishing. | Post-quiz scorecard compilation, rank & review presentation | **M04 – Proctored Assessment & Auto-Grading Engine** | Student results page (`/session/{code}/results`), score & accuracy card, Learning Mode peak streak summary, per-question breakdown | Student (Ephemeral) | `FR-13`, `FR-16` | `Submission`, `Participant`, `Question`, `Session` | Read-only scoped scorecard rendering validated against `participant_id` & `session_code`; access blocked cleanly if session terminated prior to start | Scorecard computation time ($<100\text{ ms}$); grading calculation accuracy ($100\%$) |
+| **11** | Student / Participant (`SH-02`) | Practice interactively in Learning Mode with instant feedback, streaks, and capped powerups without score inflation. | Step-by-step formative answering, streak progression, powerup reward drops | **M05 – Learning Mode, Streaks & Spaced Powerup Engine** | Interactive stepper (`take.html`, `app.js`), real-time check (`POST /answer`), 3-streak powerup unlocks (distinct draw: `50:50`, `Double Surge`, `Second Chance`), audio toggle | Student (Ephemeral) | `FR-16`, `FR-17` | `Quiz`, `Participant` (`game_state_json`), `Submission`, `Question` | Strict mode guard returning `403` for powerups in `assessment` mode; Upper Specification Limit `MAX_POWERUPS = 3`; draw-without-replacement (`DEF-019`) | Hard-cap violations ($0$); Assessment-mode powerup leaks ($0\%$) |
+| **12** | Student / Participant (`SH-02`) | Recover missed questions via spaced retry rather than instant guessing, while preserving single-submission DB integrity. | Spaced retrieval cooldown tracking, distractor masking, multiplier scoring, score update | **M05 – Learning Mode, Streaks & Spaced Powerup Engine** | `50:50` distractor elimination, `Double Surge` $2\times$ points, `Second Chance` modal with 3-question cooldown, `attempt=2` reshuffle, Final Redemption Round | Student (Ephemeral) | `FR-17`, `FR-Q1` | `Participant` (`game_state_json`), `Submission`, `Question` | Cognitive Poka-Yoke cooldown (`gap >= 3` questions, HTTP `400` earlier); `50:50` preserves correct answer; `Second Chance` performs SQL `UPDATE` on existing `Submission` (never `INSERT`) | Duplicate `Submission` rows after retry ($0$); cooldown enforcement accuracy ($100\%$) |
+| **13** | Teacher / Instructor (`SH-01`) | Monitor live participants, view leaderboards, track powerup/retry usage, and inspect question-level accuracy. | Real-time session monitoring, leaderboard ranking, item-wise SQC accuracy analytics | **M06 – Analytics, Leaderboards & Reports (MIS)** | Session analytics (`/sessions/{id}/results`, `/api/sessions/{id}/results`), auto-polling sync (`DEF-015`), Total/Submitted/Avg/Max cards, conditional Learning columns (`Peak Streak`, `Powerups`, `Retries`), per-question accuracy bars | Teacher | `FR-14`, `FR-16` | `Session`, `Participant`, `Submission`, `Question` | Authenticated teacher access check; read-only live sync polling; empty-cohort division-by-zero guards | Live sync accuracy ($100\%$); item accuracy calculation precision ($100\%$) |
+| **14** | Teacher / Instructor (`SH-01`) | Review consistent cumulative teaching metrics across dashboard and profile views scoped strictly to own quizzes. | Instructor impact aggregation, cross-view dashboard & profile synchronization | **M06 – Analytics, Leaderboards & Reports (MIS)** | Dashboard (`/dashboard`) & Profile (`/profile`) 2×2 stats (`Quizzes Authored`, `Active Sessions`, `Students Enrolled`, `Assessments Graded`) via `get_instructor_stats()` | Teacher | `FR-02`, `FR-14`, `FR-15` | `User`, `Quiz`, `Session`, `Participant`, `Submission` | Single Source of Truth service method (`SessionService.get_instructor_stats`) scoped by `creator_id` (`DEF-012`), blocking cross-instructor data visibility (`DEF-011`) | Cross-view stat discrepancy ($0$); cross-tenant data leaks ($0$) |
+| **15** | Institution / Exam Governance (`SH-04`) | Guarantee tamper-resistant grades, complete ISO timestamps, and zero orphaned assessment data across deletes. | Institutional data governance, chronological auditing, relational cascade hygiene | **M07 – Data Integrity, Security & Q06 Defense Architecture** | Non-nullable ISO 8601 UTC audit timestamps (`created_at`, `updated_at`, `started_at`, `joined_at`, `ended_at`, `submitted_at`), cascading deletes, ACID constraints | Institution / Governance | `NFR-01`, `NFR-02`, `FR-Q1` | `User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission` | `PRAGMA foreign_keys = ON` (SQLite) & PostgreSQL FK `ON DELETE CASCADE`; non-nullable audit timestamps; declarative `UniqueConstraint`s | Orphaned child records ($0$); timestamp audit completeness ($100\%$) |
+| **16** | Software Engineering Team (`SH-05`) | Maintain a decoupled 3-tier codebase with strict boundary validation, CSP compliance, and zero cache leaks. | 3-tier architecture governance, boundary validation, security & static asset hardening | **M07 – Data Integrity, Security & Q06 Defense Architecture** | API $\rightarrow$ Service $\rightarrow$ Repository layering, Pydantic v2 validators (`backend/models.py`), CSP Level 3 event-delegated JS (`app.js`), HTTP `Cache-Control` middleware | Engineering / Maintainer | `NFR-04`, `FR-Q2`, `FR-Q3`, `FR-Q4` | `User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission` | Zero SQL in services; zero HTTP/UI in repositories; pre-DB `422` Pydantic checks; zero inline JS/handlers (`DEF-009`); `no-store` HTML cache headers (`DEF-020`) | Cross-tier leakage incidents ($0$); CSP Level 3 console violations ($0$); Vital Few recurrence ($0\%$) |
+| **17** | Quality Manager / QA Lead (`SH-03`) | Govern TQM risk controls and defect reduction using empirical defect logs and quantitative SQC tools rather than synthetic metrics. | Quality governance, failure-mode risk mitigation, Pareto/Ishikawa RCA & PDCA improvement | **M08 – Quality Assurance, TQM Governance & Platform Operations** | AIAG/VDA FMEA (`tqm/fmea.md`), SIPOC (`tqm/sipoc.md`), 80/20 Pareto (`tqm/pareto.md`), 6M Fishbone (`tqm/fishbone.md`), 4-Cycle PDCA (`tqm/pdca.md`), IEEE 829 Defect Log (`DEF-001`–`DEF-020`) | Quality Manager | `SRS §1.3`, `SRS §7`, `NFR-08` | `Defect_Log` (`docs/defect-log.md`), `TQM Artifacts` (`tqm/*.md`) | Bidirectional traceability (`SH` $\rightarrow$ `VoS` $\rightarrow$ `SRS` $\rightarrow$ `Code` $\rightarrow$ `Test` $\rightarrow$ `Defect`); 5-Why root cause analysis; formal defect closure checks | Aggregate FMEA RPN reduction ($98.98\%$: $3,250 \rightarrow 33$); Top-5 defect concentration ($75.0\%$); open critical defects ($0$) |
+| **18** | Quality Manager / QA Lead (`SH-03`) | Confirm objectively through repeatable CI regression suites and manual QA checks that all Q06 features and dual modes pass 100%. | Automated regression execution, JUnit XML reporting, manual browser QA sign-off | **M08 – Quality Assurance, TQM Governance & Platform Operations** | 9 pytest suites (`tests/test_*.py`), JUnit XML artifact (`test-results/automated-results.xml`), 26-scenario manual test plan (`docs/manual-test-plan.md`, `docs/testing.md`) | QA Lead / Release Engineer | `NFR-08`, `FR-Q1`–`FR-Q4`, `FR-16`, `FR-17` | `Automated_Test_Suite`, `Manual_Test_Plan` | Isolated `StaticPool` DB test fixtures; documented Windows loopback execution harness (`DEF-007`); full end-to-end HTML + API coverage | Automated pass rate ($100\%$ — $99/99$); manual QA pass rate ($100\%$ — $26/26$ = **125 checks**) |
+| **19** | System Administrator / Platform Ops (`SH-06`) | Run the platform reliably under concurrent classroom load with automated migrations, seed data, and health checks. | DB provisioning, concurrent write handling, versioned DDL upgrades, seeding & monitoring | **M08 – Quality Assurance, TQM Governance & Platform Operations** | SQLAlchemy PostgreSQL/SQLite engine (`backend/database.py`), Alembic migrations (`alembic/`), demo seeding (`backend/seed.py`), `/health` & `/api/health` endpoints | System Administrator | `NFR-05`, `NFR-06`, `NFR-07` | `Alembic_Version`, all 6 Core ORM Tables | `check_same_thread=False` + WAL pragmas (`DEF-001`); automated `alembic upgrade head` migrations (zero manual prod SQL); static `no-cache, must-revalidate` headers | Health endpoint latency ($<50\text{ ms}$); migration failure rate ($0\%$); DB write lock errors ($0$) |
+
+---
+
+## 4. Final Module Allocation Architecture (`M01` – `M08`)
+
+The 19 stakeholder requirements consolidate cleanly into **8 modular software & governance components**:
+
+| Module Code | Final Module Allocation | Primary Codebase & Artifact Ownership | Core Entities |
+| :--- | :--- | :--- | :--- |
+| **M01** | **Instructor Authentication & Account Management** | `backend/api/auth.py`, `backend/services/auth_service.py`, `backend/repositories/user_repo.py`, `backend/middleware/auth.py`, `frontend/routes/auth_routes.py`, `frontend/templates/profile.html` | `User` |
+| **M02** | **Quiz & Question Bank Management** | `backend/api/quizzes.py`, `backend/api/questions.py`, `backend/services/quiz_service.py`, `backend/services/question_service.py`, `frontend/templates/quizzes/` | `Quiz`, `Question` |
+| **M03** | **Live Session & Participant Access Control** | `backend/api/sessions.py`, `backend/services/session_service.py`, `backend/repositories/session_repo.py`, `frontend/routes/student_routes.py`, `frontend/templates/student/join.html` | `Session`, `Participant` |
+| **M04** | **Proctored Assessment & Auto-Grading Engine** | `backend/services/grading_service.py`, `backend/services/session_service.py`, `frontend/templates/student/take.html`, `frontend/templates/student/results.html` | `Question`, `Participant`, `Submission` |
+| **M05** | **Learning Mode, Streaks & Spaced Powerup Engine** | `backend/services/game_service.py`, `backend/api/sessions.py`, `frontend/static/js/app.js`, `frontend/templates/student/take.html` | `Quiz`, `Participant`, `Submission` |
+| **M06** | **Analytics, Leaderboards & Reports (MIS)** | `backend/services/session_service.py`, `frontend/routes/teacher_routes.py`, `frontend/templates/dashboard.html`, `frontend/templates/sessions/results.html` | `Quiz`, `Session`, `Participant`, `Submission` |
+| **M07** | **Data Integrity, Security & Q06 Defense Architecture** | `backend/db_models.py`, `backend/models.py`, `backend/main.py`, `frontend/templates/partials/_confirm_modal.html`, `frontend/static/js/app.js` | All 6 ORM Entities |
+| **M08** | **Quality Assurance, TQM Governance & Platform Operations** | `tqm/` (`fmea.md`, `sipoc.md`, `pareto.md`, `fishbone.md`, `pdca.md`), `docs/`, `tests/`, `alembic/`, `backend/database.py`, `backend/seed.py` | All 6 ORM Entities + TQM/QA Artifacts |
+
+> [!NOTE]
+> **Scope Boundary (Multi-Tenant Super Admin):** In alignment with [Scope Definition §4](scope.md#4-out-of-scope), complex multi-tenant SaaS organizational administration, subscription plans, and commercial billing are **explicitly out of scope** for the current release. Governance and platform operations are handled within **M07** and **M08** across `Teacher`, `Student (Ephemeral)`, `Institution Governance`, `Quality Manager / QA Lead`, `Engineering`, and `System Administrator` actors. Multi-tenant platform administration remains documented as a future roadmap enhancement.
+
+---
+
+## 5. Stakeholder Power vs. Interest Grid (Mendelow's Matrix)
+
+To prioritize quality requirements and communication channels across product engineering and operations, stakeholders are classified on the **Power vs. Interest Grid**:
 
 ```mermaid
 quadrantChart
@@ -100,31 +97,31 @@ quadrantChart
     quadrant-4 Keep Informed
     "SH-01: Teacher": [0.85, 0.75]
     "SH-02: Student": [0.80, 0.40]
-    "SH-03: Professor": [0.95, 0.95]
-    "SH-04: University": [0.35, 0.85]
-    "SH-05: Developer": [0.90, 0.60]
-    "SH-06: SysAdmin": [0.55, 0.50]
+    "SH-03: Quality / QA": [0.95, 0.90]
+    "SH-04: Institution": [0.40, 0.85]
+    "SH-05: Engineering": [0.90, 0.65]
+    "SH-06: Platform Ops": [0.60, 0.55]
 ```
 
-### Engagement Strategy by Quadrant:
+### Engagement Strategy by Quadrant
 1. **Manage Closely (High Power, High Interest):**
-   - **SH-03 (Professor / Evaluator):** Direct stakeholder. Deliverables must precisely match academic rubrics and TQM methodologies.
-   - **SH-01 (Teacher / Conductor):** Primary operator. Workflows for creating, managing, and conducting quizzes must be frictionless and error-proof.
+   - **SH-03 (Quality Manager / QA Lead):** Release candidates must meet 100% automated/manual QA gates, zero critical defects, and empirical SQC/FMEA risk targets.
+   - **SH-01 (Teacher / Instructor):** Authoring, session hosting, profile security, and live analytics workflows remain frictionless and Q06-guarded.
 2. **Keep Satisfied (High Power, Low/Moderate Interest):**
-   - **SH-04 (University / Institution):** Enforce data integrity, security, and auditability at the architectural level.
-3. **Keep Informed (Low Power, High Interest):**
-   - **SH-02 (Student / Participant):** Ensure intuitive submission flow, immediate feedback, and transparent scoring rules.
-   - **SH-05 (Developer):** Continuously align technical choices with course requirements.
-4. **Monitor (Low Power, Moderate Interest):**
-   - **SH-06 (SysAdmin / Operations):** Provide health checks, documentation, and standard environment configuration.
+   - **SH-04 (Institution / Exam Governance):** Enforce storage-level integrity, payload answer hiding, and ISO 8601 auditability.
+3. **Keep Informed (Low/Moderate Power, High Interest):**
+   - **SH-02 (Student / Participant):** Ensure intuitive PIN join, dual-mode responsiveness, transparent scorecards, and fair grading.
+   - **SH-05 (Software Engineering Team):** Maintain 3-tier decoupling, Pydantic pre-add boundaries, and CSP compliance.
+4. **Monitor (Moderate Power, Moderate Interest):**
+   - **SH-06 (System Administrator / Platform Ops):** Provide `/health` and `/api/health` readiness probes, Alembic migrations, and reproducible seed utilities.
 
 ---
 
-## 5. Next Steps: Traceability Forward
+## 6. Downstream Traceability Links
 
-With Stage 1 complete, all downstream requirements and tests will be tagged with their originating Stakeholder ID (`SH-01` through `SH-06`). 
-
-The immediate next step is **Stage 2: Voice of the Stakeholder (VoS)**, where:
-1. Raw stakeholder statements will be collected.
-2. Each statement will be analyzed using **CTQ (Critical to Quality)** trees to extract core customer needs.
-3. Traceable VoS requirements (`VoS-01`, `VoS-02`, etc.) will be established to form the foundation of the rebuilt SRS.
+All rows and modules in this matrix trace forward through the completed project documentation:
+- **Voice of Stakeholder & CTQ Trees:** [docs/voice-of-stakeholder.md](voice-of-stakeholder.md)
+- **Software Requirements Specification:** [docs/SRS.md](SRS.md)
+- **Relational Schema & Constraints:** [docs/database-design.md](database-design.md) & [backend/db_models.py](../backend/db_models.py)
+- **Verification & QA Evidence (99 Automated + 26 Manual = 125 Checks):** [docs/testing.md](testing.md) & [docs/manual-test-plan.md](manual-test-plan.md)
+- **Defect & Root-Cause Governance:** [docs/defect-log.md](defect-log.md) & [tqm/](../tqm/)
