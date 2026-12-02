@@ -9,11 +9,11 @@
       <span class="badge badge-active" style="margin-bottom: 0.5rem;">Student Portal</span>
       <h1 style="font-size: 1.6rem; font-weight: 700;">Join Assessment Session</h1>
       <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
-        Enter your credentials and the 6-character session code to begin.
+        Account-free entry for Learning &amp; Class Test sessions. Double-check your Roll Number before confirming.
       </p>
     </div>
 
-    <form action="/join" method="post" id="joinForm">
+    <form action="/join" method="post" id="joinForm" data-confirm-join="true">
       <div class="form-group">
         <label for="session_code" class="form-label">Session Code <span style="color:var(--danger)">*</span></label>
         <input type="text" id="session_code" name="session_code" class="form-control" placeholder="e.g. 7X3K9P" value="{{ initial_code or '' }}" style="font-family: monospace; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 0.1em; text-align: center;" maxlength="10" required {% if not initial_code %}autofocus{% endif %}>

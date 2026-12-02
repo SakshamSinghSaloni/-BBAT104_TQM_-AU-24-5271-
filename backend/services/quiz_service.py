@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
+from backend.models import DEFAULT_QUIZ_MODE, normalize_quiz_mode
 from backend.repositories.quiz_repo import QuizRepository
 
 
@@ -18,7 +19,7 @@ class QuizService:
         self,
         title: str | Any,
         description: Optional[str] = None,
-        mode: str = "assessment",
+        mode: str = DEFAULT_QUIZ_MODE,
         creator_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
@@ -32,6 +33,8 @@ class QuizService:
             creator_id = getattr(title, "creator_id", creator_id)
             title = title.title
 
+        normalized_mode = normalize_quiz_mode(mode)
+
         # Duplicate Prevention check
         existing = self.repo.find_by_title(title)
         if existing:
@@ -40,7 +43,7 @@ class QuizService:
             )
 
         return self.repo.create(
-            title=title, description=description, mode=mode, creator_id=creator_id
+            title=title, description=description, mode=normalized_mode, creator_id=creator_id
         )
 
     def get_quiz(self, quiz_id: int) -> Optional[Dict[str, Any]]:

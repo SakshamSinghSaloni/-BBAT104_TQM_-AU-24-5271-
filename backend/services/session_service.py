@@ -12,7 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session as DbSession
 
 from backend.db_models import Participant, Quiz, Session, Submission
-from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetailResponse
+from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetailResponse, normalize_quiz_mode
 from backend.repositories.question_repo import QuestionRepository
 from backend.repositories.quiz_repo import QuizRepository
 from backend.repositories.session_repo import SessionRepository
@@ -43,6 +43,16 @@ class SessionService:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Quiz with ID {quiz_id} does not exist.",
+            )
+
+        if normalize_quiz_mode(quiz.get("mode")) == "cbt":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Real CBT Assessment sessions require Exam Controller scheduling and verified "
+                    "candidate rosters (planned in Roadmap Phases 4-5). Switch the quiz to "
+                    "Class / Unit Test or Learning Mode to host a live PIN session."
+                ),
             )
 
         # Generate unique code with collision retry
@@ -341,7 +351,7 @@ class SessionService:
             "ended_at": session.ended_at,
             "quiz_id": quiz["id"] if quiz else session.quiz_id,
             "quiz_title": quiz["title"] if quiz else "Unknown Quiz",
-            "quiz_mode": quiz.get("mode", "assessment") if quiz else "assessment",
+            "quiz_mode": normalize_quiz_mode(quiz.get("mode") if quiz else None),
             "total_participants": len(participants),
             "total_submissions": len([p for p in participant_results if p["has_submitted"]]),
             "max_score": max_score,

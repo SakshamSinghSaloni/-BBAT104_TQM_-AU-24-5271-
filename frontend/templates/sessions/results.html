@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_mode_badge.html" import mode_badge %}
 
 {% block title %}Session Analytics — {{ results.session_code }}{% endblock %}
 
@@ -18,9 +19,7 @@
         {% if results.status == 'active' %}<span class="pulse-dot"></span>{% endif %}
         {{ results.status }}
       </span>
-      <span class="badge badge-secondary" style="font-size: 0.82rem; padding: 0.3rem 0.7rem;">
-        {% if results.quiz_mode == 'learning' %}🎓 Learning{% else %}📋 Assessment{% endif %}
-      </span>
+      {{ mode_badge(results.quiz_mode) }}
     </div>
     <p class="page-subtitle" style="margin-top: 0.6rem; font-size: 1.05rem; color: var(--text-muted);">
       Quiz: <strong style="color: var(--text-main); font-weight: 600;">{{ results.quiz_title }}</strong> &bull;

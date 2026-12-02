@@ -728,3 +728,57 @@ def test_question_creation_rejects_multi_space_and_casing_duplicates(auth_client
     )
     assert q_add2.status_code == 400
     assert "already exists in this quiz" in q_add2.text
+
+
+def test_join_page_renders_roll_no_confirmation_modal_hooks(client):
+    """Phase 1: Verify /join renders Roll No. confirmation modal hooks and clean JS/CSS handlers."""
+    join_resp = client.get("/join")
+    assert join_resp.status_code == 200
+    assert 'id="joinForm"' in join_resp.text
+    assert 'data-confirm-join="true"' in join_resp.text
+    assert 'id="confirmModal"' in join_resp.text
+    assert 'id="confirmModalTitle"' in join_resp.text
+    assert "/static/js/app.js?v=3.0.1" in join_resp.text
+    assert "/static/css/style.css?v=3.0.1" in join_resp.text
+
+    js_resp = client.get("/static/js/app.js")
+    assert js_resp.status_code == 200
+    assert "Verify Your Roll Number" in js_resp.text
+    assert "data-confirm-join" in js_resp.text
+
+
+def test_quiz_library_renders_three_modes_and_gates_cbt_launch(auth_client):
+    """Phase 1: Verify all 3 modes appear on /quizzes and CBT live PIN launch is blocked until Phases 4-5."""
+    lib_resp = auth_client.get("/quizzes")
+    assert lib_resp.status_code == 200
+    assert 'value="class_test"' in lib_resp.text
+    assert 'value="learning"' in lib_resp.text
+    assert 'value="cbt"' in lib_resp.text
+
+    # Create Class / Unit Test quiz and Real CBT quiz via web form
+    r_class = auth_client.post(
+        "/quizzes",
+        data={"title": "Unit Test 1", "description": "Weekly unit quiz", "mode": "class_test"},
+        follow_redirects=False,
+    )
+    assert r_class.status_code == 303
+
+    r_cbt = auth_client.post(
+        "/quizzes",
+        data={"title": "Entrance Mock CBT", "description": "Final CBT", "mode": "cbt"},
+        follow_redirects=False,
+    )
+    assert r_cbt.status_code == 303
+
+    lib_after = auth_client.get("/quizzes")
+    assert lib_after.status_code == 200
+    assert "Class Test" in lib_after.text
+    assert "Real CBT" in lib_after.text
+    assert "CBT Pending" in lib_after.text
+
+    # Find CBT quiz ID and confirm direct launch returns 403 flash banner cleanly
+    quizzes = auth_client.get("/api/quizzes").json()
+    cbt_quiz = next(q for q in quizzes if q["title"] == "Entrance Mock CBT")
+    launch_resp = auth_client.post(f"/quizzes/{cbt_quiz['id']}/sessions")
+    assert launch_resp.status_code == 403
+    assert "Phases 4-5" in launch_resp.text

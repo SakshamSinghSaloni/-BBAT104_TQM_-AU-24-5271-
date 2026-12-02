@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_mode_badge.html" import mode_badge %}
 
 {% block title %}Assessment Results{% endblock %}
 
@@ -9,11 +10,9 @@
     <span class="badge {% if result.percentage >= 50 %}badge-active{% else %}badge-ended{% endif %}" style="margin-bottom: 0.75rem;">
       Evaluation Complete
     </span>
-    {% if quiz_mode == 'learning' %}
-      <span class="badge badge-secondary badge-mode-learning" style="margin-bottom: 0.75rem;">
-        🎓 Learning Mode
-      </span>
-    {% endif %}
+    <span style="margin-bottom: 0.75rem; display: inline-block;">
+      {{ mode_badge(quiz_mode, full_label=true) }}
+    </span>
 
     <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.25rem;">
       {{ result.student_name }}

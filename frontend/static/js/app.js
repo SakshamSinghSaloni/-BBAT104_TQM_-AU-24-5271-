@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /**
  * Confirmation Modal
- * Intercepts destructive actions (deletions, session termination) and requires explicit confirmation.
+ * Intercepts destructive actions (`data-confirm`) and `/join` Roll No. entries (`data-confirm-join`).
  */
 function initConfirmationModal() {
   const modalOverlay = document.getElementById('confirmModal');
@@ -28,11 +28,80 @@ function initConfirmationModal() {
   const cancelBtn = document.getElementById('confirmModalCancel');
 
   let activeForm = null;
+  let activeMode = null;
+
+  function resetModalControls() {
+    if (confirmBtn) {
+      confirmBtn.className = 'btn btn-danger btn-sm';
+      confirmBtn.textContent = 'Confirm';
+      confirmBtn.disabled = false;
+    }
+    if (cancelBtn) {
+      cancelBtn.textContent = 'Cancel';
+    }
+  }
+
+  function closeModal(focusRollInput = false) {
+    modalOverlay.classList.remove('open');
+    const shouldFocusRoll = focusRollInput && activeMode === 'join';
+    activeForm = null;
+    activeMode = null;
+    resetModalControls();
+    if (shouldFocusRoll) {
+      const rollInput = document.getElementById('student_identifier');
+      if (rollInput) {
+        rollInput.focus();
+        rollInput.select();
+      }
+    }
+  }
+
+  function buildJoinConfirmContent(code, studentName, rollNo) {
+    const wrapper = document.createElement('div');
+    const box = document.createElement('div');
+    box.className = 'join-confirm-summary';
+
+    const rows = [
+      { label: 'Session Code', value: code, isRoll: false },
+      { label: 'Full Name', value: studentName, isRoll: false },
+      { label: 'Roll Number / ID', value: rollNo, isRoll: true },
+    ];
+    rows.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'join-confirm-row';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'join-confirm-label';
+      lbl.textContent = item.label;
+
+      const val = document.createElement('span');
+      if (item.isRoll) {
+        val.className = 'join-confirm-roll';
+      } else {
+        val.style.fontWeight = '600';
+      }
+      val.textContent = item.value;
+
+      row.appendChild(lbl);
+      row.appendChild(val);
+      box.appendChild(row);
+    });
+
+    const note = document.createElement('p');
+    note.className = 'join-confirm-note';
+    note.textContent = 'Please verify your Roll Number carefully. Once joined, duplicate entries with this Roll Number are blocked for this session.';
+
+    wrapper.appendChild(box);
+    wrapper.appendChild(note);
+    return wrapper;
+  }
 
   document.querySelectorAll('form[data-confirm]').forEach((form) => {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       activeForm = form;
+      activeMode = 'confirm';
+      resetModalControls();
 
       const title = form.getAttribute('data-confirm-title') || 'Confirm Action';
       const message = form.getAttribute('data-confirm') || 'Are you sure you want to proceed with this operation?';
@@ -44,20 +113,73 @@ function initConfirmationModal() {
     });
   });
 
+  const joinForm = document.getElementById('joinForm');
+  if (joinForm && joinForm.hasAttribute('data-confirm-join')) {
+    joinForm.addEventListener('submit', (e) => {
+      if (!joinForm.hasAttribute('data-confirm-join')) return;
+      if (typeof joinForm.reportValidity === 'function' && !joinForm.reportValidity()) {
+        return;
+      }
+
+      e.preventDefault();
+      const codeInput = document.getElementById('session_code');
+      const nameInput = document.getElementById('student_name');
+      const rollInput = document.getElementById('student_identifier');
+
+      const cleanCode = (codeInput ? codeInput.value : '').trim().toUpperCase();
+      const cleanName = (nameInput ? nameInput.value : '').trim();
+      const cleanRoll = (rollInput ? rollInput.value : '').trim().toUpperCase();
+
+      if (codeInput) codeInput.value = cleanCode;
+      if (nameInput) nameInput.value = cleanName;
+      if (rollInput) rollInput.value = cleanRoll;
+
+      activeForm = joinForm;
+      activeMode = 'join';
+
+      if (modalTitle) modalTitle.textContent = 'Verify Your Roll Number';
+      if (modalMessage) {
+        modalMessage.textContent = '';
+        modalMessage.appendChild(buildJoinConfirmContent(cleanCode, cleanName, cleanRoll));
+      }
+      if (cancelBtn) cancelBtn.textContent = 'Edit Roll No.';
+      if (confirmBtn) {
+        confirmBtn.className = 'btn btn-primary btn-sm';
+        confirmBtn.textContent = 'Confirm & Enter Room';
+        confirmBtn.disabled = false;
+      }
+
+      modalOverlay.classList.add('open');
+    });
+  }
+
   if (cancelBtn) {
     cancelBtn.addEventListener('click', () => {
-      modalOverlay.classList.remove('open');
-      activeForm = null;
+      closeModal(true);
     });
   }
 
   if (confirmBtn) {
     confirmBtn.addEventListener('click', () => {
       if (activeForm) {
+        const formToSubmit = activeForm;
+        const submittedMode = activeMode;
+        confirmBtn.disabled = true;
         modalOverlay.classList.remove('open');
-        // Bypass data-confirm check on actual submit
-        activeForm.removeAttribute('data-confirm');
-        activeForm.submit();
+        activeForm = null;
+        activeMode = null;
+
+        if (submittedMode === 'join') {
+          formToSubmit.removeAttribute('data-confirm-join');
+          const joinBtn = formToSubmit.querySelector('button[type="submit"]');
+          if (joinBtn) {
+            joinBtn.disabled = true;
+            joinBtn.textContent = 'Entering Room...';
+          }
+        } else {
+          formToSubmit.removeAttribute('data-confirm');
+        }
+        formToSubmit.submit();
       }
     });
   }
@@ -65,8 +187,7 @@ function initConfirmationModal() {
   // Close modal when clicking outside box
   modalOverlay.addEventListener('click', (e) => {
     if (e.target === modalOverlay) {
-      modalOverlay.classList.remove('open');
-      activeForm = null;
+      closeModal(true);
     }
   });
 }
@@ -93,7 +214,7 @@ function initDoubleSubmitPrevention() {
 
     form.addEventListener('submit', () => {
       const submitBtn = form.querySelector('button[type="submit"]');
-      if (submitBtn && !form.hasAttribute('data-confirm')) {
+      if (submitBtn && !form.hasAttribute('data-confirm') && !form.hasAttribute('data-confirm-join')) {
         setTimeout(() => {
           submitBtn.disabled = true;
           submitBtn.dataset.originalText = submitBtn.textContent;
@@ -1041,7 +1162,7 @@ function initSessionResultsMonitor() {
 
   const sessionId = monitor.dataset.sessionId;
   let sessionStatus = monitor.dataset.sessionStatus;
-  const quizMode = monitor.dataset.quizMode || 'assessment';
+  const quizMode = monitor.dataset.quizMode || 'class_test';
   const sessionCode = monitor.dataset.sessionCode || '';
 
   if (!sessionId || sessionStatus !== 'active') return;

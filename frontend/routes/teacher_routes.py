@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.middleware.auth import get_current_user_optional
-from backend.models import QuestionCreate, QuizCreate, UserProfileUpdate
+from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserProfileUpdate
 from backend.services.auth_service import AuthService
 from backend.services.question_service import QuestionService
 from backend.services.quiz_service import QuizService
@@ -111,7 +111,7 @@ def create_quiz_form(
     request: Request,
     title: str = Form(...),
     description: Optional[str] = Form(None),
-    mode: str = Form("assessment"),
+    mode: str = Form(DEFAULT_QUIZ_MODE),
     current_user=Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
@@ -329,6 +329,7 @@ def delete_question_form(
 @router.post("/quizzes/{quiz_id}/sessions")
 def launch_session_action(
     quiz_id: int,
+    request: Request,
     current_user=Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
@@ -348,7 +349,23 @@ def launch_session_action(
         )
 
     session_service = SessionService(db)
-    session = session_service.create_session(quiz_id)
+    try:
+        session = session_service.create_session(quiz_id)
+    except HTTPException as exc:
+        quizzes = quiz_service.list_quizzes(creator_id=current_user.id if current_user else None)
+        return templates.TemplateResponse(
+            request=request,
+            name="quizzes/list.html",
+            context={
+                "request": request,
+                "current_user": current_user,
+                "quizzes": quizzes,
+                "flash_message": exc.detail,
+                "flash_type": "danger",
+            },
+            status_code=exc.status_code,
+        )
+
     return RedirectResponse(
         url=f"/sessions/{session.id}/results",
         status_code=status.HTTP_303_SEE_OTHER,

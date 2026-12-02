@@ -71,7 +71,7 @@ class Quiz(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(200, collation="NOCASE"), unique=True, nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    mode: Mapped[str] = mapped_column(String(20), nullable=False, default="assessment")
+    mode: Mapped[str] = mapped_column(String(20), nullable=False, default="class_test")
     creator_id: Mapped[Optional[int]] = mapped_column(
         Integer,
         ForeignKey("users.id", ondelete="SET NULL"),

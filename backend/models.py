@@ -10,13 +10,28 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-# Supported question types
+# Supported question types & quiz delivery modes
 QuestionType = Literal["mcq", "true_false", "short_answer"]
-QuizMode = Literal["assessment", "learning"]
+QuizMode = Literal["learning", "class_test", "cbt"]
+DEFAULT_QUIZ_MODE: QuizMode = "class_test"
+
+
+def normalize_quiz_mode(
+    value: Optional[str], *, default: Optional[str] = DEFAULT_QUIZ_MODE
+) -> Optional[str]:
+    """Canonicalize quiz mode strings, aliasing legacy 'assessment' to 'class_test'."""
+    if value is None:
+        return default
+    cleaned = str(value).strip().lower()
+    if not cleaned:
+        return default
+    if cleaned == "assessment":
+        return "class_test"
+    return cleaned
 
 
 # ==========================================
@@ -27,8 +42,17 @@ class QuizCreate(BaseModel):
     """Payload for creating a new quiz."""
     title: str = Field(..., max_length=200, description="Title of the quiz")
     description: Optional[str] = Field(None, max_length=1000, description="Optional description")
-    mode: QuizMode = Field(default="assessment", description="Assessment vs Learning mode")
+    mode: QuizMode = Field(
+        default=DEFAULT_QUIZ_MODE,
+        description="Delivery mode: class_test, learning, or cbt (legacy 'assessment' aliases to 'class_test')",
+    )
     creator_id: Optional[int] = Field(None, description="Optional ID of instructor who created this quiz")
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def validate_mode(cls, v: Any) -> str:
+        normalized = normalize_quiz_mode(v, default=DEFAULT_QUIZ_MODE)
+        return normalized  # type: ignore[return-value]
 
     @field_validator("title")
     @classmethod
@@ -51,7 +75,18 @@ class QuizUpdate(BaseModel):
     """Payload for modifying an existing quiz."""
     title: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = Field(None, max_length=1000)
-    mode: Optional[QuizMode] = Field(None, description="Assessment vs Learning mode")
+    mode: Optional[QuizMode] = Field(
+        None,
+        description="Delivery mode: class_test, learning, or cbt (legacy 'assessment' aliases to 'class_test')",
+    )
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def validate_mode(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = normalize_quiz_mode(v, default=None)
+        return cleaned if cleaned is not None else ""
 
     @field_validator("title")
     @classmethod
@@ -71,7 +106,7 @@ class QuizResponse(BaseModel):
     id: int
     title: str
     description: Optional[str] = None
-    mode: str = "assessment"
+    mode: str = DEFAULT_QUIZ_MODE
     creator_id: Optional[int] = None
     question_count: int = 0
     created_at: str
@@ -266,7 +301,7 @@ class SessionResponse(BaseModel):
     started_at: str
     ended_at: Optional[str] = None
     quiz_title: Optional[str] = None
-    mode: str = "assessment"
+    mode: str = DEFAULT_QUIZ_MODE
     participant_count: int = 0
 
 

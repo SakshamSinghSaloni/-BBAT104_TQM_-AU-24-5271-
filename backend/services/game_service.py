@@ -20,6 +20,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session as DbSession
 
 from backend.db_models import Participant, Question, Quiz, Session, Submission
+from backend.models import normalize_quiz_mode
 from backend.services.grading_service import GradingService
 
 
@@ -135,11 +136,13 @@ class GameService:
                 detail=f"Session '{session.session_code}' has ended.",
             )
 
-        # Assessment Mode strictly forbids retries
-        if quiz.mode == "assessment" and is_retry:
+        quiz_mode = normalize_quiz_mode(quiz.mode)
+
+        # Only Learning Mode permits spaced retries
+        if quiz_mode != "learning" and is_retry:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Assessment Mode is strict and does not permit retries.",
+                detail="Retries are only permitted in Learning Mode.",
             )
 
         question = self.db.get(Question, question_id)
@@ -191,7 +194,7 @@ class GameService:
 
         # Update Game State (Learning Mode only)
         powerup_awarded = None
-        if quiz.mode == "learning":
+        if quiz_mode == "learning":
             game_state["questions_answered_count"] = max(
                 game_state.get("questions_answered_count", 0), question_index + 1
             )
@@ -283,7 +286,7 @@ class GameService:
         """
         participant, session, quiz = self.get_participant_and_quiz(session_code, participant_id)
 
-        if quiz.mode != "learning":
+        if normalize_quiz_mode(quiz.mode) != "learning":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Powerups are only available in Learning Mode.",
@@ -417,7 +420,7 @@ class GameService:
         )
 
         return {
-            "mode": quiz.mode,
+            "mode": normalize_quiz_mode(quiz.mode),
             "session_code": session.session_code,
             "participant_id": participant.id,
             "student_name": participant.student_name,

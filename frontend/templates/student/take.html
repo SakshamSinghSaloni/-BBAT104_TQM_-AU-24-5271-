@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_mode_badge.html" import mode_badge %}
 
 {% block title %}Take Quiz — {{ quiz.title }}{% endblock %}
 
@@ -8,11 +9,7 @@
     <div>
       <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
         <span class="badge badge-active">Live Session: {{ session.session_code }}</span>
-        {% if quiz_mode == 'learning' %}
-          <span class="badge badge-secondary badge-mode-learning">🎓 Learning Mode</span>
-        {% else %}
-          <span class="badge badge-secondary badge-mode-assessment">📋 Assessment Mode</span>
-        {% endif %}
+        {{ mode_badge(quiz_mode, full_label=true) }}
       </div>
       <h1 class="quiz-header-title">{{ quiz.title }}</h1>
       <p class="quiz-header-meta">

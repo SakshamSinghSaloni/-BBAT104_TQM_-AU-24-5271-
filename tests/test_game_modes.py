@@ -82,7 +82,7 @@ def setup_active_learning_session(auth_client: TestClient) -> tuple[str, int]:
 # =============================================================================
 
 def test_quiz_creation_with_modes(auth_client: TestClient):
-    """Verify quiz mode persists via API and defaults to assessment mode."""
+    """Verify 3-mode taxonomy persists via API, defaults to class_test, and aliases legacy 'assessment'."""
     # Explicit Learning Mode
     resp1 = auth_client.post(
         "/api/quizzes",
@@ -91,13 +91,54 @@ def test_quiz_creation_with_modes(auth_client: TestClient):
     assert resp1.status_code == 201
     assert resp1.json()["mode"] == "learning"
 
-    # Default Assessment Mode
+    # Default Class / Unit Test Mode
     resp2 = auth_client.post(
         "/api/quizzes",
         json={"title": "Midterm Examination"},
     )
     assert resp2.status_code == 201
-    assert resp2.json()["mode"] == "assessment"
+    assert resp2.json()["mode"] == "class_test"
+
+    # Explicit Real CBT Mode
+    resp3 = auth_client.post(
+        "/api/quizzes",
+        json={"title": "National Entrance CBT", "mode": "cbt"},
+    )
+    assert resp3.status_code == 201
+    assert resp3.json()["mode"] == "cbt"
+
+    # Legacy 'assessment' aliases cleanly to 'class_test'
+    resp4 = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Legacy Assessment Alias", "mode": "assessment"},
+    )
+    assert resp4.status_code == 201
+    assert resp4.json()["mode"] == "class_test"
+
+    # Invalid mode rejected at Pydantic boundary (HTTP 422)
+    resp5 = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Invalid Mode Quiz", "mode": "unsupported_mode"},
+    )
+    assert resp5.status_code == 422
+
+
+def test_cbt_mode_live_session_blocked_until_phases_4_5(auth_client: TestClient):
+    """Real CBT quizzes cannot launch ad-hoc live PIN sessions until Phases 4-5 scheduling & rosters."""
+    quiz_resp = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Proctored Semester Final CBT", "mode": "cbt"},
+    )
+    assert quiz_resp.status_code == 201
+    quiz_id = quiz_resp.json()["id"]
+
+    api_launch = auth_client.post("/api/sessions", json={"quiz_id": quiz_id})
+    assert api_launch.status_code == 403
+    assert "Phases 4-5" in api_launch.json()["detail"]
+
+    web_launch = auth_client.post(f"/quizzes/{quiz_id}/sessions")
+    assert web_launch.status_code == 403
+    assert "Phases 4-5" in web_launch.text
 
 
 def test_teacher_form_creates_learning_quiz(auth_client: TestClient):
@@ -239,10 +280,10 @@ def test_api_streak_reset_on_incorrect_answer(auth_client: TestClient):
 # =============================================================================
 
 def test_api_powerup_forbidden_in_assessment_mode(auth_client: TestClient):
-    """Strict Assessment Mode returns 403 Forbidden for any powerup activation."""
+    """Strict Class / Unit Test Mode returns 403 Forbidden for any powerup activation."""
     quiz_resp = auth_client.post(
         "/api/quizzes",
-        json={"title": "Strict Summative Quiz", "mode": "assessment"},
+        json={"title": "Strict Summative Quiz", "mode": "class_test"},
     )
     quiz_id = quiz_resp.json()["id"]
 

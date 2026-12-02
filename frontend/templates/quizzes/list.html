@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_mode_badge.html" import mode_badge %}
 
 {% block title %}Quiz Library{% endblock %}
 
@@ -27,20 +28,27 @@
       </div>
 
       <div class="form-group">
-        <label class="form-label">Assessment Mode <span style="color:var(--danger)">*</span></label>
+        <label class="form-label">Quiz Mode <span style="color:var(--danger)">*</span></label>
         <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.4rem;">
           <label style="display:flex; align-items:flex-start; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
-            <input type="radio" name="mode" value="assessment" checked style="margin-top:0.2rem;">
+            <input type="radio" name="mode" value="class_test" checked style="margin-top:0.2rem;">
             <div>
-              <strong>📋 Assessment Mode (Standard Summative)</strong>
-              <div style="font-size:0.8rem; color:var(--text-muted);">Proctored exam with randomized options, single submission, and no in-quiz retries or powerups.</div>
+              <strong>📋 Class / Unit Test (Frictionless Summative)</strong>
+              <div style="font-size:0.8rem; color:var(--text-muted);">Account-free PIN join with Roll No. confirmation, randomized options, single submission, and zero powerups.</div>
             </div>
           </label>
           <label style="display:flex; align-items:flex-start; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
             <input type="radio" name="mode" value="learning" style="margin-top:0.2rem;">
             <div>
-              <strong>🎓 Learning Mode (Formative & Gamified)</strong>
+              <strong>🎓 Learning Mode (Formative &amp; Gamified)</strong>
               <div style="font-size:0.8rem; color:var(--text-muted);">Interactive runner with streak tracking (🔥), powerup drops every 3 correct answers, and spaced retrieval second chance.</div>
+            </div>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
+            <input type="radio" name="mode" value="cbt" style="margin-top:0.2rem;">
+            <div>
+              <strong>🏛️ Real CBT Assessment (Scheduled Proctored — Phases 4–5)</strong>
+              <div style="font-size:0.8rem; color:var(--text-muted);">Draft quizzes for verified candidate rosters, 5-state palette &amp; proctored timing (live PIN launches disabled until Phases 4–5).</div>
             </div>
           </label>
         </div>
@@ -95,11 +103,7 @@
             {% endif %}
           </td>
           <td>
-            {% if q.mode == 'learning' %}
-              <span class="badge badge-secondary badge-mode-learning">🎓 Learning</span>
-            {% else %}
-              <span class="badge badge-secondary badge-mode-assessment">📋 Assessment</span>
-            {% endif %}
+            {{ mode_badge(q.mode) }}
           </td>
           <td>
             <a href="/quizzes/{{ q.id }}/questions" style="text-decoration: none; font-weight: 600; color: var(--primary);">
@@ -109,9 +113,13 @@
           <td style="color: var(--text-muted); font-size: 0.85rem;">{{ q.created_at[:10] }}</td>
           <td style="text-align: right;">
             <div style="display: inline-flex; gap: 0.4rem;">
+              {% if q.mode == 'cbt' %}
+                <button type="button" class="btn btn-secondary btn-sm" disabled title="Real CBT sessions require Phases 4-5 scheduling &amp; verified candidate rosters">CBT Pending</button>
+              {% else %}
               <form action="/quizzes/{{ q.id }}/sessions" method="post" style="display:inline;">
                 <button type="submit" class="btn btn-success btn-sm">Launch Session</button>
               </form>
+              {% endif %}
               <a href="/quizzes/{{ q.id }}/questions" class="btn btn-secondary btn-sm">Questions</a>
               <form action="/quizzes/{{ q.id }}/delete" method="post" style="display:inline;" data-confirm="Are you sure you want to delete '{{ q.title }}'? This will permanently delete all questions and student sessions." data-confirm-title="Delete Quiz">
                 <button type="submit" class="btn btn-danger btn-sm">Delete</button>

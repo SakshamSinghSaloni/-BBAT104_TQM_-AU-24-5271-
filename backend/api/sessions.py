@@ -19,11 +19,28 @@ from backend.models import (
     SessionResponse,
     SingleAnswerPayload,
     StudentQuizResult,
+    normalize_quiz_mode,
 )
 from backend.services.game_service import GameService
 from backend.services.session_service import SessionService
 
 router = APIRouter(prefix="/api/sessions", tags=["Sessions"])
+
+
+def _to_session_response(session, *, include_quiz_title: bool = False) -> SessionResponse:
+    """Serialize a Session ORM instance consistently across endpoints."""
+    quiz = getattr(session, "quiz", None)
+    return SessionResponse(
+        id=session.id,
+        quiz_id=session.quiz_id,
+        session_code=session.session_code,
+        status=session.status,
+        started_at=session.started_at,
+        ended_at=session.ended_at,
+        quiz_title=quiz.title if (include_quiz_title and quiz) else None,
+        mode=normalize_quiz_mode(getattr(quiz, "mode", None)),
+        participant_count=len(session.participants),
+    )
 
 
 @router.post("", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
@@ -38,15 +55,7 @@ def create_session(
     """
     service = SessionService(db)
     session = service.create_session(payload.quiz_id)
-    return SessionResponse(
-        id=session.id,
-        quiz_id=session.quiz_id,
-        session_code=session.session_code,
-        status=session.status,
-        started_at=session.started_at,
-        ended_at=session.ended_at,
-        participant_count=len(session.participants),
-    )
+    return _to_session_response(session)
 
 
 @router.get("", response_model=List[SessionResponse])
@@ -57,19 +66,7 @@ def list_sessions(
     """List all quiz sessions created in the system."""
     service = SessionService(db)
     sessions = service.list_all_sessions()
-    return [
-        SessionResponse(
-            id=s.id,
-            quiz_id=s.quiz_id,
-            session_code=s.session_code,
-            status=s.status,
-            started_at=s.started_at,
-            ended_at=s.ended_at,
-            quiz_title=s.quiz.title if s.quiz else None,
-            participant_count=len(s.participants),
-        )
-        for s in sessions
-    ]
+    return [_to_session_response(s, include_quiz_title=True) for s in sessions]
 
 
 @router.get("/{session_id}", response_model=SessionResponse)
@@ -77,16 +74,7 @@ def get_session(session_id: int, db: Session = Depends(get_db)):
     """Retrieve details for a specific session."""
     service = SessionService(db)
     session = service.get_session(session_id)
-    return SessionResponse(
-        id=session.id,
-        quiz_id=session.quiz_id,
-        session_code=session.session_code,
-        status=session.status,
-        started_at=session.started_at,
-        ended_at=session.ended_at,
-        quiz_title=session.quiz.title if session.quiz else None,
-        participant_count=len(session.participants),
-    )
+    return _to_session_response(session, include_quiz_title=True)
 
 
 @router.post("/{session_id}/end", response_model=SessionResponse)
@@ -98,15 +86,7 @@ def end_session(
     """Terminate an active assessment session."""
     service = SessionService(db)
     session = service.end_session(session_id)
-    return SessionResponse(
-        id=session.id,
-        quiz_id=session.quiz_id,
-        session_code=session.session_code,
-        status=session.status,
-        started_at=session.started_at,
-        ended_at=session.ended_at,
-        participant_count=len(session.participants),
-    )
+    return _to_session_response(session)
 
 
 @router.get("/{session_id}/results", response_model=Dict[str, Any])

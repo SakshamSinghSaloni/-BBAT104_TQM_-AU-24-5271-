@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.db_models import Question, Quiz
+from backend.models import DEFAULT_QUIZ_MODE, normalize_quiz_mode
 
 
 class QuizRepository:
@@ -23,7 +24,7 @@ class QuizRepository:
             "id": quiz.id,
             "title": quiz.title,
             "description": quiz.description,
-            "mode": getattr(quiz, "mode", "assessment") or "assessment",
+            "mode": normalize_quiz_mode(getattr(quiz, "mode", None)),
             "creator_id": getattr(quiz, "creator_id", None),
             "created_at": quiz.created_at,
             "updated_at": quiz.updated_at,
@@ -35,14 +36,14 @@ class QuizRepository:
         self,
         title: str,
         description: Optional[str] = None,
-        mode: str = "assessment",
+        mode: str = DEFAULT_QUIZ_MODE,
         creator_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         quiz = Quiz(
             title=title.strip(),
             description=description.strip() if description else None,
-            mode=mode.strip().lower() if mode else "assessment",
+            mode=normalize_quiz_mode(mode),
             creator_id=creator_id,
             created_at=now,
             updated_at=now,
@@ -93,7 +94,7 @@ class QuizRepository:
         if description is not None:
             quiz.description = description.strip() if description else None
         if mode is not None:
-            quiz.mode = mode.strip().lower()
+            quiz.mode = normalize_quiz_mode(mode)
 
         quiz.updated_at = datetime.now(timezone.utc).isoformat()
         self.db.commit()

@@ -173,3 +173,58 @@ def test_user_repository_update_profile_and_password(test_db: Session):
     # 3. Nonexistent user returns None
     assert repo.update_profile(999999, "Ghost") is None
     assert repo.update_password(999999, "GhostHash") is None
+
+
+def test_alembic_migration_five_normalizes_assessment_to_class_test(tmp_path):
+    """Phase 1: Verify Alembic migration #5 upgrades legacy 'assessment' rows to 'class_test' and cleanly downgrades."""
+    import os
+    import subprocess
+    import sys
+    from sqlalchemy import text
+
+    mig_db = tmp_path / "mig_test.db"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite:///{mig_db.as_posix()}"
+
+    up_prev = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "c4fb143acc99"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert up_prev.returncode == 0
+
+    eng = create_engine(env["DATABASE_URL"])
+    with eng.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO quizzes (title, mode, created_at, updated_at) "
+                "VALUES ('Legacy Midterm', 'assessment', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')"
+            )
+        )
+
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    with eng.connect() as conn:
+        mode_after = conn.execute(text("SELECT mode FROM quizzes WHERE title = 'Legacy Midterm'")).scalar_one()
+        rev_after = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    assert mode_after == "class_test"
+    assert rev_after == "e7a19c4d8b10"
+
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "downgrade", "c4fb143acc99"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    with eng.connect() as conn:
+        mode_reverted = conn.execute(text("SELECT mode FROM quizzes WHERE title = 'Legacy Midterm'")).scalar_one()
+    assert mode_reverted == "assessment"
+    eng.dispose()

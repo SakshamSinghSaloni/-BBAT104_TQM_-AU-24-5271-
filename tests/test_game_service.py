@@ -407,8 +407,9 @@ def test_double_surge_powerup(db_session):
     assert res["points_awarded"] == 6
 
 
-def test_assessment_mode_strictly_forbids_powerups_and_retries(db_session):
-    quiz = Quiz(title="Strict Exam", mode="assessment")
+@pytest.mark.parametrize("strict_mode", ["class_test", "assessment", "cbt"])
+def test_assessment_mode_strictly_forbids_powerups_and_retries(db_session, strict_mode):
+    quiz = Quiz(title=f"Strict Exam {strict_mode}", mode=strict_mode)
     db_session.add(quiz)
     db_session.commit()
 
@@ -423,7 +424,7 @@ def test_assessment_mode_strictly_forbids_powerups_and_retries(db_session):
     db_session.add(q1)
     db_session.commit()
 
-    session = Session(quiz_id=quiz.id, session_code="STRICT01", status="active")
+    session = Session(quiz_id=quiz.id, session_code=f"STR_{strict_mode[:4].upper()}", status="active")
     db_session.add(session)
     db_session.commit()
 
@@ -438,12 +439,12 @@ def test_assessment_mode_strictly_forbids_powerups_and_retries(db_session):
 
     # Powerup activation must be rejected with HTTP 403 Forbidden
     with pytest.raises(HTTPException) as exc_info:
-        svc.activate_powerup("STRICT01", participant.id, "second_chance", current_question_index=3)
+        svc.activate_powerup(session.session_code, participant.id, "second_chance", current_question_index=3)
     assert exc_info.value.status_code == 403
 
-    # Retrying an answer in Assessment Mode must be rejected with HTTP 403 Forbidden
+    # Retrying an answer outside Learning Mode must be rejected with HTTP 403 Forbidden
     with pytest.raises(HTTPException) as exc_info:
-        svc.process_single_answer("STRICT01", participant.id, q1.id, "True", 0, is_retry=True)
+        svc.process_single_answer(session.session_code, participant.id, q1.id, "True", 0, is_retry=True)
     assert exc_info.value.status_code == 403
 
 

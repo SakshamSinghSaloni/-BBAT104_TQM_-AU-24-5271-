@@ -578,10 +578,17 @@ body {
   border: 1px solid #67e8f9;
 }
 
+.badge-mode-class_test,
 .badge-mode-assessment {
   background-color: #ede9fe;
   color: #6d28d9;
   border: 1px solid #c4b5fd;
+}
+
+.badge-mode-cbt {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
 }
 
 .quiz-header-dark .badge-mode-learning {
@@ -590,10 +597,17 @@ body {
   border: 1px solid rgba(6, 182, 212, 0.45);
 }
 
+.quiz-header-dark .badge-mode-class_test,
 .quiz-header-dark .badge-mode-assessment {
   background: rgba(109, 40, 217, 0.25);
   color: #c4b5fd;
   border: 1px solid rgba(109, 40, 217, 0.45);
+}
+
+.quiz-header-dark .badge-mode-cbt {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.45);
 }
 
 .pulse-dot {
@@ -1112,5 +1126,45 @@ body {
   padding: 1.25rem 1.5rem;
   text-align: center;
   font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* Join Roll Number Confirmation Summary inside Modal */
+.join-confirm-summary {
+  background: var(--bg-body, #f8fafc);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.85rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.join-confirm-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.join-confirm-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.join-confirm-roll {
+  font-family: monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: rgba(109, 40, 217, 0.1);
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+}
+
+.join-confirm-note {
+  margin: 0;
+  font-size: 0.84rem;
   color: var(--text-muted);
 }

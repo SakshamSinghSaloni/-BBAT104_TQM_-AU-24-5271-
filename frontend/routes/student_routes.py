@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
-from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetailResponse
+from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetailResponse, normalize_quiz_mode
 from backend.services.grading_service import GradingService
 from backend.services.session_service import SessionService
 
@@ -123,7 +123,7 @@ def get_take_quiz(
             "current_user": None,
             "session": session,
             "quiz": quiz,
-            "quiz_mode": getattr(quiz, "mode", "assessment") if quiz else "assessment",
+            "quiz_mode": normalize_quiz_mode(getattr(quiz, "mode", None)),
             "participant": participant,
             "questions": questions,
         },
@@ -237,7 +237,7 @@ def get_student_results(
     )
 
     game_state = participant.game_state or {}
-    quiz_mode = getattr(session.quiz, "mode", "assessment") if session.quiz else "assessment"
+    quiz_mode = normalize_quiz_mode(getattr(session.quiz, "mode", None))
 
     return templates.TemplateResponse(
         request=request,

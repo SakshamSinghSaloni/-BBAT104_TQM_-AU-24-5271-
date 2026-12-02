@@ -1,0 +1,9 @@
+{% macro mode_badge(mode, full_label=false) -%}
+{% if mode == 'learning' -%}
+<span class="badge badge-secondary badge-mode-learning">🎓 Learning{% if full_label %} Mode{% endif %}</span>
+{%- elif mode == 'cbt' -%}
+<span class="badge badge-secondary badge-mode-cbt">🏛️ Real CBT{% if full_label %} Exam{% endif %}</span>
+{%- else -%}
+<span class="badge badge-secondary badge-mode-class_test badge-mode-assessment">📋 Class Test{% if full_label %} Mode{% endif %}</span>
+{%- endif %}
+{%- endmacro %}
