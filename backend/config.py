@@ -29,3 +29,4 @@ SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-key-change-in-prod")
 SESSION_COOKIE_NAME: str = "quiz_session"
 ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 COOKIE_SECURE: bool = os.getenv("COOKIE_SECURE", "false").lower() in ("true", "1", "yes")
+BILLING_WEBHOOK_SECRET: str = os.getenv("BILLING_WEBHOOK_SECRET", "dev-billing-webhook-secret")

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Subscription &amp; Quotas — {{ overview.institution_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Subscription &amp; Quotas</h1>
+    <p class="page-subtitle">
+      Workspace: <strong>{{ overview.institution_name }}</strong> &bull;
+      Plan: <span class="badge badge-primary">{{ overview.plan.name }}</span> &bull;
+      Status: <span class="badge {% if overview.subscription_status in ['active', 'trialing'] %}badge-active{% else %}badge-ended{% endif %}" style="text-transform: capitalize;">{{ overview.subscription_status }}</span>
+    </p>
+  </div>
+  <div>
+    <a href="/dashboard" class="btn btn-secondary">&larr; Back to Dashboard</a>
+  </div>
+</div>
+
+<!-- Real CBT Readiness Banner -->
+<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid {% if overview.usage.cbt_eligible %}var(--success){% else %}var(--warning){% endif %};">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+    <div>
+      <strong>Real CBT Assessment Readiness:</strong>
+      {% if overview.usage.cbt_eligible %}
+        <span class="badge badge-active">Eligible</span> — Your institution is KYB verified and entitled to Real CBT exams.
+      {% else %}
+        <span class="badge badge-warning">Restricted</span> — {{ overview.usage.cbt_block_reason }}
+      {% endif %}
+    </div>
+    <div>
+      KYB Status: <span class="badge {% if overview.verification_status == 'verified' %}badge-active{% else %}badge-warning{% endif %}">{{ overview.verification_status }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Usage Quota Meters -->
+<div class="grid-3" style="margin-bottom: 1.5rem;">
+  <div class="stat-card">
+    <div class="stat-label">Staff / Instructor Seats</div>
+    <div class="stat-value">{{ overview.usage.staff_seats_used }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ overview.usage.staff_seats_limit }}</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Quizzes Authored</div>
+    <div class="stat-value">{{ overview.usage.quizzes_used }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ overview.usage.quizzes_limit }}</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active Concurrent Candidates</div>
+    <div class="stat-value">{{ overview.usage.concurrent_candidates_used }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ overview.usage.concurrent_candidates_limit }}</span></div>
+  </div>
+</div>
+
+<!-- Commercial Plan Catalog -->
+<div class="card">
+  <div class="card-title">Available Commercial Tiers</div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th>Monthly</th>
+          <th>Staff Seats</th>
+          <th>Quizzes</th>
+          <th>Concurrent Candidates</th>
+          <th>Real CBT &amp; Proctoring</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in plans %}
+        <tr>
+          <td>
+            <strong>{{ p.name }}</strong>
+            <div><code style="font-size: 0.78rem; color: var(--text-muted);">{{ p.code }}</code></div>
+          </td>
+          <td>${{ "%.0f"|format(p.price_monthly_cents / 100) }}/mo</td>
+          <td>{{ p.max_instructors }}</td>
+          <td>{{ p.max_quizzes }}</td>
+          <td>{{ p.max_concurrent_candidates }}</td>
+          <td>
+            {% if p.allow_cbt_mode %}
+              <span class="badge badge-active">Included</span>
+            {% else %}
+              <span class="badge badge-secondary">Not Included</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            {% if p.code == overview.plan.code %}
+              <span class="badge badge-primary">Current Plan</span>
+            {% else %}
+              <form action="/institution/billing/upgrade" method="post" style="display:inline;" data-confirm="Switch workspace plan to '{{ p.name }}'?" data-confirm-title="Confirm Plan Change">
+                <input type="hidden" name="plan_code" value="{{ p.code }}">
+                <button type="submit" class="btn btn-primary btn-sm">Switch to {{ p.name }}</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

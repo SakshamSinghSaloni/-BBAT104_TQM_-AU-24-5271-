@@ -19,12 +19,20 @@
 
       <ul class="nav-links">
         {% if current_user %}
+          {% if current_user.platform_role == 'super_admin' %}
+          <li><a href="/super-admin">Super Admin</a></li>
+          {% endif %}
+          {% if not tenant_ctx or tenant_ctx.institution %}
           <li><a href="/dashboard">Dashboard</a></li>
+          {% endif %}
           {% if not tenant_ctx or (tenant_ctx.is_active_member and tenant_ctx.role in ['institution_admin', 'instructor', 'exam_controller']) %}
           <li><a href="/quizzes">Quizzes</a></li>
           {% endif %}
           {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}
           <li><a href="/institution/members">Members</a></li>
+          {% endif %}
+          {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' %}
+          <li><a href="/institution/billing">Billing</a></li>
           {% endif %}
           {% if tenant_ctx and tenant_ctx.memberships|length > 1 %}
           <li>

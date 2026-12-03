@@ -17,6 +17,7 @@ from backend.middleware.auth import (
 )
 from backend.models import QuizCreate, QuizResponse, QuizUpdate
 from backend.services.quiz_service import QuizService
+from backend.services.quota_service import PlanQuotaService
 
 router = APIRouter(prefix="/api/quizzes", tags=["Quizzes"])
 
@@ -34,6 +35,9 @@ def create_quiz(
         assert_active_role(ctx, EDUCATOR_ROLES)
         creator_id = ctx.user.id
         institution_id = ctx.institution_id
+
+    if institution_id is not None:
+        PlanQuotaService(db).assert_can_create_quiz(institution_id)
 
     service = QuizService(db)
     try:

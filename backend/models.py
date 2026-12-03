@@ -573,3 +573,105 @@ class StudentQuizResult(BaseModel):
     percentage: float
     details: List[SubmissionDetailResponse]
 
+
+# ==========================================
+# SUBSCRIPTION, QUOTA & SUPER ADMIN SCHEMAS (Phase 3)
+# ==========================================
+
+SubscriptionStatus = Literal["trialing", "active", "past_due", "canceled", "expired"]
+VerificationDecision = Literal["verified", "rejected"]
+TenantOperationalStatus = Literal["verified", "pending", "suspended", "rejected"]
+
+
+class SubscriptionPlanResponse(BaseModel):
+    """Commercial subscription tier metadata."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    code: str
+    name: str
+    price_monthly_cents: int
+    max_instructors: int
+    max_quizzes: int
+    max_concurrent_candidates: int
+    allow_cbt_mode: bool
+    allow_proctoring: bool
+
+
+class UsageQuotaSummary(BaseModel):
+    """Live quota meters consumed by an institution."""
+    staff_seats_used: int
+    staff_seats_limit: int
+    quizzes_used: int
+    quizzes_limit: int
+    concurrent_candidates_used: int
+    concurrent_candidates_limit: int
+    cbt_eligible: bool
+    cbt_block_reason: Optional[str] = None
+
+
+class InstitutionSubscriptionResponse(BaseModel):
+    """Subscription, verification, and quota summary for an institution."""
+    institution_id: int
+    institution_name: str
+    verification_status: str
+    subscription_status: str
+    starts_at: str
+    ends_at: Optional[str] = None
+    external_billing_ref: Optional[str] = None
+    plan: SubscriptionPlanResponse
+    usage: UsageQuotaSummary
+
+
+class SuperAdminVerifyRequest(BaseModel):
+    """KYB decision payload submitted by Super Admin."""
+    verification_status: VerificationDecision
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+class SuperAdminStatusRequest(BaseModel):
+    """Tenant activation / suspension payload submitted by Super Admin."""
+    verification_status: TenantOperationalStatus
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+class SuperAdminAllocatePlanRequest(BaseModel):
+    """Manual subscription plan allocation / override payload."""
+    plan_code: str = Field(..., min_length=2, max_length=40)
+    status: SubscriptionStatus = Field(default="active")
+    duration_days: Optional[int] = Field(default=30, ge=1, le=3650)
+    external_billing_ref: Optional[str] = Field(None, max_length=120)
+    idempotency_key: Optional[str] = Field(None, max_length=120)
+
+
+class BillingWebhookPayload(BaseModel):
+    """Idempotent external payment webhook payload."""
+    idempotency_key: str = Field(..., min_length=4, max_length=120)
+    institution_id: int = Field(..., ge=1)
+    plan_code: str = Field(..., min_length=2, max_length=40)
+    payment_status: Literal["paid", "failed", "refunded"] = Field(default="paid")
+    external_billing_ref: str = Field(..., min_length=2, max_length=120)
+    duration_days: int = Field(default=30, ge=1, le=3650)
+
+
+class SelfUpgradePlanRequest(BaseModel):
+    """Plan selection request from Institution Admin billing screen."""
+    plan_code: str = Field(..., min_length=2, max_length=40)
+    external_billing_ref: Optional[str] = Field(None, max_length=120)
+
+
+class AuditLogResponse(BaseModel):
+    """Immutable audit log entry returned on Super Admin console."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_user_id: Optional[int] = None
+    institution_id: Optional[int] = None
+    action: str
+    target_type: str
+    target_id: Optional[str] = None
+    idempotency_key: Optional[str] = None
+    details: Optional[dict] = None
+    created_at: str
+
+

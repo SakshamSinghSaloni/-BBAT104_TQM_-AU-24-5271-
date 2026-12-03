@@ -79,7 +79,8 @@ def post_login(
         )
 
     mem = InstitutionService(db).resolve_active_membership(user)
-    response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    target_url = "/super-admin" if (getattr(user, "platform_role", "user") == "super_admin" and not mem) else "/dashboard"
+    response = RedirectResponse(url=target_url, status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, user.id, institution_id=mem.institution_id if mem else None)
     return response
 

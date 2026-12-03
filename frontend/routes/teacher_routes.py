@@ -23,6 +23,7 @@ from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserPr
 from backend.services.auth_service import AuthService
 from backend.services.question_service import QuestionService
 from backend.services.quiz_service import QuizService
+from backend.services.quota_service import PlanQuotaService
 from backend.services.session_service import SessionService
 
 router = APIRouter(tags=["Teacher Web Pages"])
@@ -180,6 +181,8 @@ def create_quiz_form(
 
     quiz_service = QuizService(db)
     try:
+        if ctx.institution_id is not None:
+            PlanQuotaService(db).assert_can_create_quiz(ctx.institution_id)
         quiz_in = QuizCreate(
             title=title,
             description=description,

@@ -45,6 +45,11 @@ class SessionService:
                 detail=f"Quiz with ID {quiz_id} does not exist.",
             )
 
+        if quiz.get("institution_id") is not None:
+            from backend.services.quota_service import PlanQuotaService
+
+            PlanQuotaService(self.db).assert_operational_tenant(quiz["institution_id"])
+
         if normalize_quiz_mode(quiz.get("mode")) == "cbt":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -183,6 +188,11 @@ class SessionService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Student ID '{clean_id}' has already joined session '{session.session_code}'.",
             )
+
+        if session.quiz and session.quiz.institution_id is not None:
+            from backend.services.quota_service import PlanQuotaService
+
+            PlanQuotaService(self.db).assert_can_join_session(session.quiz.institution_id)
 
         return self.session_repo.create_participant(
             session_id=session.id,

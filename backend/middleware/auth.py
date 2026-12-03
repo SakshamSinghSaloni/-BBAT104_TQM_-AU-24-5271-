@@ -216,3 +216,13 @@ def require_roles(*allowed_roles: str) -> Callable[[TenantContext], TenantContex
         return ctx
 
     return _dependency
+
+
+def require_super_admin(ctx: TenantContext = Depends(get_tenant_context)) -> TenantContext:
+    """FastAPI dependency enforcing platform-wide Super Software Admin authority."""
+    if getattr(ctx.user, "platform_role", "user") != "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform Super Admin privileges required.",
+        )
+    return ctx

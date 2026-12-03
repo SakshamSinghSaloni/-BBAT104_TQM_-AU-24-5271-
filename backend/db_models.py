@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -73,6 +74,13 @@ class Institution(Base):
     quizzes: Mapped[List[Quiz]] = relationship(
         "Quiz",
         back_populates="institution",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    subscription: Mapped[Optional[Subscription]] = relationship(
+        "Subscription",
+        back_populates="institution",
+        uselist=False,
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
@@ -450,3 +458,108 @@ class Submission(Base):
 
     participant: Mapped[Participant] = relationship("Participant", back_populates="submissions")
     question: Mapped[Question] = relationship("Question", back_populates="submissions")
+
+
+class SubscriptionPlan(Base):
+    """
+    Commercial subscription tier definitions governing quotas and feature entitlements.
+    """
+    __tablename__ = "subscription_plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    price_monthly_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_instructors: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    max_quizzes: Mapped[int] = mapped_column(Integer, nullable=False, default=25)
+    max_concurrent_candidates: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    allow_cbt_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    allow_proctoring: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    subscriptions: Mapped[List[Subscription]] = relationship("Subscription", back_populates="plan")
+
+
+class Subscription(Base):
+    """
+    Active/historical subscription state for an Institution.
+    Enforces Q06 UNIQUE(institution_id) so each tenant has strictly one active subscription binding.
+    """
+    __tablename__ = "subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    institution_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("institutions.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    plan_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("subscription_plans.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="trialing")
+    starts_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+    ends_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    external_billing_ref: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    updated_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    institution: Mapped[Institution] = relationship("Institution", back_populates="subscription")
+    plan: Mapped[SubscriptionPlan] = relationship("SubscriptionPlan", back_populates="subscriptions")
+
+
+class AuditLog(Base):
+    """
+    Immutable governance & billing event log.
+    Enforces Q06 UNIQUE(idempotency_key) to block duplicate webhook activations and repeated ops mutations.
+    """
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    actor_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    institution_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("institutions.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    target_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    target_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(120), unique=True, nullable=True, index=True)
+    details_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    @property
+    def details(self) -> Optional[dict]:
+        if self.details_json:
+            try:
+                return json.loads(self.details_json)
+            except Exception:
+                return None
+        return None
+

@@ -24,6 +24,7 @@ from backend.models import (
 from backend.repositories.institution_repo import InstitutionRepository
 from backend.repositories.user_repo import UserRepository
 from backend.services.auth_service import hash_password, verify_password
+from backend.services.quota_service import PlanQuotaService
 
 
 def _hash_token(raw_token: str) -> str:
@@ -141,6 +142,7 @@ class InstitutionService:
             self.db.refresh(inst)
             self.db.refresh(user)
             self.db.refresh(membership)
+            PlanQuotaService(self.db).ensure_institution_subscription(inst)
             return inst, user, membership
         except Exception:
             self.db.rollback()
@@ -184,6 +186,7 @@ class InstitutionService:
         self.db.commit()
         self.db.refresh(inst)
         self.db.refresh(membership)
+        PlanQuotaService(self.db).ensure_institution_subscription(inst)
         return inst, membership
 
     def suggest_org_by_email(self, email: str) -> Optional[Institution]:
@@ -226,6 +229,12 @@ class InstitutionService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"User '{clean_email}' is already an active member of '{inst.name}'.",
                 )
+
+        existing_invite = self.repo.get_invite_by_org_and_email(institution_id, clean_email)
+        is_rotation = existing_invite is not None and existing_invite.accepted_at is None
+        PlanQuotaService(self.db).assert_can_add_staff_seat(
+            institution_id, intended_role, is_rotation=is_rotation
+        )
 
         raw_token = secrets.token_urlsafe(32)
         token_hash = _hash_token(raw_token)
@@ -356,6 +365,8 @@ class InstitutionService:
                 detail="Invalid institution join code.",
             )
 
+        PlanQuotaService(self.db).assert_can_add_staff_seat(inst.id, "instructor")
+
         if current_user is not None:
             user = current_user
         else:
@@ -467,6 +478,17 @@ class InstitutionService:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Cannot demote or suspend the sole active Institution Admin.",
+            )
+
+        from backend.repositories.subscription_repo import STAFF_SEAT_ROLES
+
+        becoming_active = new_status == "active" and membership.status not in ("active", "pending")
+        becoming_staff = (
+            new_role in STAFF_SEAT_ROLES and membership.role not in STAFF_SEAT_ROLES
+        )
+        if becoming_active or becoming_staff:
+            PlanQuotaService(self.db).assert_can_add_staff_seat(
+                institution_id, new_role or membership.role
             )
 
         return self.repo.update_membership(membership, role=new_role, status=new_status)

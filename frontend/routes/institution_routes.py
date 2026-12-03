@@ -21,8 +21,10 @@ from backend.middleware.auth import (
     assert_active_role,
     get_tenant_context_optional,
 )
-from backend.models import InstitutionInviteCreate, MembershipReviewRequest
+from backend.models import InstitutionInviteCreate, MembershipReviewRequest, SelfUpgradePlanRequest
+from backend.repositories.subscription_repo import SubscriptionRepository
 from backend.services.institution_service import InstitutionService
+from backend.services.quota_service import PlanQuotaService
 
 router = APIRouter(prefix="/institution", tags=["Institution Web Pages"])
 
@@ -169,3 +171,70 @@ def rotate_join_code_form(
 
     InstitutionService(db).rotate_join_code(ctx.institution_id)
     return RedirectResponse(url="/institution/members?rotated=true", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/billing", response_class=HTMLResponse)
+def institution_billing_page(
+    request: Request,
+    upgraded: Optional[str] = Query(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Render current subscription tier, quota meters, and upgrade catalog for Institution Admins."""
+    guard = _require_admin_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None and ctx.institution_id is not None
+
+    quota_service = PlanQuotaService(db)
+    overview = quota_service.get_subscription_overview(ctx.institution_id)
+    plans = SubscriptionRepository(db).list_plans()
+
+    flash_msg = None
+    flash_type = "info"
+    if upgraded == "true":
+        flash_msg = f"Workspace plan updated to {overview.plan.name}."
+        flash_type = "success"
+
+    return templates.TemplateResponse(
+        request=request,
+        name="institution/billing.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "overview": overview,
+            "plans": plans,
+            "flash_message": flash_msg,
+            "flash_type": flash_type,
+        },
+    )
+
+
+@router.post("/billing/upgrade")
+def upgrade_institution_plan_form(
+    plan_code: str = Form(...),
+    external_billing_ref: Optional[str] = Form(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Handle subscription plan switch/upgrade from Billing UI."""
+    guard = _require_admin_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None and ctx.institution_id is not None
+
+    payload = SelfUpgradePlanRequest(
+        plan_code=plan_code,
+        external_billing_ref=external_billing_ref.strip() if external_billing_ref else None,
+    )
+    PlanQuotaService(db).upgrade_institution_plan(
+        institution_id=ctx.institution_id,
+        plan_code=payload.plan_code,
+        actor_user_id=ctx.user.id,
+        external_billing_ref=payload.external_billing_ref,
+        status_override="active",
+        duration_days=30,
+        action_name="subscription.self_upgraded",
+    )
+    return RedirectResponse(url="/institution/billing?upgraded=true", status_code=status.HTTP_303_SEE_OTHER)

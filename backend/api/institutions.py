@@ -21,11 +21,14 @@ from backend.models import (
     InstitutionInviteCreate,
     InstitutionRegisterRequest,
     InstitutionResponse,
+    InstitutionSubscriptionResponse,
     JoinByCodeRequest,
     MembershipReviewRequest,
+    SelfUpgradePlanRequest,
 )
 from backend.services.auth_service import AuthService
 from backend.services.institution_service import InstitutionService
+from backend.services.quota_service import PlanQuotaService
 
 router = APIRouter(prefix="/api/institutions", tags=["Institutions"])
 
@@ -214,3 +217,34 @@ def rotate_join_code(
     assert ctx.institution_id is not None
     inst = InstitutionService(db).rotate_join_code(ctx.institution_id)
     return {"institution_id": inst.id, "join_code": inst.join_code}
+
+
+@router.get("/current/subscription", response_model=InstitutionSubscriptionResponse)
+def get_current_subscription(
+    ctx: TenantContext = Depends(require_roles("institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Inspect active subscription plan, KYB CBT eligibility, and real-time quota meters."""
+    assert ctx.institution_id is not None
+    return PlanQuotaService(db).get_subscription_overview(ctx.institution_id)
+
+
+@router.post("/current/subscription/upgrade", response_model=InstitutionSubscriptionResponse)
+def upgrade_current_subscription(
+    payload: SelfUpgradePlanRequest,
+    ctx: TenantContext = Depends(require_roles("institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Switch or upgrade the active workspace's subscription plan (subject to KYB rules for CBT)."""
+    assert ctx.institution_id is not None
+    quota_service = PlanQuotaService(db)
+    quota_service.upgrade_institution_plan(
+        institution_id=ctx.institution_id,
+        plan_code=payload.plan_code,
+        actor_user_id=ctx.user.id,
+        external_billing_ref=payload.external_billing_ref,
+        status_override="active",
+        duration_days=30,
+        action_name="subscription.self_upgraded",
+    )
+    return quota_service.get_subscription_overview(ctx.institution_id)

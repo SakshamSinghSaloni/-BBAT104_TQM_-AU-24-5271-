@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Super Software Admin Console{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Super Admin Control Plane</h1>
+    <p class="page-subtitle">Manage multi-institutional KYB verification, tenant status, subscription allocations, and audit logs.</p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <a href="/super-admin" class="btn {% if not status_filter %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">All ({{ institutions|length }})</a>
+    <a href="/super-admin?status_filter=pending" class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">Pending KYB</a>
+    <a href="/super-admin?status_filter=verified" class="btn {% if status_filter == 'verified' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">Verified</a>
+    <a href="/super-admin?status_filter=suspended" class="btn {% if status_filter == 'suspended' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">Suspended</a>
+  </div>
+</div>
+
+<!-- Institutions Governance Table -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-title">Registered Tenants ({{ institutions|length }})</div>
+  {% if institutions %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Institution</th>
+          <th>KYB Status</th>
+          <th>Plan &amp; Quota Usage</th>
+          <th>CBT Eligible</th>
+          <th>KYB / Status Controls</th>
+          <th>Plan Override</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inst in institutions %}
+        <tr>
+          <td>
+            <strong>{{ inst.name }}</strong>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">
+              <code>{{ inst.inst_type }}</code>{% if inst.official_domain %} &bull; {{ inst.official_domain }}{% endif %}
+            </div>
+          </td>
+          <td>
+            {% if inst.verification_status == 'verified' %}
+              <span class="badge badge-active">Verified</span>
+            {% elif inst.verification_status == 'suspended' or inst.verification_status == 'rejected' %}
+              <span class="badge badge-ended">{{ inst.verification_status }}</span>
+            {% else %}
+              <span class="badge badge-warning">{{ inst.verification_status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ inst.plan_name }}</strong>
+            <span class="badge badge-secondary">{{ inst.subscription_status }}</span>
+            <div style="font-size: 0.78rem; color: var(--text-muted);">
+              Seats: {{ inst.staff_seats_used }}/{{ inst.staff_seats_limit }} &bull;
+              Quizzes: {{ inst.quizzes_used }}/{{ inst.quizzes_limit }}
+            </div>
+          </td>
+          <td>
+            {% if inst.cbt_eligible %}
+              <span class="badge badge-active">Yes</span>
+            {% else %}
+              <span class="badge badge-secondary">No</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+              {% if inst.verification_status != 'verified' %}
+              <form action="/super-admin/institutions/{{ inst.id }}/verify" method="post" style="display:inline;">
+                <input type="hidden" name="decision" value="verified">
+                <button type="submit" class="btn btn-success btn-sm">Approve KYB</button>
+              </form>
+              {% endif %}
+              {% if inst.verification_status != 'suspended' %}
+              <form action="/super-admin/institutions/{{ inst.id }}/status" method="post" style="display:inline;" data-confirm="Suspend tenant '{{ inst.name }}'? Active sessions and quiz authoring will be blocked immediately." data-confirm-title="Suspend Institution">
+                <input type="hidden" name="verification_status" value="suspended">
+                <button type="submit" class="btn btn-danger btn-sm">Suspend</button>
+              </form>
+              {% else %}
+              <form action="/super-admin/institutions/{{ inst.id }}/status" method="post" style="display:inline;">
+                <input type="hidden" name="verification_status" value="verified">
+                <button type="submit" class="btn btn-primary btn-sm">Reactivate</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <form action="/super-admin/institutions/{{ inst.id }}/allocate-plan" method="post" style="display: inline-flex; gap: 0.35rem; align-items: center;">
+              <select name="plan_code" class="form-control" style="padding: 0.25rem 0.4rem; font-size: 0.8rem; width: auto;">
+                {% for p in plans %}
+                  <option value="{{ p.code }}" {% if p.code == inst.plan_code %}selected{% endif %}>{{ p.name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-secondary btn-sm">Allocate</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p style="text-align: center; color: var(--text-muted); padding: 2rem;">No institutions match the current filter.</p>
+  {% endif %}
+</div>
+
+<!-- Immutable Audit Trail -->
+<div class="card">
+  <div class="card-title">Platform Governance &amp; Billing Audit Trail ({{ audit_logs|length }})</div>
+  {% if audit_logs %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Action</th>
+          <th>Institution ID</th>
+          <th>Idempotency Key</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in audit_logs %}
+        <tr>
+          <td style="font-size: 0.82rem; color: var(--text-muted);">{{ entry.created_at[:19].replace('T', ' ') }}</td>
+          <td><code>{{ entry.action }}</code></td>
+          <td>{{ entry.institution_id or '—' }}</td>
+          <td><code>{{ entry.idempotency_key or '—' }}</code></td>
+          <td style="font-size: 0.82rem;">{{ entry.details_json or '{}' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No audit events recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
