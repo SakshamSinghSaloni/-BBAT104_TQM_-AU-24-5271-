@@ -1168,3 +1168,40 @@ body {
   font-size: 0.84rem;
   color: var(--text-muted);
 }
+
+/* Onboarding Switcher Tabs */
+.onboarding-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+  background: var(--bg-body, #f8fafc);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.3rem;
+  margin-bottom: 1.4rem;
+}
+
+.onboarding-tab {
+  border: none;
+  background: transparent;
+  padding: 0.55rem 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.onboarding-tab.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.onboarding-panel {
+  display: none;
+}
+
+.onboarding-panel.active {
+  display: block;
+}

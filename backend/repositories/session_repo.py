@@ -5,6 +5,7 @@ Repository for Session, Participant, and Submission persistence using SQLAlchemy
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
@@ -46,12 +47,26 @@ class SessionRepository:
         stmt = select(Session).order_by(Session.id.desc())
         return list(self.db.execute(stmt).scalars().all())
 
-    def list_sessions_by_creator(self, creator_id: int) -> list[Session]:
-        """List live and recent sessions for quizzes created by a specific instructor."""
+    def list_sessions_by_creator(
+        self, creator_id: int, institution_id: Optional[int] = None
+    ) -> list[Session]:
+        """List live and recent sessions for quizzes created by a specific instructor within active workspace."""
         stmt = (
             select(Session)
             .join(Quiz, Session.quiz_id == Quiz.id)
             .where(Quiz.creator_id == creator_id)
+        )
+        if institution_id is not None:
+            stmt = stmt.where(Quiz.institution_id == institution_id)
+        stmt = stmt.order_by(Session.id.desc())
+        return list(self.db.execute(stmt).scalars().all())
+
+    def list_sessions_by_institution(self, institution_id: int) -> list[Session]:
+        """List all sessions belonging to quizzes within a specific institution."""
+        stmt = (
+            select(Session)
+            .join(Quiz, Session.quiz_id == Quiz.id)
+            .where(Quiz.institution_id == institution_id)
             .order_by(Session.id.desc())
         )
         return list(self.db.execute(stmt).scalars().all())

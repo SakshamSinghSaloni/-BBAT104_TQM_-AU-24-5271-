@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Online Quiz System{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
-  <link rel="stylesheet" href="/static/css/style.css?v=3.0.1">
+  <link rel="stylesheet" href="/static/css/style.css?v=3.0.2">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -20,9 +20,33 @@
       <ul class="nav-links">
         {% if current_user %}
           <li><a href="/dashboard">Dashboard</a></li>
+          {% if not tenant_ctx or (tenant_ctx.is_active_member and tenant_ctx.role in ['institution_admin', 'instructor', 'exam_controller']) %}
           <li><a href="/quizzes">Quizzes</a></li>
+          {% endif %}
+          {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}
+          <li><a href="/institution/members">Members</a></li>
+          {% endif %}
+          {% if tenant_ctx and tenant_ctx.memberships|length > 1 %}
           <li>
-            <a href="/profile" class="user-badge-link" title="Instructor Profile & Settings">
+            <form action="/auth/switch-workspace" method="post" id="workspaceSwitchForm" style="display:inline-flex; align-items:center;">
+              <select name="institution_id" id="workspaceSwitcherSelect" class="form-control" aria-label="Switch Institution Workspace" style="padding:0.25rem 0.5rem; font-size:0.82rem; width:auto;">
+                {% for mem in tenant_ctx.memberships %}
+                  {% if mem.status == 'active' %}
+                  <option value="{{ mem.institution_id }}" {% if mem.institution_id == tenant_ctx.institution_id %}selected{% endif %}>
+                    {{ mem.institution.name if mem.institution else ('Org #' ~ mem.institution_id) }} ({{ mem.role }})
+                  </option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+            </form>
+          </li>
+          {% elif tenant_ctx and tenant_ctx.institution %}
+          <li>
+            <span class="badge badge-secondary" title="Active Workspace">{{ tenant_ctx.institution.name }}</span>
+          </li>
+          {% endif %}
+          <li>
+            <a href="/profile" class="user-badge-link" title="Profile & Settings">
               <span class="user-badge" id="navUserBadge">👤 {{ current_user.name }}</span>
             </a>
           </li>
@@ -54,7 +78,7 @@
     <p>&copy; 2026 Online Quiz Assessment Platform. All rights reserved.</p>
   </footer>
 
-  <script src="/static/js/app.js?v=3.0.1"></script>
+  <script src="/static/js/app.js?v=3.0.2"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -25,6 +25,7 @@ class QuizRepository:
             "title": quiz.title,
             "description": quiz.description,
             "mode": normalize_quiz_mode(getattr(quiz, "mode", None)),
+            "institution_id": getattr(quiz, "institution_id", None),
             "creator_id": getattr(quiz, "creator_id", None),
             "created_at": quiz.created_at,
             "updated_at": quiz.updated_at,
@@ -38,12 +39,14 @@ class QuizRepository:
         description: Optional[str] = None,
         mode: str = DEFAULT_QUIZ_MODE,
         creator_id: Optional[int] = None,
+        institution_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         quiz = Quiz(
             title=title.strip(),
             description=description.strip() if description else None,
             mode=normalize_quiz_mode(mode),
+            institution_id=institution_id,
             creator_id=creator_id,
             created_at=now,
             updated_at=now,
@@ -65,16 +68,42 @@ class QuizRepository:
         quizzes = self.db.scalars(stmt).all()
         return [self._to_dict(q) for q in quizzes]
 
-    def list_by_creator(self, creator_id: int) -> List[Dict[str, Any]]:
-        """List all quizzes created by a specific instructor."""
-        stmt = select(Quiz).where(Quiz.creator_id == creator_id).order_by(Quiz.id.desc())
+    def list_by_institution(self, institution_id: int) -> List[Dict[str, Any]]:
+        """List all quizzes belonging to a specific institution."""
+        stmt = select(Quiz).where(Quiz.institution_id == institution_id).order_by(Quiz.id.desc())
         quizzes = self.db.scalars(stmt).all()
         return [self._to_dict(q) for q in quizzes]
 
-    def find_by_title(self, title: str) -> List[Dict[str, Any]]:
-        """Find quiz by title to prevent duplicate titles (case-insensitive and whitespace-canonical)."""
+    def list_unscoped(self) -> List[Dict[str, Any]]:
+        """List quizzes not attached to an institution (legacy unauthenticated API compatibility)."""
+        stmt = select(Quiz).where(Quiz.institution_id.is_(None)).order_by(Quiz.id.desc())
+        quizzes = self.db.scalars(stmt).all()
+        return [self._to_dict(q) for q in quizzes]
+
+    def list_by_creator(
+        self, creator_id: int, institution_id: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
+        """List all quizzes created by a specific instructor (optionally scoped to active workspace)."""
+        stmt = select(Quiz).where(Quiz.creator_id == creator_id)
+        if institution_id is not None:
+            stmt = stmt.where(Quiz.institution_id == institution_id)
+        stmt = stmt.order_by(Quiz.id.desc())
+        quizzes = self.db.scalars(stmt).all()
+        return [self._to_dict(q) for q in quizzes]
+
+    def find_by_title(
+        self, title: str, institution_id: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Find quiz by title within the same tenant scope to prevent duplicate titles
+        (case-insensitive and whitespace-canonical). Two distinct institutions may share a title.
+        """
         clean = " ".join(title.split())
         stmt = select(Quiz).where(func.lower(Quiz.title) == func.lower(clean))
+        if institution_id is not None:
+            stmt = stmt.where(Quiz.institution_id == institution_id)
+        else:
+            stmt = stmt.where(Quiz.institution_id.is_(None))
         quizzes = self.db.scalars(stmt).all()
         return [self._to_dict(q) for q in quizzes]
 

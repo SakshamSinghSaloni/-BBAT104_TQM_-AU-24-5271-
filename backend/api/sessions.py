@@ -9,7 +9,10 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
-from backend.middleware.auth import get_current_user
+from backend.middleware.auth import (
+    TenantContext,
+    require_roles,
+)
 from backend.models import (
     ParticipantJoin,
     ParticipantResponse,
@@ -22,9 +25,16 @@ from backend.models import (
     normalize_quiz_mode,
 )
 from backend.services.game_service import GameService
+from backend.services.quiz_service import QuizService
 from backend.services.session_service import SessionService
 
 router = APIRouter(prefix="/api/sessions", tags=["Sessions"])
+
+
+def _authorize_session_quiz(db: Session, quiz_id: int, ctx: TenantContext) -> None:
+    quiz = QuizService(db).get_quiz(quiz_id)
+    if quiz:
+        QuizService.assert_quiz_access(quiz, ctx)
 
 
 def _to_session_response(session, *, include_quiz_title: bool = False) -> SessionResponse:
@@ -47,12 +57,13 @@ def _to_session_response(session, *, include_quiz_title: bool = False) -> Sessio
 def create_session(
     payload: SessionCreate,
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user),
+    ctx: TenantContext = Depends(require_roles("institution_admin", "instructor", "exam_controller")),
 ):
     """
-    Teacher launches an assessment session for a quiz.
+    Educator launches an assessment session for a quiz within their active workspace.
     Generates an authenticated unique 6-character session code.
     """
+    _authorize_session_quiz(db, payload.quiz_id, ctx)
     service = SessionService(db)
     session = service.create_session(payload.quiz_id)
     return _to_session_response(session)
@@ -61,11 +72,15 @@ def create_session(
 @router.get("", response_model=List[SessionResponse])
 def list_sessions(
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user),
+    ctx: TenantContext = Depends(require_roles("institution_admin", "instructor", "exam_controller")),
 ):
-    """List all quiz sessions created in the system."""
+    """List quiz sessions scoped to the active institution workspace and role."""
     service = SessionService(db)
-    sessions = service.list_all_sessions()
+    sessions = service.list_all_sessions(
+        creator_id=ctx.user.id,
+        institution_id=ctx.institution_id,
+        role=ctx.role,
+    )
     return [_to_session_response(s, include_quiz_title=True) for s in sessions]
 
 
@@ -81,10 +96,12 @@ def get_session(session_id: int, db: Session = Depends(get_db)):
 def end_session(
     session_id: int,
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user),
+    ctx: TenantContext = Depends(require_roles("institution_admin", "instructor", "exam_controller")),
 ):
-    """Terminate an active assessment session."""
+    """Terminate an active session after verifying tenant ownership."""
     service = SessionService(db)
+    existing = service.get_session(session_id)
+    _authorize_session_quiz(db, existing.quiz_id, ctx)
     session = service.end_session(session_id)
     return _to_session_response(session)
 
@@ -93,10 +110,12 @@ def end_session(
 def get_session_results(
     session_id: int,
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user),
+    ctx: TenantContext = Depends(require_roles("institution_admin", "instructor", "exam_controller")),
 ):
-    """Retrieve complete analytics and leaderboard for a session."""
+    """Retrieve analytics and leaderboard for a session in the active workspace."""
     service = SessionService(db)
+    existing = service.get_session(session_id)
+    _authorize_session_quiz(db, existing.quiz_id, ctx)
     return service.get_session_results(session_id)
 
 

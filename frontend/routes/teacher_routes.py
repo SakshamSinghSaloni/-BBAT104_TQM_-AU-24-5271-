@@ -1,11 +1,11 @@
 """
-Web page routes for Teacher Operations (Landing, Dashboard, Quiz CRUD, Question CRUD, Session Admin).
+Web page routes for Teacher & Institutional Operations (Landing, Dashboard, Quiz CRUD, Question CRUD, Session Admin).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -13,7 +13,12 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
-from backend.middleware.auth import get_current_user_optional
+from backend.middleware.auth import (
+    EDUCATOR_ROLES,
+    TenantContext,
+    assert_active_role,
+    get_tenant_context_optional,
+)
 from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserProfileUpdate
 from backend.services.auth_service import AuthService
 from backend.services.question_service import QuestionService
@@ -25,58 +30,102 @@ router = APIRouter(tags=["Teacher Web Pages"])
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+_EMPTY_STATS: Dict[str, int] = {
+    "total_quizzes": 0,
+    "total_sessions": 0,
+    "active_sessions": 0,
+    "total_participants": 0,
+    "total_submissions": 0,
+}
 
-def require_auth(current_user):
-    """Helper to guard protected teacher web views."""
-    if not current_user:
+
+def _require_login(ctx: Optional[TenantContext]):
+    if not ctx:
         return RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
     return None
 
 
+def _require_educator(ctx: Optional[TenantContext]):
+    guard = _require_login(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+    assert_active_role(ctx, EDUCATOR_ROLES)
+    return None
+
+
+def _authorize_quiz_or_404(db: Session, quiz_id: int, ctx: TenantContext) -> Dict[str, Any]:
+    quiz = QuizService(db).get_quiz(quiz_id)
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
+    QuizService.assert_quiz_access(quiz, ctx)
+    return quiz
+
+
 @router.get("/", response_class=HTMLResponse)
-def index_page(request: Request, current_user=Depends(get_current_user_optional)):
+def index_page(
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+):
     """Application landing page."""
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"request": request, "current_user": current_user},
+        context={
+            "request": request,
+            "current_user": ctx.user if ctx else None,
+            "tenant_ctx": ctx,
+        },
     )
 
 
 @router.get("/dashboard", response_class=HTMLResponse)
 def dashboard_page(
     request: Request,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Teacher administrative dashboard."""
-    guard = require_auth(current_user)
+    """Workspace administrative dashboard."""
+    guard = _require_login(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     quiz_service = QuizService(db)
     session_service = SessionService(db)
 
-    is_new_user = (getattr(current_user, "login_count", 0) == 0) or (
+    is_new_user = (getattr(ctx.user, "login_count", 0) == 0) or (
         request.query_params.get("registered") == "true"
     )
-    user_id = current_user.id if current_user else None
-    quizzes = quiz_service.list_quizzes(creator_id=user_id)
-    sessions = session_service.list_sessions_by_creator(user_id) if user_id else []
-    stats = session_service.get_instructor_stats(user_id) if user_id else {
-        "total_quizzes": 0,
-        "total_sessions": 0,
-        "active_sessions": 0,
-        "total_participants": 0,
-        "total_submissions": 0,
-    }
+
+    if ctx.is_active_member and ctx.role in EDUCATOR_ROLES:
+        quizzes = quiz_service.list_quizzes(
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
+            role=ctx.role,
+        )
+        sessions = session_service.list_all_sessions(
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
+            role=ctx.role,
+        )
+        stats = session_service.get_instructor_stats(
+            ctx.user.id,
+            institution_id=ctx.institution_id,
+            role=ctx.role,
+        )
+    else:
+        quizzes = []
+        sessions = []
+        stats = dict(_EMPTY_STATS)
 
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
         context={
             "request": request,
-            "current_user": current_user,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
             "is_new_user": is_new_user,
             "stats": stats,
             "sessions": sessions,
@@ -88,21 +137,29 @@ def dashboard_page(
 @router.get("/quizzes", response_class=HTMLResponse)
 def quizzes_page(
     request: Request,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Quiz library overview."""
-    guard = require_auth(current_user)
+    """Quiz library overview scoped to the active institution workspace."""
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
-    quiz_service = QuizService(db)
-    user_id = current_user.id if current_user else None
-    quizzes = quiz_service.list_quizzes(creator_id=user_id)
+    quizzes = QuizService(db).list_quizzes(
+        creator_id=ctx.user.id,
+        institution_id=ctx.institution_id,
+        role=ctx.role,
+    )
     return templates.TemplateResponse(
         request=request,
         name="quizzes/list.html",
-        context={"request": request, "current_user": current_user, "quizzes": quizzes},
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "quizzes": quizzes,
+        },
     )
 
 
@@ -112,23 +169,30 @@ def create_quiz_form(
     title: str = Form(...),
     description: Optional[str] = Form(None),
     mode: str = Form(DEFAULT_QUIZ_MODE),
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Create a new quiz with input sanitization and duplicate prevention."""
-    guard = require_auth(current_user)
+    """Create a new quiz scoped to the active institution with duplicate prevention."""
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     quiz_service = QuizService(db)
-    user_id = current_user.id if current_user else None
     try:
-        quiz_in = QuizCreate(title=title, description=description, mode=mode, creator_id=user_id)
+        quiz_in = QuizCreate(
+            title=title,
+            description=description,
+            mode=mode,  # type: ignore[arg-type]
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
+        )
         quiz_service.create_quiz(
             title=quiz_in.title,
             description=quiz_in.description,
             mode=quiz_in.mode,
-            creator_id=user_id,
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
         )
         return RedirectResponse(url="/quizzes", status_code=status.HTTP_303_SEE_OTHER)
     except (HTTPException, ValueError, ValidationError) as e:
@@ -136,13 +200,18 @@ def create_quiz_form(
             err_msg = "; ".join(err.get("msg", str(err)) for err in e.errors())
         else:
             err_msg = e.detail if isinstance(e, HTTPException) else str(e)
-        quizzes = quiz_service.list_quizzes(creator_id=user_id)
+        quizzes = quiz_service.list_quizzes(
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
+            role=ctx.role,
+        )
         return templates.TemplateResponse(
             request=request,
             name="quizzes/list.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "quizzes": quizzes,
                 "flash_message": err_msg,
                 "flash_type": "danger",
@@ -154,21 +223,17 @@ def create_quiz_form(
 @router.post("/quizzes/{quiz_id}/delete")
 def delete_quiz_form(
     quiz_id: int,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Delete a quiz via confirmed POST action."""
-    guard = require_auth(current_user)
+    """Delete a quiz via confirmed POST action after tenant/role verification."""
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     quiz_service = QuizService(db)
-    quiz = quiz_service.get_quiz(quiz_id)
-    if quiz and quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to delete this quiz.",
-        )
+    _authorize_quiz_or_404(db, quiz_id, ctx)
     quiz_service.delete_quiz(quiz_id)
     return RedirectResponse(url="/quizzes", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -177,26 +242,17 @@ def delete_quiz_form(
 def questions_page(
     quiz_id: int,
     request: Request,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
     """Manage questions within a specific quiz."""
-    guard = require_auth(current_user)
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
-    quiz_service = QuizService(db)
-    question_service = QuestionService(db)
-
-    quiz = quiz_service.get_quiz(quiz_id)
-    if not quiz:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
-    if quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to view or manage questions for this quiz.",
-        )
-    questions = question_service.list_questions(quiz_id)
+    quiz = _authorize_quiz_or_404(db, quiz_id, ctx)
+    questions = QuestionService(db).list_questions(quiz_id)
     total_points = sum(q["points"] for q in questions)
 
     return templates.TemplateResponse(
@@ -204,7 +260,8 @@ def questions_page(
         name="quizzes/questions.html",
         context={
             "request": request,
-            "current_user": current_user,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
             "quiz": quiz,
             "questions": questions,
             "total_points": total_points,
@@ -226,26 +283,18 @@ def add_question_form(
     mcq_option_4: Optional[str] = Form(None),
     tf_answer: Optional[str] = Form(None),
     short_answer_text: Optional[str] = Form(None),
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
     """Process add question form with dynamic type handling and duplicate prevention."""
-    guard = require_auth(current_user)
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
-    quiz_service = QuizService(db)
+    quiz = _authorize_quiz_or_404(db, quiz_id, ctx)
     question_service = QuestionService(db)
-    quiz = quiz_service.get_quiz(quiz_id)
-    if not quiz:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
-    if quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to edit questions for this quiz.",
-        )
 
-    # Build options & correct answer depending on type
     options = None
     correct_answer = ""
 
@@ -259,14 +308,14 @@ def add_question_form(
     elif question_type == "true_false":
         options = ["True", "False"]
         correct_answer = tf_answer.strip() if tf_answer else "True"
-    else:  # short_answer
+    else:
         options = None
         correct_answer = short_answer_text.strip() if short_answer_text else ""
 
     try:
         q_create = QuestionCreate(
             question_text=question_text,
-            question_type=question_type,
+            question_type=question_type,  # type: ignore[arg-type]
             options=options,
             correct_answer=correct_answer,
             points=points,
@@ -295,7 +344,8 @@ def add_question_form(
             name="quizzes/questions.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "quiz": quiz,
                 "questions": questions,
                 "total_points": total_points,
@@ -310,15 +360,20 @@ def add_question_form(
 def delete_question_form(
     quiz_id: int,
     question_id: int,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Delete a question from a quiz."""
-    guard = require_auth(current_user)
+    """Delete a question from a quiz after verifying tenant & ownership."""
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
+    _authorize_quiz_or_404(db, quiz_id, ctx)
     question_service = QuestionService(db)
+    existing = question_service.get_question(question_id)
+    if not existing or existing["quiz_id"] != quiz_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found.")
     question_service.delete_question(question_id)
     return RedirectResponse(
         url=f"/quizzes/{quiz_id}/questions",
@@ -330,35 +385,32 @@ def delete_question_form(
 def launch_session_action(
     quiz_id: int,
     request: Request,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Launch a live assessment session for a quiz."""
-    guard = require_auth(current_user)
+    """Launch a live session for a quiz within the active workspace."""
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
-    quiz_service = QuizService(db)
-    quiz = quiz_service.get_quiz(quiz_id)
-    if not quiz:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
-    if quiz.get("creator_id") and current_user and quiz["creator_id"] != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to launch a session for this quiz.",
-        )
-
+    _authorize_quiz_or_404(db, quiz_id, ctx)
     session_service = SessionService(db)
     try:
         session = session_service.create_session(quiz_id)
     except HTTPException as exc:
-        quizzes = quiz_service.list_quizzes(creator_id=current_user.id if current_user else None)
+        quizzes = QuizService(db).list_quizzes(
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
+            role=ctx.role,
+        )
         return templates.TemplateResponse(
             request=request,
             name="quizzes/list.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "quizzes": quizzes,
                 "flash_message": exc.detail,
                 "flash_type": "danger",
@@ -375,15 +427,18 @@ def launch_session_action(
 @router.post("/sessions/{session_id}/end")
 def end_session_action(
     session_id: int,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """End a live session."""
-    guard = require_auth(current_user)
+    """End a live session after verifying tenant & ownership."""
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     session_service = SessionService(db)
+    existing = session_service.get_session(session_id)
+    _authorize_quiz_or_404(db, existing.quiz_id, ctx)
     session_service.end_session(session_id)
     return RedirectResponse(
         url=f"/sessions/{session_id}/results",
@@ -395,42 +450,57 @@ def end_session_action(
 def session_results_page(
     session_id: int,
     request: Request,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
     """View session analytics, leaderboard, and question stats."""
-    guard = require_auth(current_user)
+    guard = _require_educator(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     session_service = SessionService(db)
+    existing = session_service.get_session(session_id)
+    _authorize_quiz_or_404(db, existing.quiz_id, ctx)
     results = session_service.get_session_results(session_id)
     return templates.TemplateResponse(
         request=request,
         name="sessions/results.html",
-        context={"request": request, "current_user": current_user, "results": results},
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "results": results,
+        },
     )
 
 
 @router.get("/profile", response_class=HTMLResponse)
 def profile_page(
     request: Request,
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Teacher profile overview and account settings."""
-    guard = require_auth(current_user)
+    """User profile overview and account settings."""
+    guard = _require_login(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
-    session_service = SessionService(db)
-    stats = session_service.get_instructor_stats(current_user.id)
+    stats = (
+        SessionService(db).get_instructor_stats(
+            ctx.user.id, institution_id=ctx.institution_id, role=ctx.role
+        )
+        if ctx.is_active_member and ctx.role in EDUCATOR_ROLES
+        else dict(_EMPTY_STATS)
+    )
     return templates.TemplateResponse(
         request=request,
         name="profile.html",
         context={
             "request": request,
-            "current_user": current_user,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
             "stats": stats,
         },
     )
@@ -440,43 +510,52 @@ def profile_page(
 def update_profile_form(
     request: Request,
     name: str = Form(...),
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Update teacher display name with validation."""
-    guard = require_auth(current_user)
+    """Update display name with validation."""
+    guard = _require_login(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     auth_service = AuthService(db)
     session_service = SessionService(db)
+    stats = (
+        session_service.get_instructor_stats(
+            ctx.user.id, institution_id=ctx.institution_id, role=ctx.role
+        )
+        if ctx.is_active_member and ctx.role in EDUCATOR_ROLES
+        else dict(_EMPTY_STATS)
+    )
     try:
         profile_in = UserProfileUpdate(name=name)
-        updated_user = auth_service.update_profile(current_user.id, profile_in)
-        stats = session_service.get_instructor_stats(current_user.id)
+        updated_user = auth_service.update_profile(ctx.user.id, profile_in)
         return templates.TemplateResponse(
             request=request,
             name="profile.html",
             context={
                 "request": request,
                 "current_user": updated_user,
+                "tenant_ctx": ctx,
                 "stats": stats,
                 "flash_message": "Profile display name updated successfully.",
                 "flash_type": "success",
             },
         )
     except (HTTPException, ValueError, ValidationError) as e:
-        if isinstance(e, ValidationError):
-            err_msg = "; ".join(err.get("msg", str(err)) for err in e.errors())
-        else:
-            err_msg = e.detail if isinstance(e, HTTPException) else str(e)
-        stats = session_service.get_instructor_stats(current_user.id)
+        err_msg = (
+            "; ".join(err.get("msg", str(err)) for err in e.errors())
+            if isinstance(e, ValidationError)
+            else (e.detail if isinstance(e, HTTPException) else str(e))
+        )
         return templates.TemplateResponse(
             request=request,
             name="profile.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "stats": stats,
                 "flash_message": err_msg,
                 "flash_type": "danger",
@@ -491,17 +570,24 @@ def change_password_form(
     current_password: str = Form(...),
     new_password: str = Form(...),
     confirm_password: str = Form(...),
-    current_user=Depends(get_current_user_optional),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
-    """Change instructor account password."""
-    guard = require_auth(current_user)
+    """Change user account password."""
+    guard = _require_login(ctx)
     if guard:
         return guard
+    assert ctx is not None
 
     auth_service = AuthService(db)
     session_service = SessionService(db)
-    stats = session_service.get_instructor_stats(current_user.id)
+    stats = (
+        session_service.get_instructor_stats(
+            ctx.user.id, institution_id=ctx.institution_id, role=ctx.role
+        )
+        if ctx.is_active_member and ctx.role in EDUCATOR_ROLES
+        else dict(_EMPTY_STATS)
+    )
 
     if new_password != confirm_password:
         return templates.TemplateResponse(
@@ -509,7 +595,8 @@ def change_password_form(
             name="profile.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "stats": stats,
                 "flash_message": "New password and confirmation do not match.",
                 "flash_type": "danger",
@@ -518,13 +605,14 @@ def change_password_form(
         )
 
     try:
-        auth_service.change_password(current_user.id, current_password, new_password)
+        auth_service.change_password(ctx.user.id, current_password, new_password)
         return templates.TemplateResponse(
             request=request,
             name="profile.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "stats": stats,
                 "flash_message": "Password updated successfully.",
                 "flash_type": "success",
@@ -537,7 +625,8 @@ def change_password_form(
             name="profile.html",
             context={
                 "request": request,
-                "current_user": current_user,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
                 "stats": stats,
                 "flash_message": err_msg,
                 "flash_type": "danger",

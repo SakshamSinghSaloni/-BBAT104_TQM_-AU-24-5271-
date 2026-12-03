@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Institution Members &amp; Invites — {{ institution.name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ institution.name }} — Members</h1>
+    <p class="page-subtitle">
+      Type: <strong style="text-transform: capitalize;">{{ institution.inst_type }}</strong> &bull;
+      Verification: <span class="badge {% if institution.verification_status == 'verified' %}badge-active{% else %}badge-warning{% endif %}">{{ institution.verification_status }}</span>
+      {% if institution.official_domain %} &bull; Domain: <code>{{ institution.official_domain }}</code>{% endif %}
+    </p>
+  </div>
+  <div>
+    <a href="/dashboard" class="btn btn-secondary">&larr; Back to Dashboard</a>
+  </div>
+</div>
+
+{% if invited_link %}
+<div class="card" style="border-left: 4px solid var(--success); margin-bottom: 1.5rem;">
+  <strong>Shareable Invite Link (Q06 Tokenized):</strong>
+  <div style="margin-top: 0.4rem;">
+    <code id="generatedInvitePath" style="font-size: 0.92rem; word-break: break-all;">{{ invited_link }}</code>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2" style="margin-bottom: 1.5rem;">
+  <!-- Invite Staff Member Form -->
+  <div class="card" style="border-top: 4px solid var(--primary);">
+    <h2 class="card-title">Invite Team Member</h2>
+    <form action="/institution/invites" method="post">
+      <div class="form-group">
+        <label for="invite_email" class="form-label">Staff / Candidate Email <span style="color:var(--danger)">*</span></label>
+        <input type="email" id="invite_email" name="email" class="form-control" placeholder="faculty@college.edu" required>
+        <div class="form-hint">Re-inviting an email rotates the token cleanly without duplicate invite records.</div>
+      </div>
+
+      <div class="form-group">
+        <label for="intended_role" class="form-label">Assigned Role</label>
+        <select id="intended_role" name="intended_role" class="form-control">
+          <option value="instructor">Instructor (Quiz Author &amp; Live Host)</option>
+          <option value="exam_controller">Exam Controller (Scheduling &amp; Roster)</option>
+          <option value="proctor">Proctor / Invigilator</option>
+          <option value="cbt_candidate">CBT Candidate</option>
+          <option value="institution_admin">Institution Admin</option>
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Send / Rotate Invite</button>
+    </form>
+  </div>
+
+  <!-- Join Code Card -->
+  <div class="card" style="border-left: 4px solid var(--warning);">
+    <h2 class="card-title">Staff Join Code</h2>
+    <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
+      Staff entering this code on <strong>Register &rarr; Join Institution</strong> enter your Pending Approval queue before gaining workspace permissions.
+    </p>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;">
+      <code style="font-size: 1.35rem; font-weight: 800; letter-spacing: 0.1em; color: var(--primary);">{{ institution.join_code or 'N/A' }}</code>
+      <form action="/institution/join-code/rotate" method="post" data-confirm="Rotate the Join Code? Previous codes will immediately stop working." data-confirm-title="Rotate Join Code">
+        <button type="submit" class="btn btn-secondary btn-sm">Rotate Code</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Members Table -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-title">Institution Memberships ({{ memberships|length }})</div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th style="text-align: right;">Governance Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for mem in memberships %}
+        <tr>
+          <td><strong>{{ mem.user.name if mem.user else 'User #' ~ mem.user_id }}</strong></td>
+          <td><code>{{ mem.user.email if mem.user else '' }}</code></td>
+          <td><span class="badge badge-secondary" style="text-transform: capitalize;">{{ mem.role.replace('_', ' ') }}</span></td>
+          <td>
+            {% if mem.status == 'active' %}
+              <span class="badge badge-active">Active</span>
+            {% elif mem.status == 'pending' %}
+              <span class="badge badge-warning">Pending Approval</span>
+            {% else %}
+              <span class="badge badge-ended">{{ mem.status }}</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <form action="/institution/members/{{ mem.id }}/review" method="post" style="display: inline-flex; gap: 0.4rem; align-items: center;">
+              <select name="role" class="form-control" style="padding: 0.2rem 0.4rem; font-size: 0.8rem; width: auto;">
+                <option value="instructor" {% if mem.role == 'instructor' %}selected{% endif %}>Instructor</option>
+                <option value="exam_controller" {% if mem.role == 'exam_controller' %}selected{% endif %}>Exam Controller</option>
+                <option value="proctor" {% if mem.role == 'proctor' %}selected{% endif %}>Proctor</option>
+                <option value="cbt_candidate" {% if mem.role == 'cbt_candidate' %}selected{% endif %}>CBT Candidate</option>
+                <option value="institution_admin" {% if mem.role == 'institution_admin' %}selected{% endif %}>Institution Admin</option>
+              </select>
+              {% if mem.status == 'pending' %}
+                <button type="submit" name="member_status" value="active" class="btn btn-success btn-sm">Approve</button>
+                <button type="submit" name="member_status" value="rejected" class="btn btn-danger btn-sm">Reject</button>
+              {% elif mem.status == 'active' %}
+                <button type="submit" name="member_status" value="active" class="btn btn-secondary btn-sm">Update Role</button>
+                <button type="submit" name="member_status" value="suspended" class="btn btn-danger btn-sm">Suspend</button>
+              {% else %}
+                <button type="submit" name="member_status" value="active" class="btn btn-success btn-sm">Reactivate</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Sent Invites -->
+<div class="card">
+  <div class="card-title">Invitation Log ({{ invites|length }})</div>
+  {% if invites %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Email</th>
+          <th>Intended Role</th>
+          <th>Status</th>
+          <th>Expires At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invites %}
+        <tr>
+          <td><code>{{ inv.email }}</code></td>
+          <td>{{ inv.intended_role }}</td>
+          <td>{% if inv.accepted_at %}<span class="badge badge-active">Accepted</span>{% else %}<span class="badge badge-warning">Pending</span>{% endif %}</td>
+          <td style="font-size: 0.85rem; color: var(--text-muted);">{{ inv.expires_at[:19].replace('T', ' ') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p style="color: var(--text-muted); text-align: center; padding: 1.5rem;">No invitations sent yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

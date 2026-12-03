@@ -15,7 +15,9 @@ def seed():
     init_db()
     db = SessionLocal()
     try:
-        # 1. Create Demo Teacher if not exists
+        # 1. Create Demo Teacher + Solo Workspace if not exists
+        from backend.services.institution_service import InstitutionService
+
         teacher = db.query(User).filter(User.email == "teacher@university.edu").first()
         if not teacher:
             teacher = User(
@@ -35,6 +37,8 @@ def seed():
             db.commit()
             print("Teacher updated to generic name and default password.")
 
+        demo_inst, _ = InstitutionService(db).provision_solo_workspace(teacher)
+
         # 2. Create Demo Quiz if not exists
         quiz = db.query(Quiz).filter(Quiz.title == "TQM Quality Fundamentals Midterm").first()
         now = datetime.now(timezone.utc).isoformat()
@@ -42,6 +46,8 @@ def seed():
             quiz = Quiz(
                 title="TQM Quality Fundamentals Midterm",
                 description="Assessment on Total Quality Management, continuous improvement, and quality engineering.",
+                institution_id=demo_inst.id,
+                creator_id=teacher.id,
                 created_at=now,
                 updated_at=now,
             )

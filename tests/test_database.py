@@ -205,7 +205,7 @@ def test_alembic_migration_five_normalizes_assessment_to_class_test(tmp_path):
         )
 
     subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        [sys.executable, "-m", "alembic", "upgrade", "e7a19c4d8b10"],
         env=env,
         capture_output=True,
         text=True,

@@ -90,23 +90,45 @@ class SessionService:
         """List all sessions created for a specific quiz."""
         return self.session_repo.list_sessions_by_quiz(quiz_id)
 
-    def list_all_sessions(self, creator_id: Optional[int] = None) -> List[Session]:
-        """List all sessions ordered by start time desc (optionally filtered by creator)."""
+    def list_all_sessions(
+        self,
+        creator_id: Optional[int] = None,
+        institution_id: Optional[int] = None,
+        *,
+        role: Optional[str] = None,
+    ) -> List[Session]:
+        """List sessions scoped by institution workspace and role (or creator)."""
+        if institution_id is not None:
+            if role in ("institution_admin", "exam_controller") or creator_id is None:
+                return self.session_repo.list_sessions_by_institution(institution_id)
+            return self.session_repo.list_sessions_by_creator(creator_id, institution_id=institution_id)
         if creator_id is not None:
             return self.session_repo.list_sessions_by_creator(creator_id)
         return self.session_repo.list_all_sessions()
 
-    def list_sessions_by_creator(self, creator_id: int) -> List[Session]:
+    def list_sessions_by_creator(
+        self, creator_id: int, institution_id: Optional[int] = None
+    ) -> List[Session]:
         """List sessions created by a specific instructor."""
-        return self.session_repo.list_sessions_by_creator(creator_id)
+        return self.session_repo.list_sessions_by_creator(creator_id, institution_id=institution_id)
 
-    def get_instructor_stats(self, instructor_id: int) -> Dict[str, int]:
+    def get_instructor_stats(
+        self,
+        instructor_id: int,
+        institution_id: Optional[int] = None,
+        *,
+        role: Optional[str] = None,
+    ) -> Dict[str, int]:
         """
-        Single Source of Truth (SSOT) for instructor activity & impact metrics.
-        Authoritatively computes statistics for both Instructor Dashboard and Profile views.
+        Single Source of Truth (SSOT) for workspace & instructor activity metrics.
+        Authoritatively computes statistics for Dashboard and Profile views.
         """
-        quizzes = self.quiz_repo.list_by_creator(instructor_id)
-        sessions = self.session_repo.list_sessions_by_creator(instructor_id)
+        if institution_id is not None and role in ("institution_admin", "exam_controller"):
+            quizzes = self.quiz_repo.list_by_institution(institution_id)
+            sessions = self.session_repo.list_sessions_by_institution(institution_id)
+        else:
+            quizzes = self.quiz_repo.list_by_creator(instructor_id, institution_id=institution_id)
+            sessions = self.session_repo.list_sessions_by_creator(instructor_id, institution_id=institution_id)
 
         total_quizzes = len(quizzes)
         active_sessions = sum(1 for s in sessions if s.status == "active")

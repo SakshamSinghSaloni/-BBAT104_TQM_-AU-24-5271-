@@ -12,6 +12,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initLearningRunner();
   initSessionResultsMonitor();
   initSessionCodeCopy();
+  initOnboardingTabs();
+  initWorkspaceSwitcher();
 });
 
 /**
@@ -1399,3 +1401,40 @@ function initSessionCodeCopy() {
     }
   });
 }
+
+/**
+ * Multi-path registration tab switcher (Solo Educator / Register Institution / Join Institution).
+ */
+function initOnboardingTabs() {
+  const tabsRoot = document.getElementById('onboardingTabs');
+  if (!tabsRoot) return;
+
+  const tabs = tabsRoot.querySelectorAll('[data-onboarding-tab]');
+  tabs.forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.getAttribute('data-onboarding-tab');
+      tabs.forEach((b) => b.classList.remove('active'));
+      tabBtn.classList.add('active');
+
+      document.querySelectorAll('.onboarding-panel').forEach((panel) => {
+        panel.classList.remove('active');
+      });
+      const targetPanel = document.getElementById(`onboarding-panel-${target}`);
+      if (targetPanel) targetPanel.classList.add('active');
+    });
+  });
+}
+
+/**
+ * Auto-submit multi-institution workspace switcher when selection changes.
+ */
+function initWorkspaceSwitcher() {
+  const select = document.getElementById('workspaceSwitcherSelect');
+  const form = document.getElementById('workspaceSwitchForm');
+  if (!select || !form) return;
+
+  select.addEventListener('change', () => {
+    form.submit();
+  });
+}
+

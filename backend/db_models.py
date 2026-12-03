@@ -16,10 +16,12 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -28,11 +30,59 @@ class Base(DeclarativeBase):
     pass
 
 
+class Institution(Base):
+    """
+    Multi-tenant organization entity (school, university, coaching, corporate, or 1-seat solo workspace).
+    Enforces Q06 canonical_name, slug, official_domain, and join_code uniqueness.
+    """
+    __tablename__ = "institutions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    canonical_name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    official_domain: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True, index=True)
+    inst_type: Mapped[str] = mapped_column(String(30), nullable=False, default="school")
+    join_code: Mapped[Optional[str]] = mapped_column(String(32), unique=True, nullable=True, index=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="pending", server_default="pending"
+    )
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+    updated_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    memberships: Mapped[List[InstitutionMembership]] = relationship(
+        "InstitutionMembership",
+        back_populates="institution",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    invites: Mapped[List[InstitutionInvite]] = relationship(
+        "InstitutionInvite",
+        back_populates="institution",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    quizzes: Mapped[List[Quiz]] = relationship(
+        "Quiz",
+        back_populates="institution",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
 class User(Base):
     """
-    Teacher / Administrator account table.
-    Unique constraint on email.
-    Note: Students are ephemeral participants (stored in Participant table), not User accounts.
+    Global human account identity.
+    Tenant-specific roles live in InstitutionMembership; platform_role governs Super Admin access.
+    Note: Ephemeral learning/class-test students join via Participant without creating User accounts.
     """
     __tablename__ = "users"
 
@@ -41,6 +91,12 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="teacher")
+    platform_role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="user",
+        server_default="user",
+    )
     login_count: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
@@ -59,19 +115,127 @@ class User(Base):
         back_populates="creator",
         foreign_keys="[Quiz.creator_id]",
     )
+    memberships: Mapped[List[InstitutionMembership]] = relationship(
+        "InstitutionMembership",
+        back_populates="user",
+        foreign_keys="[InstitutionMembership.user_id]",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class InstitutionMembership(Base):
+    """
+    Scoped membership linking a global User to an Institution with a specific role and status.
+    CONSTRAINT uq_user_institution_membership UNIQUE (user_id, institution_id).
+    """
+    __tablename__ = "institution_memberships"
+    __table_args__ = (
+        UniqueConstraint("user_id", "institution_id", name="uq_user_institution_membership"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    institution_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("institutions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    role: Mapped[str] = mapped_column(String(30), nullable=False, default="instructor")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    invited_by_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+    updated_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    user: Mapped[User] = relationship(
+        "User",
+        back_populates="memberships",
+        foreign_keys=[user_id],
+    )
+    institution: Mapped[Institution] = relationship("Institution", back_populates="memberships")
+
+
+class InstitutionInvite(Base):
+    """
+    Admin-issued invitation for staff or candidates to join an existing Institution.
+    Q06: UNIQUE(institution_id, email) rotates existing invite tokens rather than creating duplicate rows.
+    """
+    __tablename__ = "institution_invites"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "email", name="uq_institution_invite_email"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    institution_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("institutions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    intended_role: Mapped[str] = mapped_column(String(30), nullable=False, default="instructor")
+    token_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    invited_by_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    expires_at: Mapped[str] = mapped_column(String(50), nullable=False)
+    accepted_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    institution: Mapped[Institution] = relationship("Institution", back_populates="invites")
 
 
 class Quiz(Base):
     """
-    Quiz entity.
-    Unique constraint on title.
+    Quiz entity scoped to an Institution (or unscoped when institution_id IS NULL in standalone API tests).
+    Enforces tenant-scoped uniqueness (institution_id, title) plus unscoped partial unique title.
     """
     __tablename__ = "quizzes"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "title", name="uq_institution_quiz_title"),
+        Index(
+            "uq_unscoped_quiz_title",
+            "title",
+            unique=True,
+            sqlite_where=text("institution_id IS NULL"),
+            postgresql_where=text("institution_id IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(200, collation="NOCASE"), unique=True, nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200, collation="NOCASE"), nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     mode: Mapped[str] = mapped_column(String(20), nullable=False, default="class_test")
+    institution_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("institutions.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     creator_id: Mapped[Optional[int]] = mapped_column(
         Integer,
         ForeignKey("users.id", ondelete="SET NULL"),
@@ -90,6 +254,10 @@ class Quiz(Base):
     )
 
     # Relationships
+    institution: Mapped[Optional[Institution]] = relationship(
+        "Institution",
+        back_populates="quizzes",
+    )
     creator: Mapped[Optional[User]] = relationship(
         "User",
         back_populates="quizzes",

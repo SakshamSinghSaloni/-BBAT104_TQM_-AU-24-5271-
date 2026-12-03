@@ -1,48 +1,91 @@
 """
-Authentication middleware and session cookie management.
-Uses itsdangerous URLSafeTimedSerializer to issue and verify tamper-proof signed session cookies.
+Authentication middleware, signed session cookies, and multi-tenant RBAC context resolution.
+Uses itsdangerous URLSafeTimedSerializer to bind user_id and active institution_id in tamper-proof cookies.
 """
 
 from __future__ import annotations
 
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Callable, List, Optional
 from fastapi import Depends, HTTPException, Request, Response, status
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy.orm import Session
 
 from backend.config import COOKIE_SECURE, SECRET_KEY, SESSION_COOKIE_NAME, ACCESS_TOKEN_EXPIRE_MINUTES
 from backend.database import get_db
-from backend.db_models import User
+from backend.db_models import Institution, InstitutionMembership, User
+from backend.repositories.institution_repo import InstitutionRepository
 from backend.repositories.user_repo import UserRepository
 
 _serializer = URLSafeTimedSerializer(SECRET_KEY, salt="quiz-web-session")
 _COOKIE_MAX_AGE = ACCESS_TOKEN_EXPIRE_MINUTES * 60  # in seconds
 
-
-def create_session_token(user_id: int) -> str:
-    """Issue a signed session token for a given user ID."""
-    return _serializer.dumps({"user_id": user_id})
+EDUCATOR_ROLES = frozenset({"institution_admin", "instructor", "exam_controller"})
 
 
-def verify_session_token(token: str) -> Optional[int]:
-    """Verify and unpack a session token; returns user_id or None if invalid/expired."""
+@dataclass
+class TenantContext:
+    """Resolved authentication + active institution workspace context for the current request."""
+
+    user: User
+    active_membership: Optional[InstitutionMembership] = None
+    institution: Optional[Institution] = None
+    memberships: List[InstitutionMembership] = field(default_factory=list)
+
+    @property
+    def institution_id(self) -> Optional[int]:
+        return self.active_membership.institution_id if self.active_membership else None
+
+    @property
+    def role(self) -> Optional[str]:
+        return self.active_membership.role if self.active_membership else None
+
+    @property
+    def membership_status(self) -> Optional[str]:
+        return self.active_membership.status if self.active_membership else None
+
+    @property
+    def is_active_member(self) -> bool:
+        return bool(self.active_membership and self.active_membership.status == "active")
+
+
+def create_session_token(user_id: int, institution_id: Optional[int] = None) -> str:
+    """Issue a signed session token binding user_id and optional active institution_id."""
+    payload = {"user_id": user_id}
+    if institution_id is not None:
+        payload["institution_id"] = institution_id
+    return _serializer.dumps(payload)
+
+
+def verify_session_payload(token: str) -> Optional[dict]:
+    """Verify and unpack a signed session token payload; returns dict or None if invalid/expired."""
     try:
         data = _serializer.loads(token, max_age=_COOKIE_MAX_AGE)
-        return data.get("user_id")
+        if not isinstance(data, dict) or data.get("user_id") is None:
+            return None
+        return data
     except (BadSignature, SignatureExpired, Exception):
         return None
 
 
-def set_session_cookie(response: Response, user_id: int) -> None:
+def verify_session_token(token: str) -> Optional[int]:
+    """Verify and unpack a session token; returns user_id or None if invalid/expired."""
+    data = verify_session_payload(token)
+    return data.get("user_id") if data else None
+
+
+def set_session_cookie(
+    response: Response, user_id: int, institution_id: Optional[int] = None
+) -> None:
     """Set signed HTTP-only session cookie on the outgoing response."""
-    token = create_session_token(user_id)
+    token = create_session_token(user_id, institution_id=institution_id)
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         max_age=_COOKIE_MAX_AGE,
         httponly=True,
         samesite="lax",
-        secure=COOKIE_SECURE,  # Configurable via COOKIE_SECURE env; default False for local dev
+        secure=COOKIE_SECURE,
     )
 
 
@@ -56,31 +99,80 @@ def clear_session_cookie(response: Response) -> None:
     )
 
 
-def get_current_user_optional(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> Optional[User]:
-    """Retrieve the logged-in User if session cookie is present and valid; else None."""
+def _extract_token(request: Request) -> Optional[str]:
     token = request.cookies.get(SESSION_COOKIE_NAME)
     if not token:
-        # Also support Authorization header Bearer token if passed by API clients
         auth_header = request.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):
             token = auth_header[7:].strip()
+    return token or None
 
+
+def get_tenant_context_optional(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> Optional[TenantContext]:
+    """Resolve authenticated User and active InstitutionMembership if present; else None."""
+    token = _extract_token(request)
     if not token:
         return None
 
-    user_id = verify_session_token(token)
-    if user_id is None:
+    payload = verify_session_payload(token)
+    if not payload:
         return None
 
-    repo = UserRepository(db)
-    return repo.get_by_id(user_id)
+    user = UserRepository(db).get_by_id(payload["user_id"])
+    if not user:
+        return None
+
+    inst_repo = InstitutionRepository(db)
+    memberships = inst_repo.list_memberships_for_user(user.id)
+    requested_inst_id = payload.get("institution_id")
+
+    active_mem: Optional[InstitutionMembership] = None
+    if requested_inst_id is not None:
+        for mem in memberships:
+            if mem.institution_id == requested_inst_id:
+                active_mem = mem
+                break
+    if active_mem is None:
+        for mem in memberships:
+            if mem.status == "active":
+                active_mem = mem
+                break
+    if active_mem is None and memberships:
+        active_mem = memberships[0]
+
+    inst = active_mem.institution if active_mem else None
+    return TenantContext(
+        user=user,
+        active_membership=active_mem,
+        institution=inst,
+        memberships=memberships,
+    )
+
+
+def get_tenant_context(
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+) -> TenantContext:
+    """Mandatory dependency returning the authenticated user's TenantContext or 401."""
+    if ctx is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Please log in.",
+            headers={"WWW-Authenticate": "Cookie"},
+        )
+    return ctx
+
+
+def get_current_user_optional(
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+) -> Optional[User]:
+    """Retrieve the logged-in User if session cookie is present and valid; else None."""
+    return ctx.user if ctx else None
 
 
 def get_current_user(
-    request: Request,
     user: Optional[User] = Depends(get_current_user_optional),
 ) -> User:
     """
@@ -94,3 +186,33 @@ def get_current_user(
             headers={"WWW-Authenticate": "Cookie"},
         )
     return user
+
+
+def assert_active_role(ctx: TenantContext, allowed_roles: frozenset[str] | set[str] | tuple[str, ...]) -> None:
+    """Validate that the context holds an active membership in one of the allowed roles."""
+    if not ctx.active_membership:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No institution workspace membership found for this account.",
+        )
+    if ctx.active_membership.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Your workspace membership status is '{ctx.active_membership.status}'. Approval by an Institution Admin is required.",
+        )
+    if ctx.active_membership.role not in allowed_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Role '{ctx.active_membership.role}' does not have permission for this action.",
+        )
+
+
+def require_roles(*allowed_roles: str) -> Callable[[TenantContext], TenantContext]:
+    """FastAPI dependency factory enforcing active tenant membership and role allow-list."""
+    allowed = frozenset(allowed_roles)
+
+    def _dependency(ctx: TenantContext = Depends(get_tenant_context)) -> TenantContext:
+        assert_active_role(ctx, allowed)
+        return ctx
+
+    return _dependency

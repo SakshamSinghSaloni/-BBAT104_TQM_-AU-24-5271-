@@ -9,10 +9,25 @@
     <h1 class="page-title">Instructor Dashboard</h1>
     <p class="page-subtitle">{% if is_new_user %}Welcome,{% else %}Welcome back,{% endif %} <strong>{{ current_user.name }}</strong> ({{ current_user.email }})</p>
   </div>
-  <div>
-    <a href="/quizzes" class="btn btn-primary">+ Create & Manage Quizzes</a>
+  <div style="display: flex; gap: 0.5rem; align-items: center;">
+    {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}
+      <a href="/institution/members" class="btn btn-secondary">Manage Members</a>
+    {% endif %}
+    {% if not tenant_ctx or (tenant_ctx.is_active_member and tenant_ctx.role in ['institution_admin', 'instructor', 'exam_controller']) %}
+      <a href="/quizzes" class="btn btn-primary">+ Create & Manage Quizzes</a>
+    {% endif %}
   </div>
 </div>
+
+{% if tenant_ctx and not tenant_ctx.is_active_member %}
+<div class="card" style="border-left: 4px solid var(--warning); margin-bottom: 1.5rem;">
+  <h2 class="card-title" style="margin-bottom: 0.4rem;">Membership Awaiting Approval</h2>
+  <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
+    Your membership request for <strong>{{ tenant_ctx.institution.name if tenant_ctx.institution else 'this institution' }}</strong>
+    currently has status <strong>{{ tenant_ctx.membership_status or 'pending' }}</strong>. An Institution Admin must approve your request before you can author or host quizzes.
+  </p>
+</div>
+{% endif %}
 
 <!-- Stat Cards -->
 <div class="grid-4" style="margin-bottom: 2rem;">

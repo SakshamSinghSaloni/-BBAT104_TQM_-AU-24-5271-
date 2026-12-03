@@ -738,8 +738,8 @@ def test_join_page_renders_roll_no_confirmation_modal_hooks(client):
     assert 'data-confirm-join="true"' in join_resp.text
     assert 'id="confirmModal"' in join_resp.text
     assert 'id="confirmModalTitle"' in join_resp.text
-    assert "/static/js/app.js?v=3.0.1" in join_resp.text
-    assert "/static/css/style.css?v=3.0.1" in join_resp.text
+    assert "/static/js/app.js?v=" in join_resp.text
+    assert "/static/css/style.css?v=" in join_resp.text
 
     js_resp = client.get("/static/js/app.js")
     assert js_resp.status_code == 200

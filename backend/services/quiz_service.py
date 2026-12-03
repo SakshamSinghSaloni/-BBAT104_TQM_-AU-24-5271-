@@ -5,6 +5,7 @@ Business logic service for Quiz management.
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.models import DEFAULT_QUIZ_MODE, normalize_quiz_mode
@@ -21,38 +22,100 @@ class QuizService:
         description: Optional[str] = None,
         mode: str = DEFAULT_QUIZ_MODE,
         creator_id: Optional[int] = None,
+        institution_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        Create a new quiz record.
-        Includes verification check to audit duplicate titles.
-        Supports passing title string or a model instance.
+        Create a new quiz record scoped to an institution (or unscoped in standalone unit/API tests).
+        Enforces canonical whitespace & case-insensitive title uniqueness within scope.
         """
         if not isinstance(title, str) and hasattr(title, "title"):
             description = getattr(title, "description", description)
             mode = getattr(title, "mode", mode)
             creator_id = getattr(title, "creator_id", creator_id)
+            institution_id = getattr(title, "institution_id", institution_id)
             title = title.title
 
         normalized_mode = normalize_quiz_mode(mode)
 
-        # Duplicate Prevention check
-        existing = self.repo.find_by_title(title)
+        # Tenant-scoped Duplicate Prevention check
+        existing = self.repo.find_by_title(title, institution_id=institution_id)
         if existing:
             raise ValueError(
                 f"A quiz with title '{title}' already exists (Quiz #{existing[0]['id']}). Duplicate quizzes are not allowed."
             )
 
         return self.repo.create(
-            title=title, description=description, mode=normalized_mode, creator_id=creator_id
+            title=title,
+            description=description,
+            mode=normalized_mode,
+            creator_id=creator_id,
+            institution_id=institution_id,
         )
 
     def get_quiz(self, quiz_id: int) -> Optional[Dict[str, Any]]:
         return self.repo.get_by_id(quiz_id)
 
-    def list_quizzes(self, creator_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    def list_quizzes(
+        self,
+        creator_id: Optional[int] = None,
+        institution_id: Optional[int] = None,
+        *,
+        role: Optional[str] = None,
+        unscoped_only: bool = False,
+    ) -> List[Dict[str, Any]]:
+        if institution_id is not None:
+            if role in ("institution_admin", "exam_controller") or creator_id is None:
+                return self.repo.list_by_institution(institution_id)
+            return self.repo.list_by_creator(creator_id, institution_id=institution_id)
         if creator_id is not None:
             return self.repo.list_by_creator(creator_id)
+        if unscoped_only:
+            return self.repo.list_unscoped()
         return self.repo.list_all()
+
+    @staticmethod
+    def assert_quiz_access(quiz: Dict[str, Any], ctx: Optional[Any]) -> None:
+        """
+        Enforce strict multi-tenant boundary and RBAC role checks on a quiz resource.
+        Unauthenticated requests may only touch unscoped legacy quizzes (`institution_id is None`).
+        """
+        quiz_inst_id = quiz.get("institution_id")
+        if ctx is None:
+            if quiz_inst_id is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Authentication required to access institutional quizzes.",
+                )
+            return
+
+        if not ctx.is_active_member:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Active institution membership is required.",
+            )
+
+        if ctx.role not in ("institution_admin", "instructor", "exam_controller"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{ctx.role}' is not permitted to author or modify quizzes.",
+            )
+
+        if quiz_inst_id is not None and quiz_inst_id != ctx.institution_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: this quiz belongs to another institution.",
+            )
+
+        # Within an org, non-admin instructors only modify quizzes they own (if creator_id is tracked)
+        if (
+            ctx.role == "instructor"
+            and quiz.get("creator_id") is not None
+            and quiz["creator_id"] != ctx.user.id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to access or modify another instructor's quiz.",
+            )
 
     def update_quiz(
         self,
@@ -66,9 +129,9 @@ class QuizService:
         if not existing:
             return None
 
-        # Duplicate Prevention on title update
+        # Duplicate Prevention on title update within same institution scope
         if title is not None and title.strip().lower() != existing["title"].strip().lower():
-            duplicates = self.repo.find_by_title(title)
+            duplicates = self.repo.find_by_title(title, institution_id=existing.get("institution_id"))
             if duplicates:
                 raise ValueError(
                     f"A quiz with title '{title}' already exists (Quiz #{duplicates[0]['id']}). Duplicate quizzes are not allowed."

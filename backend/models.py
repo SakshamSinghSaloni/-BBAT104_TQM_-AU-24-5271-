@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+import re
 from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -18,6 +19,58 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 QuestionType = Literal["mcq", "true_false", "short_answer"]
 QuizMode = Literal["learning", "class_test", "cbt"]
 DEFAULT_QUIZ_MODE: QuizMode = "class_test"
+
+# Multi-Institutional SaaS & RBAC constants
+OrgRegistrationType = Literal["school", "university", "coaching", "corporate"]
+InstitutionType = Literal["school", "university", "coaching", "corporate", "solo"]
+MembershipRole = Literal["institution_admin", "instructor", "exam_controller", "proctor", "cbt_candidate"]
+MembershipStatus = Literal["pending", "active", "suspended", "rejected"]
+StaffManageableRole = Literal["institution_admin", "instructor", "exam_controller", "proctor", "cbt_candidate"]
+
+CONSUMER_EMAIL_DOMAINS = frozenset({
+    "gmail.com",
+    "yahoo.com",
+    "yahoo.co.in",
+    "outlook.com",
+    "hotmail.com",
+    "live.com",
+    "icloud.com",
+    "aol.com",
+    "proton.me",
+    "protonmail.com",
+})
+
+
+def canonicalize_institution_name(name: str) -> str:
+    """Normalize institution names case-insensitively and strip punctuation to catch near-duplicate tenants."""
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", (name or "").lower())
+    return " ".join(cleaned.split())
+
+
+def slugify_institution(name: str) -> str:
+    """Generate a clean lowercase hyphenated slug from an institution name."""
+    slug = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
+    return slug[:100] or "institution"
+
+
+def normalize_official_domain(domain: Optional[str]) -> Optional[str]:
+    """Normalize an optional official institution domain and reject free consumer domains."""
+    if domain is None:
+        return None
+    cleaned = domain.strip().lower()
+    if not cleaned:
+        return None
+    cleaned = re.sub(r"^https?://", "", cleaned)
+    cleaned = cleaned.split("/")[0].split(":")[0].strip()
+    if cleaned.startswith("www."):
+        cleaned = cleaned[4:]
+    if not cleaned or "." not in cleaned or " " in cleaned:
+        raise ValueError("Invalid official domain format (e.g. university.edu).")
+    if cleaned in CONSUMER_EMAIL_DOMAINS:
+        raise ValueError(
+            f"Public email domain '{cleaned}' cannot be registered as an institutional domain."
+        )
+    return cleaned
 
 
 def normalize_quiz_mode(
@@ -47,6 +100,7 @@ class QuizCreate(BaseModel):
         description="Delivery mode: class_test, learning, or cbt (legacy 'assessment' aliases to 'class_test')",
     )
     creator_id: Optional[int] = Field(None, description="Optional ID of instructor who created this quiz")
+    institution_id: Optional[int] = Field(None, description="Optional owning institution ID")
 
     @field_validator("mode", mode="before")
     @classmethod
@@ -107,6 +161,7 @@ class QuizResponse(BaseModel):
     title: str
     description: Optional[str] = None
     mode: str = DEFAULT_QUIZ_MODE
+    institution_id: Optional[int] = None
     creator_id: Optional[int] = None
     question_count: int = 0
     created_at: str
@@ -242,6 +297,19 @@ class UserLogin(BaseModel):
         return v.strip().lower()
 
 
+class MembershipSummary(BaseModel):
+    """Compact membership context embedded on authenticated user responses."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    institution_id: int
+    institution_name: str
+    institution_slug: str
+    inst_type: str
+    role: str
+    status: str
+
+
 class UserResponse(BaseModel):
     """User representation returned on successful authentication."""
     model_config = ConfigDict(from_attributes=True)
@@ -250,8 +318,126 @@ class UserResponse(BaseModel):
     email: str
     name: str
     role: str
+    platform_role: str = "user"
     login_count: int = 0
+    active_institution_id: Optional[int] = None
+    active_institution_name: Optional[str] = None
+    active_role: Optional[str] = None
+    memberships: List[MembershipSummary] = Field(default_factory=list)
     created_at: str
+
+
+class InstitutionRegisterRequest(BaseModel):
+    """Payload for registering a new Institution + its initial Institution Admin."""
+    institution_name: str = Field(..., min_length=2, max_length=200)
+    inst_type: OrgRegistrationType = Field(default="school")
+    official_domain: Optional[str] = Field(None, max_length=255)
+    admin_name: str = Field(..., min_length=1, max_length=200)
+    admin_email: str = Field(..., max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("institution_name", "admin_name")
+    @classmethod
+    def validate_non_blank(cls, v: str) -> str:
+        cleaned = " ".join(v.split())
+        if not cleaned:
+            raise ValueError("Name cannot be blank.")
+        return cleaned
+
+    @field_validator("official_domain")
+    @classmethod
+    def validate_domain(cls, v: Optional[str]) -> Optional[str]:
+        return normalize_official_domain(v)
+
+    @field_validator("admin_email")
+    @classmethod
+    def validate_admin_email(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+            raise ValueError("Invalid email format.")
+        return cleaned
+
+
+class InstitutionResponse(BaseModel):
+    """Public/admin summary of an Institution."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    slug: str
+    inst_type: str
+    official_domain: Optional[str] = None
+    join_code: Optional[str] = None
+    verification_status: str
+    created_at: str
+
+
+class InstitutionInviteCreate(BaseModel):
+    """Payload for inviting a user into the active institution."""
+    email: str = Field(..., max_length=255)
+    intended_role: MembershipRole = Field(default="instructor")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+            raise ValueError("Invalid email format.")
+        return cleaned
+
+
+class AcceptInviteRequest(BaseModel):
+    """Payload for accepting an institution invitation token."""
+    token: str = Field(..., min_length=10, max_length=256)
+    name: Optional[str] = Field(None, max_length=200)
+    password: Optional[str] = Field(None, min_length=6, max_length=128)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+
+class JoinByCodeRequest(BaseModel):
+    """Payload for joining an institution via its staff Join Code."""
+    join_code: str = Field(..., min_length=4, max_length=32)
+    name: Optional[str] = Field(None, max_length=200)
+    email: Optional[str] = Field(None, max_length=255)
+    password: Optional[str] = Field(None, min_length=6, max_length=128)
+
+    @field_validator("join_code")
+    @classmethod
+    def validate_code(cls, v: str) -> str:
+        cleaned = v.strip().upper()
+        if not cleaned:
+            raise ValueError("Join code cannot be empty.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if not cleaned:
+            return None
+        if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+            raise ValueError("Invalid email format.")
+        return cleaned
+
+
+class MembershipReviewRequest(BaseModel):
+    """Payload for an Institution Admin updating a member's role or status."""
+    role: Optional[MembershipRole] = None
+    status: Optional[MembershipStatus] = None
+
+
+class WorkspaceSwitchRequest(BaseModel):
+    """Payload to switch active institution workspace in session cookie."""
+    institution_id: int = Field(..., ge=1)
 
 
 class UserProfileUpdate(BaseModel):
