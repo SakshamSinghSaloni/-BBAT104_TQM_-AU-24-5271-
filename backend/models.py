@@ -9,10 +9,10 @@ Enforces:
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 from typing import Any, List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 # Supported question types & quiz delivery modes
@@ -673,5 +673,98 @@ class AuditLogResponse(BaseModel):
     idempotency_key: Optional[str] = None
     details: Optional[dict] = None
     created_at: str
+
+
+# ==========================================
+# REAL CBT ROSTER, SCHEDULING & PAPER LOCK (Phase 4)
+# ==========================================
+
+CBTVerificationEligibility = Literal[
+    "pending_approval",
+    "enrolled",
+    "checked_in",
+    "in_progress",
+    "submitted",
+    "disqualified",
+    "force_submitted",
+    "rejected",
+]
+
+
+def parse_utc_iso_string(value: str) -> datetime:
+    """Parse an ISO-8601 timestamp string (naive defaults to UTC) into timezone-aware UTC datetime."""
+    raw = (value or "").strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    dt = datetime.fromisoformat(raw)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+class CBTScheduleCreate(BaseModel):
+    """Exam Controller schedule request for a Real CBT exam."""
+    quiz_id: int = Field(..., ge=1)
+    scheduled_start_utc: str = Field(..., min_length=10, max_length=50)
+    scheduled_end_utc: str = Field(..., min_length=10, max_length=50)
+    duration_minutes: int = Field(..., ge=1, le=600)
+    late_join_cutoff_minutes: int = Field(default=15, ge=0, le=300)
+    negative_marking_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    open_registration_enabled: bool = Field(default=False)
+
+    @field_validator("scheduled_start_utc", "scheduled_end_utc")
+    @classmethod
+    def normalize_utc(cls, v: str) -> str:
+        return parse_utc_iso_string(v).isoformat()
+
+    @model_validator(mode="after")
+    def validate_window(self) -> "CBTScheduleCreate":
+        start_dt = parse_utc_iso_string(self.scheduled_start_utc)
+        end_dt = parse_utc_iso_string(self.scheduled_end_utc)
+        if end_dt <= start_dt:
+            raise ValueError("Scheduled end time must be strictly after scheduled start time.")
+        return self
+
+
+class CBTCSVImportRequest(BaseModel):
+    """Bulk CSV candidate roster payload with optional Q06 dry-run preview mode."""
+    csv_content: str = Field(..., min_length=1)
+    dry_run: bool = Field(default=False)
+
+
+class CBTOpenRegisterRequest(BaseModel):
+    """Optional candidate self-registration request for open CBT portals."""
+    name: Optional[str] = Field(None, max_length=200)
+    email: Optional[str] = Field(None, max_length=255)
+    roll_number: str = Field(..., min_length=1, max_length=100)
+    password: Optional[str] = Field(None, min_length=6, max_length=128)
+
+    @field_validator("roll_number")
+    @classmethod
+    def normalize_roll(cls, v: str) -> str:
+        cleaned = v.strip().upper()
+        if not cleaned:
+            raise ValueError("Roll number cannot be empty.")
+        return cleaned
+
+
+class CBTRegistrationReviewRequest(BaseModel):
+    """Controller decision on an open-registered CBT candidate."""
+    eligibility_status: Literal["enrolled", "rejected", "disqualified"]
+
+
+class CBTCheckinRequest(BaseModel):
+    """Candidate verification payload for entering a scheduled CBT exam window."""
+    admit_code: str = Field(..., min_length=4, max_length=40)
+    roll_number: Optional[str] = Field(None, max_length=100)
+
+    @field_validator("admit_code")
+    @classmethod
+    def normalize_admit(cls, v: str) -> str:
+        cleaned = v.strip().upper()
+        if not cleaned:
+            raise ValueError("Admit code cannot be empty.")
+        return cleaned
+
 
 

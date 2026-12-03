@@ -5,8 +5,10 @@ Business logic service for Question management.
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.repositories.cbt_repo import CBTRepository
 from backend.repositories.question_repo import QuestionRepository
 from backend.repositories.quiz_repo import QuizRepository
 
@@ -15,6 +17,15 @@ class QuestionService:
     def __init__(self, db: Session | Any):
         self.question_repo = QuestionRepository(db)
         self.quiz_repo = QuizRepository(db)
+        self.cbt_repo = CBTRepository(db)
+
+    def _assert_quiz_paper_unlocked(self, quiz_id: int) -> None:
+        locked_session = self.cbt_repo.get_locked_cbt_session_for_quiz(quiz_id)
+        if locked_session:
+            raise ValueError(
+                f"Quiz paper is locked for scheduled CBT Exam '{locked_session.session_code}'. "
+                "Questions cannot be added, modified, or deleted."
+            )
 
     def add_question(
         self,
@@ -40,10 +51,11 @@ class QuestionService:
             points = getattr(q_model, "points", 1)
             order_index = getattr(q_model, "order_index", 0)
 
-        # 1. Verify parent quiz exists
+        # 1. Verify parent quiz exists and paper is not CBT-locked
         quiz = self.quiz_repo.get_by_id(quiz_id)
         if not quiz:
             raise KeyError(f"Quiz with ID {quiz_id} not found.")
+        self._assert_quiz_paper_unlocked(quiz_id)
 
         # 2. Duplicate Prevention check
         duplicate_matches = self.question_repo.find_duplicate_in_quiz(quiz_id, question_text)
@@ -84,6 +96,8 @@ class QuestionService:
         if not existing:
             return None
 
+        self._assert_quiz_paper_unlocked(existing["quiz_id"])
+
         # Duplicate Prevention on question update
         if question_text is not None and question_text.strip().lower() != existing["question_text"].strip().lower():
             duplicates = self.question_repo.find_duplicate_in_quiz(existing["quiz_id"], question_text)
@@ -113,4 +127,10 @@ class QuestionService:
         )
 
     def delete_question(self, question_id: int) -> bool:
+        existing = self.question_repo.get_by_id(question_id)
+        if existing:
+            try:
+                self._assert_quiz_paper_unlocked(existing["quiz_id"])
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
         return self.question_repo.delete(question_id)

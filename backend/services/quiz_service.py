@@ -9,12 +9,22 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.models import DEFAULT_QUIZ_MODE, normalize_quiz_mode
+from backend.repositories.cbt_repo import CBTRepository
 from backend.repositories.quiz_repo import QuizRepository
 
 
 class QuizService:
     def __init__(self, db: Session | Any):
         self.repo = QuizRepository(db)
+        self.cbt_repo = CBTRepository(db)
+
+    def _assert_not_paper_locked(self, quiz_id: int) -> None:
+        locked_session = self.cbt_repo.get_locked_cbt_session_for_quiz(quiz_id)
+        if locked_session:
+            raise ValueError(
+                f"Quiz paper is locked for scheduled CBT Exam '{locked_session.session_code}'. "
+                "Metadata, mode, and questions cannot be altered while the exam is active or scheduled."
+            )
 
     def create_quiz(
         self,
@@ -129,6 +139,8 @@ class QuizService:
         if not existing:
             return None
 
+        self._assert_not_paper_locked(quiz_id)
+
         # Duplicate Prevention on title update within same institution scope
         if title is not None and title.strip().lower() != existing["title"].strip().lower():
             duplicates = self.repo.find_by_title(title, institution_id=existing.get("institution_id"))
@@ -140,4 +152,8 @@ class QuizService:
         return self.repo.update(quiz_id, title=title, description=description, mode=mode)
 
     def delete_quiz(self, quiz_id: int) -> bool:
+        try:
+            self._assert_not_paper_locked(quiz_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
         return self.repo.delete(quiz_id)

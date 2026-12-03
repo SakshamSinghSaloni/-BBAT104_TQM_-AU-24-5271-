@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Open CBT Candidate Registration{% endblock %}
+
+{% block content %}
+<div style="max-width: 500px; margin: 2.5rem auto;">
+  <div class="card" style="border-top: 4px solid var(--primary); padding: 2rem;">
+    <h1 style="font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 0.4rem;">
+      {% if quiz %}{{ quiz.title }}{% else %}CBT Candidate Registration{% endif %}
+    </h1>
+
+    {% if session and config and config.open_registration_enabled %}
+      <p style="text-align: center; color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.25rem;">
+        Session: <code>{{ session.session_code }}</code> &bull; Window Start: <code>{{ config.scheduled_start_utc }}</code>
+      </p>
+
+      {% if registration %}
+        <div class="join-confirm-summary">
+          <div class="join-confirm-row">
+            <span class="join-confirm-label">Roll Number</span>
+            <span class="join-confirm-roll">{{ registration.roll_number }}</span>
+          </div>
+          <div class="join-confirm-row">
+            <span class="join-confirm-label">Admit Code</span>
+            <code>{{ registration.admit_code }}</code>
+          </div>
+          <div class="join-confirm-row">
+            <span class="join-confirm-label">Status</span>
+            <span class="badge badge-warning">{{ registration.eligibility_status }}</span>
+          </div>
+        </div>
+        <a href="/cbt/admit-card/{{ registration.admit_code }}" class="btn btn-primary" style="width:100%;">View Admit Card</a>
+      {% else %}
+        <form action="/cbt/{{ session.session_code }}/register" method="post">
+          <div class="form-group">
+            <label for="roll_number" class="form-label">Roll Number <span style="color:var(--danger)">*</span></label>
+            <input type="text" id="roll_number" name="roll_number" class="form-control" style="text-transform:uppercase;" required>
+          </div>
+          {% if not current_user %}
+          <div class="form-group">
+            <label for="name" class="form-label">Full Name <span style="color:var(--danger)">*</span></label>
+            <input type="text" id="name" name="name" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="email" class="form-label">Email Address <span style="color:var(--danger)">*</span></label>
+            <input type="email" id="email" name="email" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="password" class="form-label">Password (min 6 chars) <span style="color:var(--danger)">*</span></label>
+            <input type="password" id="password" name="password" class="form-control" minlength="6" required>
+          </div>
+          {% endif %}
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Register for CBT Exam</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p style="text-align: center; color: var(--text-muted); padding: 1.5rem 0;">
+        Open registration is not available for this CBT exam.
+      </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

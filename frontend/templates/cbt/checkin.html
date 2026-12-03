@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Real CBT Candidate Check-In{% endblock %}
+
+{% block content %}
+<div style="max-width: 500px; margin: 2.5rem auto;">
+  <div class="card" style="border-top: 4px solid var(--primary); padding: 2rem;">
+    <div style="text-align: center; margin-bottom: 1.5rem;">
+      <span class="badge badge-secondary badge-mode-cbt">🏛️ Verified Real CBT Check-In</span>
+      <h1 style="font-size: 1.55rem; font-weight: 700; margin-top: 0.5rem;">Enter CBT Examination</h1>
+      <p style="color: var(--text-muted); font-size: 0.9rem;">
+        Enter your Exam Session Code and official Admit Code to verify your roster slot and exam window.
+      </p>
+    </div>
+
+    <form action="/cbt/checkin" method="post">
+      <div class="form-group">
+        <label for="session_code" class="form-label">Exam Session Code <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="session_code" name="session_code" class="form-control" value="{{ session_code }}" placeholder="e.g. 7X3K9P" style="text-transform:uppercase; font-family:monospace;" required>
+      </div>
+
+      <div class="form-group">
+        <label for="admit_code" class="form-label">Admit Code <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="admit_code" name="admit_code" class="form-control" placeholder="e.g. ADM-7X3K9P-A1B2C3" style="text-transform:uppercase; font-family:monospace;" required>
+      </div>
+
+      <div class="form-group">
+        <label for="roll_number" class="form-label">Roll Number Confirmation (Optional)</label>
+        <input type="text" id="roll_number" name="roll_number" class="form-control" placeholder="e.g. CBT-001" style="text-transform:uppercase;">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Verify Eligibility &amp; Check In</button>
+    </form>
+
+    {% if checkin_result %}
+    <div class="card" style="margin-top: 1.25rem; background: #ecfdf5; border: 1px solid #a7f3d0;">
+      <strong>Check-In Verified:</strong> Roll <code>{{ checkin_result.roll_number }}</code> &bull; Duration: {{ checkin_result.duration_minutes }} min.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

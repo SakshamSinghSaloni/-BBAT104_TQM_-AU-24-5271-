@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}CBT Roster &amp; Admit Cards — {{ session.session_code }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ quiz.title }} — <code>{{ session.session_code }}</code></h1>
+    <p class="page-subtitle">
+      {% if config.paper_locked %}<span class="badge badge-active">🔒 Paper Locked</span>{% endif %}
+      &bull; Window: <code>{{ config.scheduled_start_utc }}</code> &rarr; <code>{{ config.scheduled_end_utc }}</code>
+      &bull; Duration: <strong>{{ config.duration_minutes }}m</strong>
+      &bull; Negative Marking: <strong>-{{ config.negative_marking_ratio }}x</strong>
+    </p>
+  </div>
+  <div style="display: flex; gap: 0.5rem;">
+    <a href="/controller/cbt" class="btn btn-secondary">&larr; Controller Console</a>
+    {% if config.open_registration_enabled %}
+      <a href="/cbt/{{ session.session_code }}/register" class="btn btn-secondary">Open Reg Portal</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Bulk CSV Candidate Roster Import (Dry-Run + Commit) -->
+<div class="card" style="margin-bottom: 1.5rem; border-top: 4px solid var(--primary);">
+  <h2 class="card-title">Bulk CSV Candidate Roster Import (Q06 Deduplicated)</h2>
+  <form action="/controller/sessions/{{ session.id }}/roster/import" method="post" enctype="multipart/form-data">
+    <div class="form-group">
+      <label for="csv_content" class="form-label">Paste CSV Content (<code>roll_number, name, email</code>)</label>
+      <textarea id="csv_content" name="csv_content" class="form-control" rows="5" placeholder="roll_number,name,email&#10;CBT-001,Alice Sharma,alice@college.edu&#10;CBT-002,Bob Nair,bob@college.edu">{{ csv_content }}</textarea>
+    </div>
+
+    <div class="form-group">
+      <label for="csv_file" class="form-label">Or Upload CSV File (Optional)</label>
+      <input type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" class="form-control">
+    </div>
+
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <button type="submit" name="action" value="preview" class="btn btn-secondary">Run Q06 Dry-Run Preview</button>
+      <button type="submit" name="action" value="commit" class="btn btn-primary">Commit Roster &amp; Issue Admit Cards</button>
+    </div>
+  </form>
+
+  {% if preview_result %}
+  <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+    <strong>Dry-Run Preview:</strong> {{ preview_result.valid_count }} valid row(s), {{ preview_result.error_count }} error(s).
+    {% if preview_result.errors %}
+    <ul style="margin-top: 0.5rem; color: var(--danger); font-size: 0.88rem;">
+      {% for err in preview_result.errors %}
+        <li>Row {{ err.row_num }} (<code>{{ err.roll_number or '—' }}</code> / <code>{{ err.email or '—' }}</code>): {{ err.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Verified Candidate Roster Table -->
+<div class="card">
+  <div class="card-title">Enrolled Candidate Roster ({{ registrations|length }})</div>
+  {% if registrations %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Roll Number</th>
+          <th>Candidate Name</th>
+          <th>Email</th>
+          <th>Admit Code</th>
+          <th>Status</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in registrations %}
+        <tr>
+          <td><code>{{ r.roll_number }}</code></td>
+          <td><strong>{{ r.user.name if r.user else 'Candidate #' ~ r.user_id }}</strong></td>
+          <td><code>{{ r.user.email if r.user else '' }}</code></td>
+          <td>
+            <a href="/cbt/admit-card/{{ r.admit_code }}" style="font-weight: 700; color: var(--primary); font-family: monospace;">
+              {{ r.admit_code }}
+            </a>
+          </td>
+          <td>
+            {% if r.eligibility_status in ['enrolled', 'checked_in', 'in_progress', 'submitted'] %}
+              <span class="badge badge-active">{{ r.eligibility_status }}</span>
+            {% elif r.eligibility_status == 'pending_approval' %}
+              <span class="badge badge-warning">Pending Approval</span>
+            {% else %}
+              <span class="badge badge-ended">{{ r.eligibility_status }}</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <form action="/controller/sessions/{{ session.id }}/registrations/{{ r.id }}/review" method="post" style="display:inline-flex; gap:0.35rem;">
+              {% if r.eligibility_status == 'pending_approval' %}
+                <button type="submit" name="eligibility_status" value="enrolled" class="btn btn-success btn-sm">Approve</button>
+                <button type="submit" name="eligibility_status" value="rejected" class="btn btn-danger btn-sm">Reject</button>
+              {% elif r.eligibility_status in ['enrolled', 'checked_in'] %}
+                <button type="submit" name="eligibility_status" value="disqualified" class="btn btn-danger btn-sm">Disqualify</button>
+              {% else %}
+                <button type="submit" name="eligibility_status" value="enrolled" class="btn btn-secondary btn-sm">Restore</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p style="text-align: center; color: var(--text-muted); padding: 2rem;">No candidates enrolled yet. Import a CSV roster above.</p>
+  {% endif %}
+</div>
+{% endblock %}

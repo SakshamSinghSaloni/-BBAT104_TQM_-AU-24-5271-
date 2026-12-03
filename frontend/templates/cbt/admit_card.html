@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Admit Card — {{ card.registration.admit_code }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 640px; margin: 2rem auto;">
+  <div class="card" style="border-top: 5px solid var(--primary); padding: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem;">
+      <div>
+        <span class="badge badge-secondary badge-mode-cbt">🏛️ Official CBT Admit Card</span>
+        <h1 style="font-size: 1.5rem; font-weight: 800; margin-top: 0.5rem;">{{ card.quiz.title }}</h1>
+        <p style="color: var(--text-muted); margin: 0;">Conducted by <strong>{{ card.institution.name }}</strong></p>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 0.78rem; color: var(--text-muted);">Admit Code</div>
+        <code style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">{{ card.registration.admit_code }}</code>
+      </div>
+    </div>
+
+    <div class="join-confirm-summary" style="margin-bottom: 1.5rem;">
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Candidate Name</span>
+        <strong>{{ card.candidate.name if card.candidate else '' }}</strong>
+      </div>
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Roll Number</span>
+        <span class="join-confirm-roll">{{ card.registration.roll_number }}</span>
+      </div>
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Exam Session Code</span>
+        <code>{{ card.session.session_code }}</code>
+      </div>
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Window Start (UTC)</span>
+        <code>{{ card.config.scheduled_start_utc }}</code>
+      </div>
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Window End (UTC)</span>
+        <code>{{ card.config.scheduled_end_utc }}</code>
+      </div>
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Duration / Late Cutoff</span>
+        <strong>{{ card.config.duration_minutes }} min / +{{ card.config.late_join_cutoff_minutes }} min</strong>
+      </div>
+      <div class="join-confirm-row">
+        <span class="join-confirm-label">Status</span>
+        <span class="badge badge-active">{{ card.registration.eligibility_status }}</span>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+      <a href="/cbt/checkin?code={{ card.session.session_code }}" class="btn btn-primary">Proceed to Exam Check-In &rarr;</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

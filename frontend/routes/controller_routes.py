@@ -1,0 +1,428 @@
+"""
+Web page routes for Exam Controller CBT Scheduling, CSV Roster Import, Admit Cards, and Candidate Check-In.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from backend.database import get_db
+from backend.middleware.auth import (
+    TenantContext,
+    assert_active_role,
+    get_tenant_context_optional,
+)
+from backend.models import (
+    CBTCheckinRequest,
+    CBTOpenRegisterRequest,
+    CBTRegistrationReviewRequest,
+    CBTScheduleCreate,
+)
+from backend.services.cbt_service import CBTService
+from backend.services.quiz_service import QuizService
+from backend.services.quota_service import PlanQuotaService
+
+router = APIRouter(tags=["Exam Controller & CBT Web Pages"])
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+CONTROLLER_ROLES = frozenset({"exam_controller", "institution_admin"})
+
+
+def _require_controller_ctx(ctx: Optional[TenantContext]):
+    if ctx is None:
+        return RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+    assert_active_role(ctx, CONTROLLER_ROLES)
+    return None
+
+
+def _format_exc(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        return "; ".join(err.get("msg", str(err)) for err in exc.errors())
+    if isinstance(exc, HTTPException):
+        detail = exc.detail
+        if isinstance(detail, dict):
+            return str(detail.get("message", detail))
+        return str(detail)
+    return str(exc)
+
+
+@router.get("/controller/cbt", response_class=HTMLResponse)
+def controller_cbt_dashboard(
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Exam Controller workspace: CBT readiness check, schedule form, and CBT session directory."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None and ctx.institution_id is not None
+
+    cbt_service = CBTService(db)
+    sub_overview = PlanQuotaService(db).get_subscription_overview(ctx.institution_id)
+    all_quizzes = QuizService(db).list_quizzes(institution_id=ctx.institution_id, role=ctx.role)
+    cbt_quizzes = [q for q in all_quizzes if q.get("mode") == "cbt"]
+    cbt_sessions = cbt_service.cbt_repo.list_cbt_sessions_by_institution(ctx.institution_id)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="controller/dashboard.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "overview": sub_overview,
+            "cbt_quizzes": cbt_quizzes,
+            "cbt_sessions": cbt_sessions,
+        },
+    )
+
+
+@router.post("/controller/cbt/schedule", response_class=HTMLResponse)
+def controller_schedule_cbt_form(
+    request: Request,
+    quiz_id: int = Form(...),
+    scheduled_start_utc: str = Form(...),
+    scheduled_end_utc: str = Form(...),
+    duration_minutes: int = Form(...),
+    late_join_cutoff_minutes: int = Form(15),
+    negative_marking_ratio: float = Form(0.0),
+    open_registration_enabled: Optional[str] = Form(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Schedule a Real CBT exam session and lock the parent quiz paper."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None and ctx.institution_id is not None
+
+    cbt_service = CBTService(db)
+    try:
+        payload = CBTScheduleCreate(
+            quiz_id=quiz_id,
+            scheduled_start_utc=scheduled_start_utc,
+            scheduled_end_utc=scheduled_end_utc,
+            duration_minutes=duration_minutes,
+            late_join_cutoff_minutes=late_join_cutoff_minutes,
+            negative_marking_ratio=negative_marking_ratio,
+            open_registration_enabled=bool(open_registration_enabled),
+        )
+        session, _cfg = cbt_service.schedule_cbt_exam(ctx, payload)
+        return RedirectResponse(
+            url=f"/controller/sessions/{session.id}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    except (HTTPException, ValueError, ValidationError) as exc:
+        sub_overview = PlanQuotaService(db).get_subscription_overview(ctx.institution_id)
+        all_quizzes = QuizService(db).list_quizzes(institution_id=ctx.institution_id, role=ctx.role)
+        cbt_quizzes = [q for q in all_quizzes if q.get("mode") == "cbt"]
+        cbt_sessions = cbt_service.cbt_repo.list_cbt_sessions_by_institution(ctx.institution_id)
+        code = exc.status_code if isinstance(exc, HTTPException) else status.HTTP_400_BAD_REQUEST
+        return templates.TemplateResponse(
+            request=request,
+            name="controller/dashboard.html",
+            context={
+                "request": request,
+                "current_user": ctx.user,
+                "tenant_ctx": ctx,
+                "overview": sub_overview,
+                "cbt_quizzes": cbt_quizzes,
+                "cbt_sessions": cbt_sessions,
+                "flash_message": _format_exc(exc),
+                "flash_type": "danger",
+            },
+            status_code=code,
+        )
+
+
+@router.get("/controller/sessions/{session_id}", response_class=HTMLResponse)
+def controller_cbt_session_detail(
+    session_id: int,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """View scheduled CBT config, Paper Lock status, CSV roster uploader, and Admit Cards."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    cbt_service = CBTService(db)
+    session, cfg, quiz = cbt_service._get_cbt_session_and_config(session_id, ctx)
+    regs = cbt_service.cbt_repo.list_registrations_by_session(session.id)
+    return templates.TemplateResponse(
+        request=request,
+        name="controller/session_detail.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "session": session,
+            "config": cfg,
+            "quiz": quiz,
+            "registrations": regs,
+            "csv_content": "",
+            "preview_result": None,
+        },
+    )
+
+
+@router.post("/controller/sessions/{session_id}/roster/import", response_class=HTMLResponse)
+async def controller_import_roster_form(
+    session_id: int,
+    request: Request,
+    action: str = Form("preview"),
+    csv_content: str = Form(""),
+    csv_file: Optional[UploadFile] = File(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Dry-run Q06 preview or atomic CSV roster import from Controller console."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    cbt_service = CBTService(db)
+    session, cfg, quiz = cbt_service._get_cbt_session_and_config(session_id, ctx)
+
+    effective_csv = csv_content
+    if csv_file and csv_file.filename:
+        raw_bytes = await csv_file.read()
+        if raw_bytes:
+            effective_csv = raw_bytes.decode("utf-8-sig", errors="replace")
+
+    dry_run = action != "commit"
+    flash_msg = None
+    flash_type = "info"
+    preview_result = None
+    status_code = status.HTTP_200_OK
+
+    try:
+        res = cbt_service.import_csv_roster(ctx, session.id, effective_csv, dry_run=dry_run)
+        if dry_run:
+            preview_result = res
+            flash_msg = (
+                f"Dry-run complete: {res['valid_count']} valid, {res['error_count']} issue(s)."
+            )
+            flash_type = "success" if res["can_commit"] else "warning"
+        else:
+            flash_msg = f"Imported {res['imported_count']} candidate(s) cleanly and generated Admit Cards."
+            flash_type = "success"
+            effective_csv = ""
+    except HTTPException as exc:
+        preview_result = cbt_service.preview_csv_roster(session.id, effective_csv)
+        flash_msg = _format_exc(exc)
+        flash_type = "danger"
+        status_code = exc.status_code
+
+    regs = cbt_service.cbt_repo.list_registrations_by_session(session.id)
+    return templates.TemplateResponse(
+        request=request,
+        name="controller/session_detail.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "session": session,
+            "config": cfg,
+            "quiz": quiz,
+            "registrations": regs,
+            "csv_content": effective_csv,
+            "preview_result": preview_result,
+            "flash_message": flash_msg,
+            "flash_type": flash_type,
+        },
+        status_code=status_code,
+    )
+
+
+@router.post("/controller/sessions/{session_id}/registrations/{registration_id}/review")
+def controller_review_registration_form(
+    session_id: int,
+    registration_id: int,
+    eligibility_status: str = Form(...),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Approve, reject, or disqualify an open-registered or enrolled candidate."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    payload = CBTRegistrationReviewRequest(eligibility_status=eligibility_status)  # type: ignore[arg-type]
+    CBTService(db).review_registration(ctx, session_id, registration_id, payload.eligibility_status)
+    return RedirectResponse(url=f"/controller/sessions/{session_id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/cbt/admit-card/{admit_code}", response_class=HTMLResponse)
+def view_admit_card_page(admit_code: str, request: Request, db: Session = Depends(get_db)):
+    """Render printable Hall Ticket / Admit Card for a CBT Candidate."""
+    card = CBTService(db).get_admit_card(admit_code)
+    return templates.TemplateResponse(
+        request=request,
+        name="cbt/admit_card.html",
+        context={"request": request, "current_user": None, "tenant_ctx": None, "card": card},
+    )
+
+
+@router.get("/cbt/checkin", response_class=HTMLResponse)
+def get_cbt_checkin_page(
+    request: Request,
+    code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+):
+    """Render CBT Candidate Exam Check-In portal."""
+    return templates.TemplateResponse(
+        request=request,
+        name="cbt/checkin.html",
+        context={
+            "request": request,
+            "current_user": ctx.user if ctx else None,
+            "tenant_ctx": ctx,
+            "session_code": code or "",
+            "checkin_result": None,
+        },
+    )
+
+
+@router.post("/cbt/checkin", response_class=HTMLResponse)
+def post_cbt_checkin_form(
+    request: Request,
+    session_code: str = Form(...),
+    admit_code: str = Form(...),
+    roll_number: Optional[str] = Form(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Verify candidate Admit Code and exam window boundaries on CBT Check-In."""
+    clean_code = session_code.strip().upper()
+    try:
+        payload = CBTCheckinRequest(admit_code=admit_code, roll_number=roll_number)
+        res = CBTService(db).verify_candidate_checkin(
+            clean_code, payload, current_user=ctx.user if ctx else None
+        )
+        return templates.TemplateResponse(
+            request=request,
+            name="cbt/checkin.html",
+            context={
+                "request": request,
+                "current_user": ctx.user if ctx else None,
+                "tenant_ctx": ctx,
+                "session_code": clean_code,
+                "checkin_result": res,
+                "flash_message": res["message"],
+                "flash_type": "success",
+            },
+        )
+    except (HTTPException, ValueError, ValidationError) as exc:
+        err_code = exc.status_code if isinstance(exc, HTTPException) else status.HTTP_400_BAD_REQUEST
+        return templates.TemplateResponse(
+            request=request,
+            name="cbt/checkin.html",
+            context={
+                "request": request,
+                "current_user": ctx.user if ctx else None,
+                "tenant_ctx": ctx,
+                "session_code": clean_code,
+                "checkin_result": None,
+                "flash_message": _format_exc(exc),
+                "flash_type": "danger",
+            },
+            status_code=err_code,
+        )
+
+
+@router.get("/cbt/{session_code}/register", response_class=HTMLResponse)
+def get_open_cbt_register_page(
+    session_code: str,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Render candidate self-registration screen when open registration is enabled."""
+    cbt_service = CBTService(db)
+    session = cbt_service.session_repo.get_session_by_code(session_code)
+    cfg = cbt_service.cbt_repo.get_config_by_session_id(session.id) if session else None
+    quiz = cbt_service.quiz_repo.get_by_id(session.quiz_id) if session else None
+    return templates.TemplateResponse(
+        request=request,
+        name="cbt/register.html",
+        context={
+            "request": request,
+            "current_user": ctx.user if ctx else None,
+            "tenant_ctx": ctx,
+            "session": session,
+            "config": cfg,
+            "quiz": quiz,
+            "registration": None,
+        },
+    )
+
+
+@router.post("/cbt/{session_code}/register", response_class=HTMLResponse)
+def post_open_cbt_register_form(
+    session_code: str,
+    request: Request,
+    roll_number: str = Form(...),
+    name: Optional[str] = Form(None),
+    email: Optional[str] = Form(None),
+    password: Optional[str] = Form(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Handle candidate self-registration form for open CBT exams."""
+    cbt_service = CBTService(db)
+    clean_code = session_code.strip().upper()
+    session = cbt_service.session_repo.get_session_by_code(clean_code)
+    cfg = cbt_service.cbt_repo.get_config_by_session_id(session.id) if session else None
+    quiz = cbt_service.quiz_repo.get_by_id(session.quiz_id) if session else None
+    try:
+        payload = CBTOpenRegisterRequest(name=name, email=email, roll_number=roll_number, password=password)
+        reg = cbt_service.open_register_candidate(
+            clean_code, payload, current_user=ctx.user if ctx else None
+        )
+        return templates.TemplateResponse(
+            request=request,
+            name="cbt/register.html",
+            context={
+                "request": request,
+                "current_user": ctx.user if ctx else None,
+                "tenant_ctx": ctx,
+                "session": session,
+                "config": cfg,
+                "quiz": quiz,
+                "registration": reg,
+                "flash_message": "Registration submitted and awaiting Exam Controller approval.",
+                "flash_type": "success",
+            },
+        )
+    except (HTTPException, ValueError, ValidationError) as exc:
+        err_code = exc.status_code if isinstance(exc, HTTPException) else status.HTTP_400_BAD_REQUEST
+        return templates.TemplateResponse(
+            request=request,
+            name="cbt/register.html",
+            context={
+                "request": request,
+                "current_user": ctx.user if ctx else None,
+                "tenant_ctx": ctx,
+                "session": session,
+                "config": cfg,
+                "quiz": quiz,
+                "registration": None,
+                "flash_message": _format_exc(exc),
+                "flash_type": "danger",
+            },
+            status_code=err_code,
+        )

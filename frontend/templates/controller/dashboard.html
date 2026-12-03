@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Exam Controller — Real CBT Scheduling{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Exam Controller — CBT Control</h1>
+    <p class="page-subtitle">Schedule high-stakes CBT exams, enforce paper locks, manage verified candidate rosters, and issue Admit Cards.</p>
+  </div>
+  <div>
+    <a href="/dashboard" class="btn btn-secondary">&larr; Back to Dashboard</a>
+  </div>
+</div>
+
+<!-- Readiness Banner -->
+<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid {% if overview.usage.cbt_eligible %}var(--success){% else %}var(--warning){% endif %};">
+  <strong>CBT Scheduling Status:</strong>
+  {% if overview.usage.cbt_eligible %}
+    <span class="badge badge-active">Ready</span> — {{ overview.institution_name }} is KYB-verified on <strong>{{ overview.plan.name }}</strong>.
+  {% else %}
+    <span class="badge badge-warning">Locked</span> — {{ overview.usage.cbt_block_reason }}
+  {% endif %}
+</div>
+
+<div class="grid-2" style="margin-bottom: 1.5rem;">
+  <!-- Schedule New CBT Form -->
+  <div class="card" style="border-top: 4px solid var(--primary);">
+    <h2 class="card-title">Schedule New Real CBT Exam</h2>
+    {% if cbt_quizzes %}
+    <form action="/controller/cbt/schedule" method="post">
+      <div class="form-group">
+        <label for="quiz_id" class="form-label">Select CBT Quiz Paper <span style="color:var(--danger)">*</span></label>
+        <select id="quiz_id" name="quiz_id" class="form-control" required>
+          {% for q in cbt_quizzes %}
+            <option value="{{ q.id }}">{{ q.title }} ({{ q.question_count }} questions)</option>
+          {% endfor %}
+        </select>
+        <div class="form-hint">Scheduling automatically locks the quiz paper (no question edits allowed).</div>
+      </div>
+
+      <div class="grid-2" style="gap: 0.75rem;">
+        <div class="form-group">
+          <label for="scheduled_start_utc" class="form-label">Start Time (UTC ISO)</label>
+          <input type="text" id="scheduled_start_utc" name="scheduled_start_utc" class="form-control" placeholder="2026-12-03T14:00:00Z" required>
+        </div>
+        <div class="form-group">
+          <label for="scheduled_end_utc" class="form-label">End Time (UTC ISO)</label>
+          <input type="text" id="scheduled_end_utc" name="scheduled_end_utc" class="form-control" placeholder="2026-12-03T16:00:00Z" required>
+        </div>
+      </div>
+
+      <div class="grid-3" style="gap: 0.75rem;">
+        <div class="form-group">
+          <label for="duration_minutes" class="form-label">Duration (min)</label>
+          <input type="number" id="duration_minutes" name="duration_minutes" class="form-control" value="60" min="1" max="600" required>
+        </div>
+        <div class="form-group">
+          <label for="late_join_cutoff_minutes" class="form-label">Late Cutoff (min)</label>
+          <input type="number" id="late_join_cutoff_minutes" name="late_join_cutoff_minutes" class="form-control" value="15" min="0" max="300" required>
+        </div>
+        <div class="form-group">
+          <label for="negative_marking_ratio" class="form-label">Negative Ratio</label>
+          <input type="number" id="negative_marking_ratio" name="negative_marking_ratio" class="form-control" value="0.25" step="0.05" min="0" max="1" required>
+        </div>
+      </div>
+
+      <div class="form-group" style="display:flex; align-items:center; gap:0.5rem;">
+        <input type="checkbox" id="open_registration_enabled" name="open_registration_enabled" value="true">
+        <label for="open_registration_enabled" style="margin:0; font-size:0.9rem;">Allow Open Candidate Registration Portal before exam starts</label>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%;" {% if not overview.usage.cbt_eligible %}disabled{% endif %}>
+        🔒 Lock Paper &amp; Schedule CBT
+      </button>
+    </form>
+    {% else %}
+      <p style="color: var(--text-muted); padding: 1.5rem 0;">
+        No quizzes in <strong>Real CBT Assessment</strong> mode yet. Create one in <a href="/quizzes" style="color:var(--primary);">Quiz Library</a> first.
+      </p>
+    {% endif %}
+  </div>
+
+  <!-- Governance Checklist Card -->
+  <div class="card" style="border-left: 4px solid var(--primary);">
+    <h2 class="card-title">Exam Controller Safeguards (Q06)</h2>
+    <ul style="font-size: 0.9rem; color: var(--text-muted); padding-left: 1.2rem; line-height: 1.75;">
+      <li><strong>Pre-Exam Paper Locking:</strong> Once scheduled, quiz title, mode, and questions cannot be edited or deleted (HTTP 409).</li>
+      <li><strong>All-or-Nothing CSV Dedupe:</strong> Duplicate roll numbers or emails inside CSV rosters are caught in dry-run preview prior to commit.</li>
+      <li><strong>No Unverified PIN Joins:</strong> Scheduled CBT sessions reject anonymous `/join` attempts; candidates enter via Admit Code &amp; time window.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Scheduled CBT Sessions -->
+<div class="card">
+  <div class="card-title">Scheduled CBT Examinations ({{ cbt_sessions|length }})</div>
+  {% if cbt_sessions %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Session Code</th>
+          <th>Quiz Paper</th>
+          <th>Window (UTC)</th>
+          <th>Duration / Cutoff</th>
+          <th>Paper Lock</th>
+          <th>Roster</th>
+          <th style="text-align: right;">Manage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in cbt_sessions %}
+        <tr>
+          <td><code>{{ s.session_code }}</code></td>
+          <td><strong>{{ s.quiz.title if s.quiz else ('Quiz #' ~ s.quiz_id) }}</strong></td>
+          <td style="font-size: 0.82rem; color: var(--text-muted);">
+            {% if s.cbt_config %}
+              {{ s.cbt_config.scheduled_start_utc[:16].replace('T', ' ') }} &rarr; {{ s.cbt_config.scheduled_end_utc[:16].replace('T', ' ') }}
+            {% endif %}
+          </td>
+          <td style="font-size: 0.85rem;">
+            {% if s.cbt_config %}
+              {{ s.cbt_config.duration_minutes }}m (cutoff +{{ s.cbt_config.late_join_cutoff_minutes }}m)
+            {% endif %}
+          </td>
+          <td>
+            {% if s.cbt_config and s.cbt_config.paper_locked %}
+              <span class="badge badge-active">🔒 Locked</span>
+            {% else %}
+              <span class="badge badge-secondary">Unlocked</span>
+            {% endif %}
+          </td>
+          <td>{{ s.cbt_registrations|length }} candidate(s)</td>
+          <td style="text-align: right;">
+            <a href="/controller/sessions/{{ s.id }}" class="btn btn-primary btn-sm">Roster &amp; Admit Cards</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p style="text-align: center; color: var(--text-muted); padding: 2rem;">No Real CBT examinations scheduled yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

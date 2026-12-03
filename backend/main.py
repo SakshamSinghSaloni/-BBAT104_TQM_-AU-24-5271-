@@ -19,7 +19,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from backend.api import auth, institutions, questions, quizzes, sessions, super_admin
+from backend.api import auth, cbt, institutions, questions, quizzes, sessions, super_admin
 from backend.database import init_db
 from frontend.routes import web_router
 
@@ -74,6 +74,7 @@ if STATIC_DIR.exists():
 app.include_router(auth.router)
 app.include_router(institutions.router)
 app.include_router(super_admin.router)
+app.include_router(cbt.router)
 app.include_router(quizzes.router)
 app.include_router(questions.router)
 app.include_router(sessions.router)

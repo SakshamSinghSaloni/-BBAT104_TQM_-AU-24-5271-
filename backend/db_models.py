@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -371,6 +372,19 @@ class Session(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    cbt_config: Mapped[Optional[CBTExamConfig]] = relationship(
+        "CBTExamConfig",
+        back_populates="session",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    cbt_registrations: Mapped[List[CBTRegistration]] = relationship(
+        "CBTRegistration",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class Participant(Base):
@@ -562,4 +576,95 @@ class AuditLog(Base):
             except Exception:
                 return None
         return None
+
+
+class CBTExamConfig(Base):
+    """
+    Scheduling, timing, negative marking, paper-lock, and publishing config for a Real CBT session.
+    """
+    __tablename__ = "cbt_exam_configs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("sessions.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    scheduled_start_utc: Mapped[str] = mapped_column(String(50), nullable=False)
+    scheduled_end_utc: Mapped[str] = mapped_column(String(50), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    late_join_cutoff_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
+    negative_marking_ratio: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    paper_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    open_registration_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    results_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    approved_by_controller_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    published_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+    updated_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    session: Mapped[Session] = relationship("Session", back_populates="cbt_config")
+
+
+class CBTRegistration(Base):
+    """
+    Verified Candidate allocation and Hall Ticket / Admit Code for a Real CBT session.
+    Enforces Q06 UNIQUE(session_id, user_id), UNIQUE(session_id, roll_number), and UNIQUE(admit_code).
+    """
+    __tablename__ = "cbt_registrations"
+    __table_args__ = (
+        UniqueConstraint("session_id", "user_id", name="uq_cbt_session_user"),
+        UniqueConstraint("session_id", "roll_number", name="uq_cbt_session_roll"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    institution_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("institutions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    roll_number: Mapped[str] = mapped_column(String(100), nullable=False)
+    admit_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    eligibility_status: Mapped[str] = mapped_column(String(30), nullable=False, default="enrolled")
+    created_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+    updated_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    session: Mapped[Session] = relationship("Session", back_populates="cbt_registrations")
+    user: Mapped[User] = relationship("User")
+    institution: Mapped[Institution] = relationship("Institution")
 
