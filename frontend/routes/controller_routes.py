@@ -17,6 +17,8 @@ from backend.middleware.auth import (
     TenantContext,
     assert_active_role,
     get_tenant_context_optional,
+    resolve_admit_code_from_request,
+    set_cbt_session_cookie,
 )
 from backend.models import (
     CBTCheckinRequest,
@@ -313,7 +315,7 @@ def post_cbt_checkin_form(
         res = CBTService(db).verify_candidate_checkin(
             clean_code, payload, current_user=ctx.user if ctx else None
         )
-        return templates.TemplateResponse(
+        resp = templates.TemplateResponse(
             request=request,
             name="cbt/checkin.html",
             context={
@@ -326,6 +328,8 @@ def post_cbt_checkin_form(
                 "flash_type": "success",
             },
         )
+        set_cbt_session_cookie(resp, res["session_code"], res["admit_code"], res["registration_id"])
+        return resp
     except (HTTPException, ValueError, ValidationError) as exc:
         err_code = exc.status_code if isinstance(exc, HTTPException) else status.HTTP_400_BAD_REQUEST
         return templates.TemplateResponse(
@@ -342,6 +346,96 @@ def post_cbt_checkin_form(
             },
             status_code=err_code,
         )
+
+
+@router.get("/cbt/{session_code}/take", response_class=HTMLResponse)
+def get_cbt_exam_runner_page(
+    session_code: str,
+    request: Request,
+    admit_code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Render Real CBT 5-State Exam Runner UI and resume/initialize authoritative timer."""
+    clean_code = session_code.strip().upper()
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=clean_code, explicit_admit_code=admit_code
+    )
+    try:
+        state = CBTService(db).start_or_resume_cbt_attempt(
+            clean_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+        )
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+            return RedirectResponse(url=f"/cbt/checkin?code={clean_code}", status_code=status.HTTP_303_SEE_OTHER)
+        return templates.TemplateResponse(
+            request=request,
+            name="cbt/checkin.html",
+            context={
+                "request": request,
+                "current_user": ctx.user if ctx else None,
+                "tenant_ctx": ctx,
+                "session_code": clean_code,
+                "checkin_result": None,
+                "flash_message": _format_exc(exc),
+                "flash_type": "danger",
+            },
+            status_code=exc.status_code,
+        )
+
+    if state.get("already_submitted"):
+        suffix = f"?admit_code={state['admit_code']}" if state.get("admit_code") else ""
+        return RedirectResponse(
+            url=f"/cbt/{clean_code}/submitted{suffix}", status_code=status.HTTP_303_SEE_OTHER
+        )
+
+    resp = templates.TemplateResponse(
+        request=request,
+        name="cbt/take.html",
+        context={
+            "request": request,
+            "current_user": ctx.user if ctx else None,
+            "tenant_ctx": ctx,
+            "exam_state": state,
+        },
+    )
+    if state.get("admit_code") and state.get("registration_id"):
+        set_cbt_session_cookie(resp, clean_code, state["admit_code"], state["registration_id"])
+    return resp
+
+
+@router.get("/cbt/{session_code}/submitted", response_class=HTMLResponse)
+def get_cbt_submitted_receipt_page(
+    session_code: str,
+    request: Request,
+    admit_code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Display Real CBT submission confirmation receipt while hiding marks until Exam Controller release."""
+    clean_code = session_code.strip().upper()
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=clean_code, explicit_admit_code=admit_code
+    )
+    try:
+        receipt = CBTService(db).get_cbt_submission_receipt(
+            clean_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+        )
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_400_BAD_REQUEST and "still active" in str(exc.detail).lower():
+            return RedirectResponse(url=f"/cbt/{clean_code}/take", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(url=f"/cbt/checkin?code={clean_code}", status_code=status.HTTP_303_SEE_OTHER)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="cbt/submitted.html",
+        context={
+            "request": request,
+            "current_user": ctx.user if ctx else None,
+            "tenant_ctx": ctx,
+            "receipt": receipt,
+        },
+    )
 
 
 @router.get("/cbt/{session_code}/register", response_class=HTMLResponse)

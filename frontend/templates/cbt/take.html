@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}CBT Exam Console — {{ exam_state.quiz_title }}{% endblock %}
+
+{% block content %}
+<div id="cbtRunnerApp"
+     data-session-code="{{ exam_state.session_code }}"
+     data-admit-code="{{ exam_state.admit_code }}"
+     data-total-questions="{{ exam_state.questions|length }}"
+     data-remaining-seconds="{{ exam_state.remaining_seconds }}">
+
+  <!-- Authoritative CBT Header Bar -->
+  <div class="card quiz-header-dark cbt-header-bar">
+    <div class="quiz-header-content">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.35rem;">
+          <span class="badge badge-mode-cbt">Real CBT Assessment</span>
+          <span class="badge badge-secondary">Session: <code>{{ exam_state.session_code }}</code></span>
+          {% if exam_state.negative_marking_ratio and exam_state.negative_marking_ratio > 0 %}
+          <span class="badge badge-warning">Negative Marking: &minus;{{ (exam_state.negative_marking_ratio * 100)|round(0)|int }}%</span>
+          {% endif %}
+        </div>
+        <h1 class="quiz-header-title">{{ exam_state.quiz_title }}</h1>
+        <p class="quiz-header-meta">
+          Candidate: <strong>{{ exam_state.candidate_name }}</strong> &bull;
+          Roll No: <code>{{ exam_state.roll_number }}</code> &bull;
+          Admit: <code>{{ exam_state.admit_code }}</code>
+        </p>
+      </div>
+
+      <div class="cbt-timer-box">
+        <span class="cbt-timer-label">Server Time Remaining</span>
+        <span class="cbt-timer-clock" id="cbtTimerDisplay">--:--:--</span>
+        <span class="cbt-save-status" id="cbtSaveStatus">Synced with server</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-Column NTA CBT Workspace -->
+  <div class="cbt-workspace">
+    <!-- Left Column: Question Viewer + NTA Action Bar -->
+    <div class="cbt-question-pane">
+      {% for q in exam_state.questions %}
+      <div class="card cbt-question-card"
+           id="cbtCard_{{ loop.index0 }}"
+           data-question-index="{{ loop.index0 }}"
+           data-question-id="{{ q.id }}"
+           data-question-type="{{ q.question_type }}"
+           data-palette-state="{{ q.palette_state }}"
+           data-selected-answer="{{ q.selected_answer or '' }}"
+           data-time-spent="{{ q.time_spent_sec }}"
+           style="display: {% if loop.first %}block{% else %}none{% endif %};">
+
+        <div class="cbt-question-meta">
+          <span class="badge badge-secondary">Question {{ loop.index }} of {{ exam_state.questions|length }}</span>
+          <span class="badge badge-secondary" style="font-weight: 700;">+{{ q.points }} pt{% if q.points > 1 %}s{% endif %}</span>
+        </div>
+
+        <h2 class="cbt-question-prompt">{{ q.question_text }}</h2>
+
+        {% if q.question_type == 'mcq' and q.options %}
+        <div class="options-wrapper cbt-options-group">
+          {% for opt in q.options %}
+          <label class="option-label cbt-option-label">
+            <input type="radio"
+                   class="cbt-answer-radio"
+                   name="cbt_q_{{ q.id }}"
+                   value="{{ opt }}"
+                   {% if q.selected_answer == opt %}checked{% endif %}>
+            <span>{{ opt }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% elif q.question_type == 'true_false' %}
+        <div class="options-wrapper cbt-options-group">
+          <label class="option-label cbt-option-label">
+            <input type="radio"
+                   class="cbt-answer-radio"
+                   name="cbt_q_{{ q.id }}"
+                   value="True"
+                   {% if q.selected_answer == 'True' %}checked{% endif %}>
+            <span>True</span>
+          </label>
+          <label class="option-label cbt-option-label">
+            <input type="radio"
+                   class="cbt-answer-radio"
+                   name="cbt_q_{{ q.id }}"
+                   value="False"
+                   {% if q.selected_answer == 'False' %}checked{% endif %}>
+            <span>False</span>
+          </label>
+        </div>
+        {% else %}
+        <div class="form-group" style="margin-top: 0.75rem;">
+          <label for="cbtShort_{{ q.id }}" class="form-label">Your Response</label>
+          <input type="text"
+                 id="cbtShort_{{ q.id }}"
+                 class="form-control cbt-answer-text"
+                 name="cbt_q_{{ q.id }}"
+                 value="{{ q.selected_answer or '' }}"
+                 placeholder="Type your response here..."
+                 autocomplete="off">
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      <!-- NTA Control Bar -->
+      <div class="card cbt-action-bar">
+        <div class="cbt-action-left">
+          <button type="button" class="btn btn-secondary btn-sm" id="cbtBtnPrev">&larr; Previous</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="cbtBtnClear">Clear Response</button>
+          <button type="button" class="btn cbt-btn-review btn-sm" id="cbtBtnMarkReview">Mark for Review &amp; Next</button>
+        </div>
+        <div class="cbt-action-right">
+          <button type="button" class="btn btn-secondary btn-sm" id="cbtBtnNextOnly">Next &rarr;</button>
+          <button type="button" class="btn btn-primary" id="cbtBtnSaveNext">Save &amp; Next &rarr;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: 5-State NTA Palette + Legend + Submit -->
+    <aside class="card cbt-palette-sidebar">
+      <div class="card-title" style="margin-bottom: 0.75rem;">Question Palette</div>
+
+      <div class="cbt-legend-grid">
+        <div class="cbt-legend-item">
+          <span class="cbt-pill cbt-state-not_visited" id="cntNotVisited">{{ exam_state.palette_counts.not_visited }}</span>
+          <span>Not Visited</span>
+        </div>
+        <div class="cbt-legend-item">
+          <span class="cbt-pill cbt-state-not_answered" id="cntNotAnswered">{{ exam_state.palette_counts.not_answered }}</span>
+          <span>Not Answered</span>
+        </div>
+        <div class="cbt-legend-item">
+          <span class="cbt-pill cbt-state-answered" id="cntAnswered">{{ exam_state.palette_counts.answered }}</span>
+          <span>Answered</span>
+        </div>
+        <div class="cbt-legend-item">
+          <span class="cbt-pill cbt-state-marked_review" id="cntMarkedReview">{{ exam_state.palette_counts.marked_review }}</span>
+          <span>Marked for Review</span>
+        </div>
+        <div class="cbt-legend-item cbt-legend-wide">
+          <span class="cbt-pill cbt-state-answered_marked_review" id="cntAnsweredMarked">{{ exam_state.palette_counts.answered_marked_review }}</span>
+          <span>Answered &amp; Marked (Evaluated)</span>
+        </div>
+      </div>
+
+      <hr style="margin: 1rem 0; border-color: var(--border-color);">
+
+      <div class="cbt-palette-grid" id="cbtPaletteGrid">
+        {% for q in exam_state.questions %}
+        <button type="button"
+                class="cbt-palette-btn cbt-state-{{ q.palette_state }}{% if loop.first %} is-current{% endif %}"
+                id="cbtPal_{{ loop.index0 }}"
+                data-question-index="{{ loop.index0 }}"
+                data-palette-state="{{ q.palette_state }}">
+          {{ loop.index }}
+        </button>
+        {% endfor %}
+      </div>
+
+      <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+        <button type="button" class="btn btn-danger btn-lg" id="cbtBtnOpenSubmit" style="width: 100%;">
+          Review &amp; Submit Exam
+        </button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Pre-Submit Summary Poka-Yoke Modal -->
+<div id="cbtSubmitModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cbtSubmitModalTitle">
+  <div class="modal-box" style="max-width: 520px;">
+    <div class="modal-header" id="cbtSubmitModalTitle">Confirm Final CBT Submission</div>
+    <div class="modal-body">
+      <p style="margin-bottom: 0.75rem; font-size: 0.92rem; color: var(--text-muted);">
+        Once submitted, answers cannot be edited. Only <strong>Answered</strong> and <strong>Answered &amp; Marked for Review</strong> questions are evaluated.
+      </p>
+      <table class="table" style="margin-bottom: 0.5rem;">
+        <tbody>
+          <tr><td>Answered</td><td style="text-align:right; font-weight:700;" id="sumAnswered">0</td></tr>
+          <tr><td>Answered &amp; Marked for Review (Evaluated)</td><td style="text-align:right; font-weight:700;" id="sumAnsweredMarked">0</td></tr>
+          <tr><td>Marked for Review Only (Not Evaluated)</td><td style="text-align:right; font-weight:700;" id="sumMarkedReview">0</td></tr>
+          <tr><td>Not Answered</td><td style="text-align:right; font-weight:700;" id="sumNotAnswered">0</td></tr>
+          <tr><td>Not Visited</td><td style="text-align:right; font-weight:700;" id="sumNotVisited">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="cbtSubmitCancel">Return to Exam</button>
+      <button type="button" class="btn btn-danger btn-sm" id="cbtSubmitConfirm">Lock &amp; Submit Exam</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

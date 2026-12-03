@@ -11,13 +11,15 @@ import re
 import secrets
 from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.db_models import CBTExamConfig, CBTRegistration, Quiz, Session as QuizSession, User
+from backend.db_models import CBTExamConfig, CBTRegistration, CBTResponse, Participant, Quiz, Session as QuizSession, Submission, User
 from backend.middleware.auth import TenantContext
 from backend.models import (
     CBTCheckinRequest,
     CBTOpenRegisterRequest,
+    CBTResponseUpsertRequest,
     CBTScheduleCreate,
     normalize_quiz_mode,
     parse_utc_iso_string,
@@ -30,11 +32,14 @@ from backend.repositories.session_repo import SessionRepository
 from backend.repositories.subscription_repo import SubscriptionRepository
 from backend.repositories.user_repo import UserRepository
 from backend.services.auth_service import hash_password, verify_password
+from backend.services.game_service import get_shuffled_options
+from backend.services.grading_service import CBT_EVALUATED_STATES, GradingService
 from backend.services.quiz_service import QuizService
 from backend.services.quota_service import PlanQuotaService
 from backend.services.session_service import generate_session_code
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+CBT_WRITE_GRACE_SECONDS = 5
 
 
 def _generate_admit_code(session_code: str) -> str:
@@ -592,5 +597,624 @@ class CBTService:
             "duration_minutes": cfg.duration_minutes,
             "scheduled_end_utc": cfg.scheduled_end_utc,
             "negative_marking_ratio": cfg.negative_marking_ratio,
-            "message": "Candidate roster and exam window verified. Real CBT 5-State Exam Runner activates in Phase 5.",
+            "message": "Candidate roster and exam window verified. You may now enter the CBT exam console.",
         }
+
+    # =========================================================================
+    # Phase 5: Real CBT 5-State Exam Runner, Timer, Autosave & Evaluation
+    # =========================================================================
+    def _resolve_candidate_session_and_reg(
+        self,
+        session_code: str,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+    ) -> Tuple[QuizSession, CBTExamConfig, CBTRegistration]:
+        session = self.session_repo.get_session_by_code(session_code)
+        if not session:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CBT session not found.")
+        cfg = self.cbt_repo.get_config_by_session_id(session.id)
+        if not cfg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Session is not configured as Real CBT.")
+
+        reg: Optional[CBTRegistration] = None
+        if admit_code and admit_code.strip():
+            reg = self.cbt_repo.get_registration_by_admit_code(admit_code)
+            if not reg or reg.session_id != session.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invalid Admit Code or candidate not registered for this CBT session.",
+                )
+            if current_user is not None and reg.user_id != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This Admit Code belongs to a different candidate account.",
+                )
+        elif current_user is not None:
+            reg = self.cbt_repo.get_registration_by_session_and_user(session.id, current_user.id)
+            if not reg:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your account is not registered on this CBT roster.",
+                )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Verified Admit Code or candidate login is required to access this CBT exam.",
+            )
+
+        if reg.eligibility_status in ("pending_approval", "rejected", "disqualified"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Candidate entry blocked (eligibility status: '{reg.eligibility_status}').",
+            )
+        return session, cfg, reg
+
+    def _compute_timer_bounds(
+        self,
+        cfg: CBTExamConfig,
+        participant: Participant,
+        now_utc: Optional[datetime] = None,
+    ) -> Tuple[datetime, datetime, int]:
+        current_time = now_utc or datetime.now(timezone.utc)
+        end_dt = parse_utc_iso_string(cfg.scheduled_end_utc)
+        p_deadline = (
+            parse_utc_iso_string(participant.server_deadline_utc)
+            if participant.server_deadline_utc
+            else end_dt
+        )
+        effective_deadline = min(p_deadline, end_dt)
+        remaining = max(0, int((effective_deadline - current_time).total_seconds()))
+        return current_time, effective_deadline, remaining
+
+    @staticmethod
+    def _build_palette_counts(responses: List[CBTResponse], total_questions: int) -> Dict[str, int]:
+        counts = {
+            "not_visited": 0,
+            "not_answered": 0,
+            "answered": 0,
+            "marked_review": 0,
+            "answered_marked_review": 0,
+        }
+        seen = 0
+        for r in responses:
+            seen += 1
+            st = r.palette_state if r.palette_state in counts else "not_visited"
+            counts[st] += 1
+        if seen < total_questions:
+            counts["not_visited"] += total_questions - seen
+        counts["total"] = total_questions
+        counts["attempted_for_evaluation"] = counts["answered"] + counts["answered_marked_review"]
+        return counts
+
+    def _format_receipt(
+        self,
+        session: QuizSession,
+        cfg: CBTExamConfig,
+        reg: CBTRegistration,
+        participant: Participant,
+        responses: List[CBTResponse],
+        total_questions: int,
+        *,
+        already_submitted: bool,
+    ) -> Dict[str, Any]:
+        counts = self._build_palette_counts(responses, total_questions)
+        subs = self.session_repo.list_submissions_by_participant(participant.id)
+        submitted_at = subs[0].submitted_at if subs else (participant.last_heartbeat_at or participant.joined_at)
+        quiz = self.quiz_repo.get_by_id(session.quiz_id)
+        return {
+            "submitted": True,
+            "already_submitted": already_submitted,
+            "session_id": session.id,
+            "session_code": session.session_code,
+            "quiz_title": quiz["title"] if quiz else "",
+            "participant_id": participant.id,
+            "roll_number": reg.roll_number,
+            "admit_code": reg.admit_code,
+            "candidate_name": participant.student_name,
+            "attempt_status": participant.attempt_status,
+            "submitted_at": submitted_at,
+            "total_questions": total_questions,
+            "attempted_count": counts["attempted_for_evaluation"],
+            "marked_review_count": counts["marked_review"],
+            "unattempted_count": total_questions - counts["attempted_for_evaluation"],
+            "palette_counts": counts,
+            "results_published": bool(cfg.results_published),
+            "message": (
+                "Official exam results have been published by the Exam Controller."
+                if cfg.results_published
+                else "Exam submitted and locked safely. Marks and answer keys remain withheld until Exam Controller verification."
+            ),
+        }
+
+    def _finalize_cbt_attempt(
+        self,
+        session: QuizSession,
+        cfg: CBTExamConfig,
+        reg: CBTRegistration,
+        participant: Participant,
+        *,
+        attempt_status: str,
+        finalized_at: datetime,
+    ) -> Tuple[Dict[str, Any], bool]:
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        responses = self.cbt_repo.list_responses_by_participant(participant.id)
+
+        existing_subs = self.session_repo.list_submissions_by_participant(participant.id)
+        if participant.attempt_status != "active" or existing_subs:
+            return (
+                self._format_receipt(
+                    session, cfg, reg, participant, responses, len(questions), already_submitted=True
+                ),
+                True,
+            )
+
+        resp_map = {r.question_id: r for r in responses}
+        now_iso = finalized_at.isoformat()
+        attempted_count = 0
+
+        for q in questions:
+            r = resp_map.get(q["id"])
+            palette_state = r.palette_state if r else "not_visited"
+            selected_answer = r.selected_answer if r else None
+
+            is_correct, awarded, _ = GradingService.evaluate_cbt_response(
+                question_type=q["question_type"],
+                points=q["points"],
+                negative_marking_ratio=cfg.negative_marking_ratio,
+                selected_answer=selected_answer,
+                correct_answer=q["correct_answer"],
+                palette_state=palette_state,
+            )
+
+            evaluated_text = (
+                (selected_answer or "").strip()
+                if palette_state in CBT_EVALUATED_STATES and (selected_answer or "").strip()
+                else ""
+            )
+            if evaluated_text:
+                attempted_count += 1
+
+            self.db.add(
+                Submission(
+                    participant_id=participant.id,
+                    question_id=q["id"],
+                    answer_text=evaluated_text,
+                    is_correct=(1 if is_correct is True else (0 if is_correct is False else None)),
+                    points_awarded=float(awarded),
+                    submitted_at=now_iso,
+                )
+            )
+
+        participant.attempt_status = attempt_status
+        participant.last_heartbeat_at = now_iso
+        if reg.eligibility_status not in ("disqualified", "force_submitted"):
+            reg.eligibility_status = "force_submitted" if attempt_status == "force_submitted" else "submitted"
+            reg.updated_at = now_iso
+
+        quiz = self.quiz_repo.get_by_id(session.quiz_id)
+        if quiz and quiz.get("institution_id") is not None:
+            self.sub_repo.create_audit_log(
+                actor_user_id=reg.user_id,
+                institution_id=quiz["institution_id"],
+                action="cbt.attempt_finalized",
+                target_type="participant",
+                target_id=str(participant.id),
+                details={
+                    "session_code": session.session_code,
+                    "roll_number": reg.roll_number,
+                    "attempt_status": attempt_status,
+                    "attempted_count": attempted_count,
+                    "total_questions": len(questions),
+                },
+                commit=False,
+            )
+
+        try:
+            self.db.commit()
+            self.db.refresh(participant)
+            self.db.refresh(reg)
+        except IntegrityError:
+            self.db.rollback()
+            fresh_participant = self.session_repo.get_participant_by_id(participant.id) or participant
+            fresh_reg = self.cbt_repo.get_registration_by_id(reg.id) or reg
+            fresh_resps = self.cbt_repo.list_responses_by_participant(fresh_participant.id)
+            return (
+                self._format_receipt(
+                    session, cfg, fresh_reg, fresh_participant, fresh_resps, len(questions), already_submitted=True
+                ),
+                True,
+            )
+
+        return (
+            self._format_receipt(
+                session, cfg, reg, participant, responses, len(questions), already_submitted=False
+            ),
+            False,
+        )
+
+    def start_or_resume_cbt_attempt(
+        self,
+        session_code: str,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Start a fresh CBT participant session or resume an existing attempt with exact remaining time."""
+        session, cfg, reg = self._resolve_candidate_session_and_reg(
+            session_code, admit_code=admit_code, current_user=current_user
+        )
+        current_time = now_utc or datetime.now(timezone.utc)
+        start_dt = parse_utc_iso_string(cfg.scheduled_start_utc)
+        end_dt = parse_utc_iso_string(cfg.scheduled_end_utc)
+        cutoff_dt = start_dt + timedelta(minutes=cfg.late_join_cutoff_minutes)
+
+        if current_time < start_dt:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Exam window has not opened yet. Scheduled start: {cfg.scheduled_start_utc}.",
+            )
+
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        question_ids = [q["id"] for q in questions]
+        participant = self.session_repo.get_participant_by_session_and_identifier(
+            session.id, reg.roll_number
+        )
+
+        if participant is None:
+            if session.status == "ended" or current_time > end_dt:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Exam window has closed.")
+            if reg.eligibility_status in ("submitted", "force_submitted"):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your CBT attempt has already been submitted.",
+                )
+            if reg.eligibility_status == "enrolled" and current_time > cutoff_dt:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Late entry cutoff ({cfg.late_join_cutoff_minutes} min after start) has passed.",
+                )
+
+            PlanQuotaService(self.db).assert_can_join_session(reg.institution_id)
+            candidate_deadline = min(current_time + timedelta(minutes=cfg.duration_minutes), end_dt)
+            participant = self.session_repo.create_participant(
+                session_id=session.id,
+                student_name=reg.user.name if reg.user else reg.roll_number,
+                student_identifier=reg.roll_number,
+                user_id=reg.user_id,
+                server_deadline_utc=candidate_deadline.isoformat(),
+                last_heartbeat_at=current_time.isoformat(),
+                attempt_status="active",
+                commit=False,
+            )
+            self.db.flush()
+            self.cbt_repo.seed_initial_responses(participant.id, question_ids, commit=False)
+            self.cbt_repo.update_registration_status(reg, "in_progress", commit=False)
+            self.db.commit()
+            self.db.refresh(participant)
+            self.db.refresh(reg)
+        else:
+            self.cbt_repo.seed_initial_responses(participant.id, question_ids, commit=False)
+            if participant.attempt_status == "active":
+                _, effective_deadline, _ = self._compute_timer_bounds(cfg, participant, current_time)
+                if session.status == "ended" or current_time > effective_deadline + timedelta(seconds=CBT_WRITE_GRACE_SECONDS):
+                    receipt, _ = self._finalize_cbt_attempt(
+                        session,
+                        cfg,
+                        reg,
+                        participant,
+                        attempt_status="expired_auto_submitted",
+                        finalized_at=effective_deadline,
+                    )
+                    return {
+                        "already_submitted": True,
+                        "receipt": receipt,
+                        "attempt_status": participant.attempt_status,
+                        "session_code": session.session_code,
+                        "participant_id": participant.id,
+                        "roll_number": reg.roll_number,
+                        "admit_code": reg.admit_code,
+                        "remaining_seconds": 0,
+                    }
+                participant.last_heartbeat_at = current_time.isoformat()
+                if reg.eligibility_status in ("enrolled", "checked_in"):
+                    self.cbt_repo.update_registration_status(reg, "in_progress", commit=False)
+                self.db.commit()
+
+        responses = self.cbt_repo.list_responses_by_participant(participant.id)
+        if participant.attempt_status != "active":
+            receipt = self._format_receipt(
+                session, cfg, reg, participant, responses, len(questions), already_submitted=True
+            )
+            return {
+                "already_submitted": True,
+                "receipt": receipt,
+                "attempt_status": participant.attempt_status,
+                "session_code": session.session_code,
+                "participant_id": participant.id,
+                "roll_number": reg.roll_number,
+                "admit_code": reg.admit_code,
+                "remaining_seconds": 0,
+            }
+
+        _, effective_deadline, remaining_seconds = self._compute_timer_bounds(cfg, participant, current_time)
+        resp_map = {r.question_id: r for r in responses}
+        quiz = self.quiz_repo.get_by_id(session.quiz_id)
+
+        sanitized_questions: List[Dict[str, Any]] = []
+        for idx, q in enumerate(questions):
+            raw_options = q.get("options")
+            shuffled = (
+                get_shuffled_options(raw_options, participant.id, q["id"])
+                if raw_options
+                else raw_options
+            )
+            saved = resp_map.get(q["id"])
+            sanitized_questions.append({
+                "id": q["id"],
+                "index": idx,
+                "question_text": q["question_text"],
+                "question_type": q["question_type"],
+                "options": shuffled,
+                "points": q["points"],
+                "order_index": q["order_index"],
+                "selected_answer": saved.selected_answer if saved else None,
+                "palette_state": saved.palette_state if saved else "not_visited",
+                "time_spent_sec": saved.time_spent_sec if saved else 0,
+            })
+
+        return {
+            "already_submitted": False,
+            "session_id": session.id,
+            "session_code": session.session_code,
+            "quiz_id": session.quiz_id,
+            "quiz_title": quiz["title"] if quiz else "",
+            "participant_id": participant.id,
+            "registration_id": reg.id,
+            "roll_number": reg.roll_number,
+            "admit_code": reg.admit_code,
+            "candidate_name": participant.student_name,
+            "attempt_status": participant.attempt_status,
+            "duration_minutes": cfg.duration_minutes,
+            "negative_marking_ratio": cfg.negative_marking_ratio,
+            "scheduled_start_utc": cfg.scheduled_start_utc,
+            "scheduled_end_utc": cfg.scheduled_end_utc,
+            "server_deadline_utc": effective_deadline.isoformat(),
+            "server_now_utc": current_time.isoformat(),
+            "remaining_seconds": remaining_seconds,
+            "results_published": bool(cfg.results_published),
+            "questions": sanitized_questions,
+            "palette_counts": self._build_palette_counts(responses, len(questions)),
+        }
+
+    def upsert_cbt_response(
+        self,
+        session_code: str,
+        payload: CBTResponseUpsertRequest,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Q06-safe autosave UPSERT for one question response with authoritative UTC deadline check."""
+        effective_admit = payload.admit_code or admit_code
+        session, cfg, reg = self._resolve_candidate_session_and_reg(
+            session_code, admit_code=effective_admit, current_user=current_user
+        )
+        participant = self.session_repo.get_participant_by_session_and_identifier(
+            session.id, reg.roll_number
+        )
+        if participant is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="CBT attempt has not been started yet.",
+            )
+        if participant.attempt_status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Exam attempt is locked (status: '{participant.attempt_status}').",
+            )
+
+        current_time, effective_deadline, remaining_seconds = self._compute_timer_bounds(
+            cfg, participant, now_utc
+        )
+        if session.status == "ended" or current_time > effective_deadline + timedelta(seconds=CBT_WRITE_GRACE_SECONDS):
+            self._finalize_cbt_attempt(
+                session,
+                cfg,
+                reg,
+                participant,
+                attempt_status="expired_auto_submitted",
+                finalized_at=effective_deadline,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Exam timer expired; your saved answers were automatically submitted.",
+            )
+
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        question_ids = {q["id"] for q in questions}
+        if payload.question_id not in question_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Question does not belong to this CBT quiz.",
+            )
+
+        clean_ans = (payload.selected_answer or "").strip() or None
+        palette_state = payload.palette_state
+        if clean_ans is None:
+            if palette_state == "answered":
+                palette_state = "not_answered"
+            elif palette_state == "answered_marked_review":
+                palette_state = "marked_review"
+        else:
+            if palette_state == "marked_review":
+                palette_state = "answered_marked_review"
+            elif palette_state == "not_visited":
+                palette_state = "not_answered"
+
+        saved = self.cbt_repo.upsert_response(
+            participant.id,
+            payload.question_id,
+            selected_answer=clean_ans,
+            palette_state=palette_state,
+            time_spent_sec=payload.time_spent_sec,
+            commit=False,
+        )
+        participant.last_heartbeat_at = current_time.isoformat()
+        self.db.commit()
+        self.db.refresh(saved)
+
+        all_resps = self.cbt_repo.list_responses_by_participant(participant.id)
+        return {
+            "saved": True,
+            "question_id": saved.question_id,
+            "selected_answer": saved.selected_answer,
+            "palette_state": saved.palette_state,
+            "time_spent_sec": saved.time_spent_sec,
+            "updated_at": saved.updated_at,
+            "remaining_seconds": remaining_seconds,
+            "server_now_utc": current_time.isoformat(),
+            "palette_counts": self._build_palette_counts(all_resps, len(questions)),
+        }
+
+    def heartbeat_cbt_attempt(
+        self,
+        session_code: str,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Synchronize candidate timer against authoritative server UTC deadline and auto-finalize on expiry."""
+        session, cfg, reg = self._resolve_candidate_session_and_reg(
+            session_code, admit_code=admit_code, current_user=current_user
+        )
+        participant = self.session_repo.get_participant_by_session_and_identifier(
+            session.id, reg.roll_number
+        )
+        if participant is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="CBT attempt has not been started yet.",
+            )
+
+        current_time, effective_deadline, remaining_seconds = self._compute_timer_bounds(
+            cfg, participant, now_utc
+        )
+        if participant.attempt_status == "active" and (
+            session.status == "ended"
+            or current_time > effective_deadline + timedelta(seconds=CBT_WRITE_GRACE_SECONDS)
+        ):
+            self._finalize_cbt_attempt(
+                session,
+                cfg,
+                reg,
+                participant,
+                attempt_status="expired_auto_submitted",
+                finalized_at=effective_deadline,
+            )
+            return {
+                "attempt_status": "expired_auto_submitted",
+                "remaining_seconds": 0,
+                "server_now_utc": current_time.isoformat(),
+                "server_deadline_utc": effective_deadline.isoformat(),
+                "expired": True,
+            }
+
+        if participant.attempt_status == "active":
+            participant.last_heartbeat_at = current_time.isoformat()
+            self.db.commit()
+
+        return {
+            "attempt_status": participant.attempt_status,
+            "remaining_seconds": remaining_seconds if participant.attempt_status == "active" else 0,
+            "server_now_utc": current_time.isoformat(),
+            "server_deadline_utc": effective_deadline.isoformat(),
+            "expired": participant.attempt_status != "active",
+        }
+
+    def submit_cbt_attempt(
+        self,
+        session_code: str,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Finalize and evaluate a candidate CBT attempt idempotently, concealing marks until published."""
+        session, cfg, reg = self._resolve_candidate_session_and_reg(
+            session_code, admit_code=admit_code, current_user=current_user
+        )
+        participant = self.session_repo.get_participant_by_session_and_identifier(
+            session.id, reg.roll_number
+        )
+        if participant is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="CBT attempt has not been started yet.",
+            )
+
+        current_time, effective_deadline, _ = self._compute_timer_bounds(cfg, participant, now_utc)
+        target_status = (
+            "expired_auto_submitted"
+            if (session.status == "ended" or current_time > effective_deadline + timedelta(seconds=CBT_WRITE_GRACE_SECONDS))
+            else "submitted"
+        )
+        finalized_at = effective_deadline if target_status == "expired_auto_submitted" else current_time
+
+        receipt, _ = self._finalize_cbt_attempt(
+            session,
+            cfg,
+            reg,
+            participant,
+            attempt_status=target_status,
+            finalized_at=finalized_at,
+        )
+        return receipt
+
+    def get_cbt_submission_receipt(
+        self,
+        session_code: str,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Fetch concealed candidate receipt after CBT submission or timer expiration."""
+        session, cfg, reg = self._resolve_candidate_session_and_reg(
+            session_code, admit_code=admit_code, current_user=current_user
+        )
+        participant = self.session_repo.get_participant_by_session_and_identifier(
+            session.id, reg.roll_number
+        )
+        if participant is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No exam attempt found for this candidate.",
+            )
+
+        current_time, effective_deadline, _ = self._compute_timer_bounds(cfg, participant, now_utc)
+        if participant.attempt_status == "active":
+            if session.status == "ended" or current_time > effective_deadline + timedelta(seconds=CBT_WRITE_GRACE_SECONDS):
+                receipt, _ = self._finalize_cbt_attempt(
+                    session,
+                    cfg,
+                    reg,
+                    participant,
+                    attempt_status="expired_auto_submitted",
+                    finalized_at=effective_deadline,
+                )
+                return receipt
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Exam attempt is still active and has not been submitted yet.",
+            )
+
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        responses = self.cbt_repo.list_responses_by_participant(participant.id)
+        return self._format_receipt(
+            session, cfg, reg, participant, responses, len(questions), already_submitted=True
+        )
+

@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSessionCodeCopy();
   initOnboardingTabs();
   initWorkspaceSwitcher();
+  initCBTRunner();
 });
 
 /**
@@ -1437,4 +1438,333 @@ function initWorkspaceSwitcher() {
     form.submit();
   });
 }
+
+/**
+ * Real CBT 5-State NTA Exam Runner Engine (Phase 5).
+ * Handles continuous autosave, server-synced timer, palette transitions, and Poka-Yoke submission.
+ */
+function initCBTRunner() {
+  const root = document.getElementById('cbtRunnerApp');
+  if (!root) return;
+
+  const sessionCode = root.dataset.sessionCode || '';
+  const admitCode = root.dataset.admitCode || '';
+  const cards = Array.from(document.querySelectorAll('.cbt-question-card'));
+  const palBtns = Array.from(document.querySelectorAll('.cbt-palette-btn'));
+  if (!cards.length || !sessionCode) return;
+
+  let currentIdx = 0;
+  let remainingSeconds = Math.max(0, Number(root.dataset.remainingSeconds || 0));
+  let isFinalized = false;
+  let shortDebounceTimer = null;
+
+  const timerDisplay = document.getElementById('cbtTimerDisplay');
+  const saveStatus = document.getElementById('cbtSaveStatus');
+  const btnPrev = document.getElementById('cbtBtnPrev');
+  const btnNextOnly = document.getElementById('cbtBtnNextOnly');
+  const btnClear = document.getElementById('cbtBtnClear');
+  const btnMarkReview = document.getElementById('cbtBtnMarkReview');
+  const btnSaveNext = document.getElementById('cbtBtnSaveNext');
+  const btnOpenSubmit = document.getElementById('cbtBtnOpenSubmit');
+
+  const submitModal = document.getElementById('cbtSubmitModal');
+  const submitCancel = document.getElementById('cbtSubmitCancel');
+  const submitConfirm = document.getElementById('cbtSubmitConfirm');
+
+  function formatDuration(totalSec) {
+    const clamped = Math.max(0, Math.floor(totalSec));
+    const hrs = Math.floor(clamped / 3600);
+    const mins = Math.floor((clamped % 3600) / 60);
+    const secs = clamped % 60;
+    return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
+  }
+
+  function renderTimer() {
+    if (!timerDisplay) return;
+    timerDisplay.textContent = formatDuration(remainingSeconds);
+    timerDisplay.classList.toggle('cbt-timer-urgent', remainingSeconds <= 300);
+  }
+
+  function readCardAnswer(card) {
+    const radios = card.querySelectorAll('.cbt-answer-radio');
+    if (radios.length) {
+      const checked = Array.from(radios).find((r) => r.checked);
+      return checked ? checked.value.trim() : '';
+    }
+    const textInput = card.querySelector('.cbt-answer-text');
+    return textInput ? textInput.value.trim() : '';
+  }
+
+  function updateLegendCounts() {
+    const counts = {
+      not_visited: 0,
+      not_answered: 0,
+      answered: 0,
+      marked_review: 0,
+      answered_marked_review: 0,
+    };
+    cards.forEach((c) => {
+      const st = c.dataset.paletteState || 'not_visited';
+      if (Object.prototype.hasOwnProperty.call(counts, st)) {
+        counts[st] += 1;
+      }
+    });
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    };
+    setTxt('cntNotVisited', counts.not_visited);
+    setTxt('cntNotAnswered', counts.not_answered);
+    setTxt('cntAnswered', counts.answered);
+    setTxt('cntMarkedReview', counts.marked_review);
+    setTxt('cntAnsweredMarked', counts.answered_marked_review);
+    setTxt('sumAnswered', counts.answered);
+    setTxt('sumAnsweredMarked', counts.answered_marked_review);
+    setTxt('sumMarkedReview', counts.marked_review);
+    setTxt('sumNotAnswered', counts.not_answered);
+    setTxt('sumNotVisited', counts.not_visited);
+  }
+
+  function applyLocalState(idx, state, ans) {
+    const card = cards[idx];
+    const palBtn = palBtns[idx];
+    if (!card || !palBtn) return;
+
+    card.dataset.paletteState = state;
+    card.dataset.selectedAnswer = ans || '';
+    palBtn.className = `cbt-palette-btn cbt-state-${state}${idx === currentIdx ? ' is-current' : ''}`;
+    palBtn.dataset.paletteState = state;
+    updateLegendCounts();
+  }
+
+  function redirectSubmitted() {
+    if (isFinalized) return;
+    isFinalized = true;
+    const suffix = admitCode ? `?admit_code=${encodeURIComponent(admitCode)}` : '';
+    window.location.href = `/cbt/${encodeURIComponent(sessionCode)}/submitted${suffix}`;
+  }
+
+  async function syncResponseToServer(idx, state, ans) {
+    const card = cards[idx];
+    if (!card || isFinalized) return;
+    if (saveStatus) saveStatus.textContent = 'Saving...';
+
+    const payload = {
+      question_id: Number(card.dataset.questionId),
+      selected_answer: ans || null,
+      palette_state: state,
+      time_spent_sec: Number(card.dataset.timeSpent || 0),
+      admit_code: admitCode || null,
+    };
+
+    try {
+      const resp = await fetch(`/api/cbt/sessions/${encodeURIComponent(sessionCode)}/response`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (resp.status === 409) {
+        redirectSubmitted();
+        return;
+      }
+      if (!resp.ok) {
+        if (saveStatus) saveStatus.textContent = 'Save warning — retry shortly';
+        return;
+      }
+      const data = await resp.json();
+      if (typeof data.remaining_seconds === 'number') {
+        remainingSeconds = data.remaining_seconds;
+        renderTimer();
+      }
+      if (saveStatus) saveStatus.textContent = 'Synced with server';
+    } catch (err) {
+      if (saveStatus) saveStatus.textContent = 'Offline — will sync on reconnect';
+    }
+  }
+
+  function showQuestion(nextIdx) {
+    if (nextIdx < 0 || nextIdx >= cards.length) return;
+    cards.forEach((c, i) => {
+      c.style.display = i === nextIdx ? 'block' : 'none';
+    });
+    palBtns.forEach((b, i) => {
+      b.classList.toggle('is-current', i === nextIdx);
+    });
+    currentIdx = nextIdx;
+
+    const activeCard = cards[currentIdx];
+    if (activeCard.dataset.paletteState === 'not_visited') {
+      const ans = readCardAnswer(activeCard);
+      const targetState = ans ? 'answered' : 'not_answered';
+      applyLocalState(currentIdx, targetState, ans);
+      syncResponseToServer(currentIdx, targetState, ans);
+    }
+    if (btnPrev) btnPrev.disabled = currentIdx === 0;
+  }
+
+  function advanceNext() {
+    if (currentIdx < cards.length - 1) {
+      showQuestion(currentIdx + 1);
+    }
+  }
+
+  // Initial question Q1 enters as not_answered if never visited yet
+  renderTimer();
+  showQuestion(0);
+
+  // Continuous autosave on answer edits
+  cards.forEach((card, idx) => {
+    card.querySelectorAll('.cbt-answer-radio').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const ans = readCardAnswer(card);
+        const curState = card.dataset.paletteState;
+        const nextState =
+          curState === 'marked_review' || curState === 'answered_marked_review'
+            ? 'answered_marked_review'
+            : 'answered';
+        applyLocalState(idx, nextState, ans);
+        syncResponseToServer(idx, nextState, ans);
+      });
+    });
+
+    const textInput = card.querySelector('.cbt-answer-text');
+    if (textInput) {
+      textInput.addEventListener('input', () => {
+        clearTimeout(shortDebounceTimer);
+        shortDebounceTimer = setTimeout(() => {
+          const ans = readCardAnswer(card);
+          const curState = card.dataset.paletteState;
+          const nextState = ans
+            ? (curState === 'marked_review' || curState === 'answered_marked_review'
+                ? 'answered_marked_review'
+                : 'answered')
+            : (curState === 'marked_review' || curState === 'answered_marked_review'
+                ? 'marked_review'
+                : 'not_answered');
+          applyLocalState(idx, nextState, ans);
+          syncResponseToServer(idx, nextState, ans);
+        }, 350);
+      });
+    }
+  });
+
+  palBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => showQuestion(idx));
+  });
+
+  if (btnPrev) {
+    btnPrev.addEventListener('click', () => {
+      if (currentIdx > 0) showQuestion(currentIdx - 1);
+    });
+  }
+
+  if (btnNextOnly) {
+    btnNextOnly.addEventListener('click', advanceNext);
+  }
+
+  if (btnClear) {
+    btnClear.addEventListener('click', () => {
+      const card = cards[currentIdx];
+      card.querySelectorAll('.cbt-answer-radio').forEach((r) => {
+        r.checked = false;
+      });
+      const textInput = card.querySelector('.cbt-answer-text');
+      if (textInput) textInput.value = '';
+      applyLocalState(currentIdx, 'not_answered', '');
+      syncResponseToServer(currentIdx, 'not_answered', '');
+    });
+  }
+
+  if (btnMarkReview) {
+    btnMarkReview.addEventListener('click', () => {
+      const card = cards[currentIdx];
+      const ans = readCardAnswer(card);
+      const targetState = ans ? 'answered_marked_review' : 'marked_review';
+      applyLocalState(currentIdx, targetState, ans);
+      syncResponseToServer(currentIdx, targetState, ans);
+      advanceNext();
+    });
+  }
+
+  if (btnSaveNext) {
+    btnSaveNext.addEventListener('click', () => {
+      const card = cards[currentIdx];
+      const ans = readCardAnswer(card);
+      const targetState = ans ? 'answered' : 'not_answered';
+      applyLocalState(currentIdx, targetState, ans);
+      syncResponseToServer(currentIdx, targetState, ans);
+      advanceNext();
+    });
+  }
+
+  async function finalizeSubmission() {
+    if (isFinalized) return;
+    if (submitConfirm) submitConfirm.disabled = true;
+    try {
+      await fetch(`/api/cbt/sessions/${encodeURIComponent(sessionCode)}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admit_code: admitCode || null }),
+      });
+      redirectSubmitted();
+    } catch (err) {
+      if (submitConfirm) submitConfirm.disabled = false;
+    }
+  }
+
+  if (btnOpenSubmit && submitModal) {
+    btnOpenSubmit.addEventListener('click', () => {
+      updateLegendCounts();
+      submitModal.classList.add('open');
+    });
+  }
+  if (submitCancel && submitModal) {
+    submitCancel.addEventListener('click', () => submitModal.classList.remove('open'));
+  }
+  if (submitConfirm) {
+    submitConfirm.addEventListener('click', finalizeSubmission);
+  }
+
+  // Authoritative second countdown + periodic server UTC heartbeat
+  let tickCount = 0;
+  setInterval(async () => {
+    if (isFinalized) return;
+    const activeCard = cards[currentIdx];
+    if (activeCard) {
+      activeCard.dataset.timeSpent = String(Number(activeCard.dataset.timeSpent || 0) + 1);
+    }
+    remainingSeconds = Math.max(0, remainingSeconds - 1);
+    renderTimer();
+
+    if (remainingSeconds <= 0) {
+      await finalizeSubmission();
+      return;
+    }
+
+    tickCount += 1;
+    if (tickCount % 20 === 0) {
+      try {
+        const hb = await fetch(`/api/cbt/sessions/${encodeURIComponent(sessionCode)}/heartbeat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ admit_code: admitCode || null }),
+        });
+        if (hb.ok) {
+          const data = await hb.json();
+          if (data.expired) {
+            redirectSubmitted();
+            return;
+          }
+          if (typeof data.remaining_seconds === 'number') {
+            remainingSeconds = data.remaining_seconds;
+            renderTimer();
+          }
+        }
+      } catch (err) {
+        // Ignore transient disconnect on heartbeat; next sync recovers cleanly
+      }
+    }
+  }, 1000);
+}
+
 

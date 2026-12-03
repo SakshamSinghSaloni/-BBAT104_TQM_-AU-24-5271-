@@ -404,6 +404,12 @@ class Participant(Base):
         nullable=False,
         index=True,
     )
+    user_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     student_name: Mapped[str] = mapped_column(String(200), nullable=False)
     student_identifier: Mapped[str] = mapped_column(String(100), nullable=False)
     joined_at: Mapped[str] = mapped_column(
@@ -412,6 +418,14 @@ class Participant(Base):
         default=lambda: datetime.now(timezone.utc).isoformat(),
     )
     game_state_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default=None)
+    server_deadline_utc: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, default=None)
+    last_heartbeat_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, default=None)
+    attempt_status: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default="active",
+        server_default="active",
+    )
 
     @property
     def game_state(self) -> Optional[dict]:
@@ -430,8 +444,15 @@ class Participant(Base):
             self.game_state_json = None
 
     session: Mapped[Session] = relationship("Session", back_populates="participants")
+    user: Mapped[Optional[User]] = relationship("User")
     submissions: Mapped[List[Submission]] = relationship(
         "Submission",
+        back_populates="participant",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    cbt_responses: Mapped[List[CBTResponse]] = relationship(
+        "CBTResponse",
         back_populates="participant",
         cascade="all, delete-orphan",
         passive_deletes=True,
@@ -463,7 +484,7 @@ class Submission(Base):
     )
     answer_text: Mapped[str] = mapped_column(Text, nullable=False)
     is_correct: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # 1 = correct, 0 = incorrect
-    points_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    points_awarded: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     submitted_at: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -667,4 +688,51 @@ class CBTRegistration(Base):
     session: Mapped[Session] = relationship("Session", back_populates="cbt_registrations")
     user: Mapped[User] = relationship("User")
     institution: Mapped[Institution] = relationship("Institution")
+
+
+class CBTResponse(Base):
+    """
+    Live working draft response buffer for Real CBT Exam Runner (NTA 5-state palette & autosave).
+    Isolated from immutable finalized Submission rows; enforces Q06 UNIQUE(participant_id, question_id).
+    """
+    __tablename__ = "cbt_responses"
+    __table_args__ = (
+        UniqueConstraint("participant_id", "question_id", name="uq_cbt_participant_question"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    participant_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("participants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    question_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("questions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    selected_answer: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default=None)
+    palette_state: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default="not_visited",
+        server_default="not_visited",
+    )
+    time_spent_sec: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    updated_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    participant: Mapped[Participant] = relationship("Participant", back_populates="cbt_responses")
+    question: Mapped[Question] = relationship("Question")
+
 

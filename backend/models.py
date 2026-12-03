@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 import re
-from typing import Any, List, Literal, Optional
+from typing import Any, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
@@ -559,7 +559,7 @@ class SubmissionDetailResponse(BaseModel):
     submitted_answer: str
     correct_answer: str
     is_correct: bool
-    points_awarded: int
+    points_awarded: Union[int, float]
     max_points: int
 
 
@@ -568,7 +568,7 @@ class StudentQuizResult(BaseModel):
     participant_id: int
     student_name: str
     student_identifier: str
-    total_score: int
+    total_score: Union[int, float]
     max_score: int
     percentage: float
     details: List[SubmissionDetailResponse]
@@ -765,6 +765,64 @@ class CBTCheckinRequest(BaseModel):
         if not cleaned:
             raise ValueError("Admit code cannot be empty.")
         return cleaned
+
+
+# ==========================================
+# REAL CBT EXAM RUNNER & AUTOSAVE (Phase 5)
+# ==========================================
+
+AttemptStatus = Literal["active", "submitted", "expired_auto_submitted", "force_submitted"]
+CBTPaletteState = Literal[
+    "not_visited",
+    "not_answered",
+    "answered",
+    "marked_review",
+    "answered_marked_review",
+]
+
+
+class CBTAttemptStartRequest(BaseModel):
+    """Optional Admit Code payload to initialize or resume a CBT candidate attempt."""
+    admit_code: Optional[str] = Field(None, min_length=4, max_length=40)
+
+    @field_validator("admit_code")
+    @classmethod
+    def normalize_optional_admit(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned if cleaned else None
+
+
+class CBTResponseUpsertRequest(BaseModel):
+    """Q06-safe live autosave UPSERT payload for one question in the NTA 5-state runner."""
+    question_id: int = Field(..., ge=1)
+    selected_answer: Optional[str] = Field(None, max_length=2000)
+    palette_state: CBTPaletteState = Field(default="not_answered")
+    time_spent_sec: int = Field(default=0, ge=0, le=36000)
+    admit_code: Optional[str] = Field(None, min_length=4, max_length=40)
+
+    @field_validator("admit_code")
+    @classmethod
+    def normalize_admit_opt(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned if cleaned else None
+
+
+class CBTSubmitAttemptRequest(BaseModel):
+    """Explicit final submission trigger for a CBT candidate."""
+    admit_code: Optional[str] = Field(None, min_length=4, max_length=40)
+
+    @field_validator("admit_code")
+    @classmethod
+    def normalize_submit_admit(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned if cleaned else None
+
 
 
 

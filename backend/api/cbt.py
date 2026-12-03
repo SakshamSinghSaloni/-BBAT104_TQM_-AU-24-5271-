@@ -5,7 +5,7 @@ REST API endpoints for Real CBT Scheduling, Q06 Candidate CSV Import, Admit Card
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Body, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -13,13 +13,18 @@ from backend.middleware.auth import (
     TenantContext,
     get_tenant_context_optional,
     require_roles,
+    resolve_admit_code_from_request,
+    set_cbt_session_cookie,
 )
 from backend.models import (
+    CBTAttemptStartRequest,
     CBTCSVImportRequest,
     CBTCheckinRequest,
     CBTOpenRegisterRequest,
     CBTRegistrationReviewRequest,
+    CBTResponseUpsertRequest,
     CBTScheduleCreate,
+    CBTSubmitAttemptRequest,
 )
 from backend.services.cbt_service import CBTService
 
@@ -203,10 +208,133 @@ def get_admit_card_json(admit_code: str, db: Session = Depends(get_db)):
 def checkin_cbt_candidate(
     session_code: str,
     payload: CBTCheckinRequest,
+    response: Response,
     ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
     """Verify candidate Admit Code, roster authorization, and server UTC time window."""
-    return CBTService(db).verify_candidate_checkin(
+    result = CBTService(db).verify_candidate_checkin(
         session_code, payload, current_user=ctx.user if ctx else None
     )
+    set_cbt_session_cookie(
+        response, result["session_code"], result["admit_code"], result["registration_id"]
+    )
+    return result
+
+
+@router.post("/api/cbt/sessions/{session_code}/start", response_model=Dict[str, Any])
+def start_or_resume_cbt_exam(
+    session_code: str,
+    request: Request,
+    response: Response,
+    payload: Optional[CBTAttemptStartRequest] = Body(default=None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Initialize a candidate's CBT Participant timer or seamlessly resume an active attempt."""
+    admit_code = resolve_admit_code_from_request(
+        request,
+        session_code=session_code,
+        explicit_admit_code=payload.admit_code if payload else None,
+    )
+    state = CBTService(db).start_or_resume_cbt_attempt(
+        session_code, admit_code=admit_code, current_user=ctx.user if ctx else None
+    )
+    if state.get("admit_code") and state.get("registration_id"):
+        set_cbt_session_cookie(
+            response, state["session_code"], state["admit_code"], state["registration_id"]
+        )
+    return state
+
+
+@router.get("/api/cbt/sessions/{session_code}/state", response_model=Dict[str, Any])
+def get_cbt_exam_state(
+    session_code: str,
+    request: Request,
+    admit_code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Restore candidate questions, deterministic options, 5-state palette, and remaining server seconds."""
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=session_code, explicit_admit_code=admit_code
+    )
+    return CBTService(db).start_or_resume_cbt_attempt(
+        session_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+    )
+
+
+@router.put("/api/cbt/sessions/{session_code}/response", response_model=Dict[str, Any])
+def autosave_cbt_response(
+    session_code: str,
+    payload: CBTResponseUpsertRequest,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Q06-safe autosave UPSERT for one CBT question response and palette state."""
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=session_code, explicit_admit_code=payload.admit_code
+    )
+    return CBTService(db).upsert_cbt_response(
+        session_code,
+        payload,
+        admit_code=resolved_admit,
+        current_user=ctx.user if ctx else None,
+    )
+
+
+@router.post("/api/cbt/sessions/{session_code}/heartbeat", response_model=Dict[str, Any])
+def cbt_exam_heartbeat(
+    session_code: str,
+    request: Request,
+    payload: Optional[CBTAttemptStartRequest] = Body(default=None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Sync candidate countdown timer with authoritative UTC clock and trigger deadline auto-submit."""
+    resolved_admit = resolve_admit_code_from_request(
+        request,
+        session_code=session_code,
+        explicit_admit_code=payload.admit_code if payload else None,
+    )
+    return CBTService(db).heartbeat_cbt_attempt(
+        session_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+    )
+
+
+@router.post("/api/cbt/sessions/{session_code}/submit", response_model=Dict[str, Any])
+def submit_cbt_exam(
+    session_code: str,
+    request: Request,
+    payload: Optional[CBTSubmitAttemptRequest] = Body(default=None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Finalize candidate CBT exam idempotently and return concealed confirmation receipt."""
+    resolved_admit = resolve_admit_code_from_request(
+        request,
+        session_code=session_code,
+        explicit_admit_code=payload.admit_code if payload else None,
+    )
+    return CBTService(db).submit_cbt_attempt(
+        session_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+    )
+
+
+@router.get("/api/cbt/sessions/{session_code}/receipt", response_model=Dict[str, Any])
+def get_cbt_exam_receipt(
+    session_code: str,
+    request: Request,
+    admit_code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Retrieve post-submission confirmation receipt (withholding marks until Exam Controller publishes)."""
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=session_code, explicit_admit_code=admit_code
+    )
+    return CBTService(db).get_cbt_submission_receipt(
+        session_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+    )
+

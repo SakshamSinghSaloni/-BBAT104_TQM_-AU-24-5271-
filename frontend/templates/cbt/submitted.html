@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}CBT Submission Confirmed — {{ receipt.session_code }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 640px; margin: 2.5rem auto;">
+  <div class="card" style="border-top: 4px solid #16a34a; padding: 2rem;">
+    <div style="text-align: center; margin-bottom: 1.5rem;">
+      <span class="badge badge-active">CBT Submission Receipt</span>
+      <h1 style="font-size: 1.6rem; font-weight: 700; margin-top: 0.6rem;">Exam Attempt Recorded</h1>
+      <p style="color: var(--text-muted); font-size: 0.92rem; margin-top: 0.35rem;">
+        {{ receipt.message }}
+      </p>
+    </div>
+
+    <div class="table-responsive" style="margin-bottom: 1.25rem;">
+      <table class="table">
+        <tbody>
+          <tr>
+            <th>Exam Title</th>
+            <td><strong>{{ receipt.quiz_title }}</strong> (<code>{{ receipt.session_code }}</code>)</td>
+          </tr>
+          <tr>
+            <th>Candidate Name</th>
+            <td>{{ receipt.candidate_name }}</td>
+          </tr>
+          <tr>
+            <th>Roll Number / Admit Code</th>
+            <td><code>{{ receipt.roll_number }}</code> &bull; <code>{{ receipt.admit_code }}</code></td>
+          </tr>
+          <tr>
+            <th>Attempt Status</th>
+            <td>
+              <span class="badge badge-secondary">{{ receipt.attempt_status }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th>Submitted Timestamp (UTC)</th>
+            <td><code>{{ receipt.submitted_at }}</code></td>
+          </tr>
+          <tr>
+            <th>Evaluated Responses</th>
+            <td><strong>{{ receipt.attempted_count }}</strong> of {{ receipt.total_questions }} question(s)</td>
+          </tr>
+          <tr>
+            <th>Marked for Review Only (Unattempted)</th>
+            <td>{{ receipt.marked_review_count }}</td>
+          </tr>
+          <tr>
+            <th>Official Scorecard Status</th>
+            <td>
+              {% if receipt.results_published %}
+                <span class="badge badge-active">Published</span>
+              {% else %}
+                <span class="badge badge-warning">Withheld Pending Exam Controller Verification</span>
+              {% endif %}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+      <a href="/cbt/admit-card/{{ receipt.admit_code }}" class="btn btn-secondary">View Hall Ticket</a>
+      <a href="/cbt/checkin" class="btn btn-primary">CBT Check-In Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

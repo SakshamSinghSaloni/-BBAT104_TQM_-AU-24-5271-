@@ -7,9 +7,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import List, Optional
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.db_models import CBTExamConfig, CBTRegistration, Quiz, Session as QuizSession
+from backend.db_models import CBTExamConfig, CBTRegistration, CBTResponse, Quiz, Session as QuizSession
 
 
 class CBTRepository:
@@ -164,3 +165,105 @@ class CBTRepository:
         else:
             self.db.flush()
         return reg
+
+    # =========================================================================
+    # Live CBT Draft Responses (NTA 5-State Palette + Q06 Atomic UPSERT)
+    # =========================================================================
+    def get_response(self, participant_id: int, question_id: int) -> Optional[CBTResponse]:
+        stmt = select(CBTResponse).where(
+            CBTResponse.participant_id == participant_id,
+            CBTResponse.question_id == question_id,
+        )
+        return self.db.execute(stmt).scalar_one_or_none()
+
+    def list_responses_by_participant(self, participant_id: int) -> List[CBTResponse]:
+        stmt = (
+            select(CBTResponse)
+            .where(CBTResponse.participant_id == participant_id)
+            .order_by(CBTResponse.id.asc())
+        )
+        return list(self.db.execute(stmt).scalars().all())
+
+    def seed_initial_responses(
+        self, participant_id: int, question_ids: List[int], *, commit: bool = False
+    ) -> List[CBTResponse]:
+        """Idempotently initialize not_visited rows for every question in the exam."""
+        existing = {r.question_id for r in self.list_responses_by_participant(participant_id)}
+        now = datetime.now(timezone.utc).isoformat()
+        created: List[CBTResponse] = []
+        for q_id in question_ids:
+            if q_id not in existing:
+                row = CBTResponse(
+                    participant_id=participant_id,
+                    question_id=q_id,
+                    selected_answer=None,
+                    palette_state="not_visited",
+                    time_spent_sec=0,
+                    updated_at=now,
+                )
+                self.db.add(row)
+                created.append(row)
+        if created:
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
+        return self.list_responses_by_participant(participant_id)
+
+    def upsert_response(
+        self,
+        participant_id: int,
+        question_id: int,
+        *,
+        selected_answer: Optional[str],
+        palette_state: str,
+        time_spent_sec: int,
+        commit: bool = True,
+    ) -> CBTResponse:
+        """Q06-safe UPSERT honoring UNIQUE(participant_id, question_id)."""
+        now = datetime.now(timezone.utc).isoformat()
+        existing = self.get_response(participant_id, question_id)
+        if existing is not None:
+            existing.selected_answer = selected_answer
+            existing.palette_state = palette_state
+            existing.time_spent_sec = max(0, int(time_spent_sec))
+            existing.updated_at = now
+            if commit:
+                self.db.commit()
+                self.db.refresh(existing)
+            else:
+                self.db.flush()
+            return existing
+
+        row = CBTResponse(
+            participant_id=participant_id,
+            question_id=question_id,
+            selected_answer=selected_answer,
+            palette_state=palette_state,
+            time_spent_sec=max(0, int(time_spent_sec)),
+            updated_at=now,
+        )
+        try:
+            self.db.add(row)
+            if commit:
+                self.db.commit()
+                self.db.refresh(row)
+            else:
+                self.db.flush()
+            return row
+        except IntegrityError:
+            self.db.rollback()
+            existing_retry = self.get_response(participant_id, question_id)
+            if existing_retry is None:
+                raise
+            existing_retry.selected_answer = selected_answer
+            existing_retry.palette_state = palette_state
+            existing_retry.time_spent_sec = max(0, int(time_spent_sec))
+            existing_retry.updated_at = now
+            if commit:
+                self.db.commit()
+                self.db.refresh(existing_retry)
+            else:
+                self.db.flush()
+            return existing_retry
+

@@ -16,7 +16,7 @@ from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetail
 from backend.repositories.question_repo import QuestionRepository
 from backend.repositories.quiz_repo import QuizRepository
 from backend.repositories.session_repo import SessionRepository
-from backend.services.grading_service import GradingService
+from backend.services.grading_service import GradingService, clean_score_value
 
 
 def generate_session_code() -> str:
@@ -344,7 +344,7 @@ class SessionService:
         for p in participants:
             p_subs = [s for s in all_submissions if s.participant_id == p.id]
             has_submitted = len(p_subs) > 0
-            p_score = sum(s.points_awarded for s in p_subs)
+            p_score = clean_score_value(sum(s.points_awarded for s in p_subs))
             scores.append(p_score)
             pct = round((p_score / max_score * 100), 1) if max_score > 0 else 0.0
 
@@ -398,7 +398,7 @@ class SessionService:
             "total_submissions": len([p for p in participant_results if p["has_submitted"]]),
             "max_score": max_score,
             "average_score": avg_score,
-            "highest_score": max(scores) if scores else 0,
+            "highest_score": clean_score_value(max(scores)) if scores else 0,
             "leaderboard": participant_results,
             "question_stats": question_stats,
         }

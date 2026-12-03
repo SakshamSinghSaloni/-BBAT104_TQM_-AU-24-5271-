@@ -18,6 +18,8 @@ from backend.repositories.institution_repo import InstitutionRepository
 from backend.repositories.user_repo import UserRepository
 
 _serializer = URLSafeTimedSerializer(SECRET_KEY, salt="quiz-web-session")
+_cbt_serializer = URLSafeTimedSerializer(SECRET_KEY, salt="quiz-cbt-candidate-session")
+CBT_COOKIE_NAME = "quizzup_cbt_session"
 _COOKIE_MAX_AGE = ACCESS_TOKEN_EXPIRE_MINUTES * 60  # in seconds
 
 EDUCATOR_ROLES = frozenset({"institution_admin", "instructor", "exam_controller"})
@@ -226,3 +228,64 @@ def require_super_admin(ctx: TenantContext = Depends(get_tenant_context)) -> Ten
             detail="Platform Super Admin privileges required.",
         )
     return ctx
+
+
+def create_cbt_session_token(session_code: str, admit_code: str, registration_id: int) -> str:
+    """Issue signed candidate session token binding verified CBT session_code + admit_code."""
+    return _cbt_serializer.dumps({
+        "session_code": session_code.strip().upper(),
+        "admit_code": admit_code.strip().upper(),
+        "registration_id": registration_id,
+    })
+
+
+def verify_cbt_session_token(token: str) -> Optional[dict]:
+    """Verify and unpack a signed candidate CBT token; returns payload or None."""
+    try:
+        data = _cbt_serializer.loads(token, max_age=86400)
+        if isinstance(data, dict) and data.get("admit_code") and data.get("session_code"):
+            return data
+        return None
+    except (BadSignature, SignatureExpired, Exception):
+        return None
+
+
+def set_cbt_session_cookie(
+    response: Response, session_code: str, admit_code: str, registration_id: int
+) -> None:
+    """Set HTTP-only signed cookie identifying the verified CBT exam candidate."""
+    token = create_cbt_session_token(session_code, admit_code, registration_id)
+    response.set_cookie(
+        key=CBT_COOKIE_NAME,
+        value=token,
+        max_age=86400,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+    )
+
+
+def resolve_admit_code_from_request(
+    request: Request,
+    *,
+    session_code: Optional[str] = None,
+    explicit_admit_code: Optional[str] = None,
+) -> Optional[str]:
+    """Extract normalized CBT admit_code from explicit value, header, query, or signed cookie."""
+    if explicit_admit_code and explicit_admit_code.strip():
+        return explicit_admit_code.strip().upper()
+    header_code = request.headers.get("X-Admit-Code")
+    if header_code and header_code.strip():
+        return header_code.strip().upper()
+    query_code = request.query_params.get("admit_code")
+    if query_code and query_code.strip():
+        return query_code.strip().upper()
+    raw_cookie = request.cookies.get(CBT_COOKIE_NAME)
+    if raw_cookie:
+        payload = verify_cbt_session_token(raw_cookie)
+        if payload:
+            cookie_session = str(payload.get("session_code", "")).strip().upper()
+            if session_code is None or cookie_session == session_code.strip().upper():
+                return str(payload["admit_code"]).strip().upper()
+    return None
+

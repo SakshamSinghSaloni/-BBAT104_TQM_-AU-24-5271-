@@ -35,6 +35,14 @@
     {% if checkin_result %}
     <div class="card" style="margin-top: 1.25rem; background: #ecfdf5; border: 1px solid #a7f3d0;">
       <strong>Check-In Verified:</strong> Roll <code>{{ checkin_result.roll_number }}</code> &bull; Duration: {{ checkin_result.duration_minutes }} min.
+      {% if checkin_result.negative_marking_ratio and checkin_result.negative_marking_ratio > 0 %}
+      <div style="font-size: 0.85rem; margin-top: 0.35rem; color: #065f46;">
+        Negative Marking: &minus;{{ (checkin_result.negative_marking_ratio * 100)|round(0)|int }}% per incorrect response (0 for unanswered).
+      </div>
+      {% endif %}
+      <a href="/cbt/{{ session_code }}/take?admit_code={{ checkin_result.admit_code }}" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 0.85rem; text-align: center;">
+        Enter CBT Exam Console &rarr;
+      </a>
     </div>
     {% endif %}
   </div>

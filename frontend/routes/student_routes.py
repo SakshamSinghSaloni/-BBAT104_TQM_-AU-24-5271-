@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetailResponse, normalize_quiz_mode
-from backend.services.grading_service import GradingService
+from backend.services.grading_service import GradingService, clean_score_value
 from backend.services.session_service import SessionService
 
 router = APIRouter(tags=["Student Web Pages"])
@@ -92,6 +92,11 @@ def get_take_quiz(
     clean_code = session_code.strip().upper()
 
     session = session_service.get_session_by_code(clean_code)
+    if session.quiz and normalize_quiz_mode(session.quiz.mode) == "cbt":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Real CBT exams must be taken through the verified /cbt/checkin portal.",
+        )
     participant = session_service.session_repo.get_participant_by_id(participant_id)
 
     if not participant or participant.session_id != session.id:
@@ -194,8 +199,16 @@ def get_student_results(
     clean_code = session_code.strip().upper()
 
     session = session_service.get_session_by_code(clean_code)
-    participant = session_service.session_repo.get_participant_by_id(participant_id)
+    if session.quiz and normalize_quiz_mode(session.quiz.mode) == "cbt":
+        from backend.repositories.cbt_repo import CBTRepository
 
+        cfg = CBTRepository(db).get_config_by_session_id(session.id)
+        if not cfg or not cfg.results_published:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Official CBT results and answer keys are withheld until published by the Exam Controller.",
+            )
+    participant = session_service.session_repo.get_participant_by_id(participant_id)
     if not participant or participant.session_id != session.id:
         return RedirectResponse(url="/join", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -203,7 +216,7 @@ def get_student_results(
     questions = session_service.question_repo.list_by_quiz(session.quiz_id)
     q_map = {q["id"]: q for q in questions}
 
-    total_score = 0
+    total_score = 0.0
     max_score = sum(q["points"] for q in questions)
     details: list[SubmissionDetailResponse] = []
 
@@ -219,18 +232,19 @@ def get_student_results(
                     submitted_answer=s.answer_text,
                     correct_answer=q["correct_answer"],
                     is_correct=is_correct,
-                    points_awarded=s.points_awarded,
+                    points_awarded=clean_score_value(s.points_awarded),
                     max_points=q["points"],
                 )
             )
 
+    clean_total = clean_score_value(total_score)
     pct = round((total_score / max_score * 100), 1) if max_score > 0 else 0.0
 
     result = StudentQuizResult(
         participant_id=participant.id,
         student_name=participant.student_name,
         student_identifier=participant.student_identifier,
-        total_score=total_score,
+        total_score=clean_total,
         max_score=max_score,
         percentage=pct,
         details=details,

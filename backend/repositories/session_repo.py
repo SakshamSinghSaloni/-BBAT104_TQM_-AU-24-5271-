@@ -84,17 +84,35 @@ class SessionRepository:
     # =========================================================================
     # Participant Operations
     # =========================================================================
-    def create_participant(self, session_id: int, student_name: str, student_identifier: str) -> Participant:
+    def create_participant(
+        self,
+        session_id: int,
+        student_name: str,
+        student_identifier: str,
+        *,
+        user_id: Optional[int] = None,
+        server_deadline_utc: Optional[str] = None,
+        last_heartbeat_at: Optional[str] = None,
+        attempt_status: str = "active",
+        commit: bool = True,
+    ) -> Participant:
         now = datetime.now(timezone.utc).isoformat()
         participant = Participant(
             session_id=session_id,
+            user_id=user_id,
             student_name=student_name.strip(),
             student_identifier=student_identifier.strip().upper(),
             joined_at=now,
+            server_deadline_utc=server_deadline_utc,
+            last_heartbeat_at=last_heartbeat_at,
+            attempt_status=attempt_status,
         )
         self.db.add(participant)
-        self.db.commit()
-        self.db.refresh(participant)
+        if commit:
+            self.db.commit()
+            self.db.refresh(participant)
+        else:
+            self.db.flush()
         return participant
 
     def get_participant_by_session_and_identifier(
