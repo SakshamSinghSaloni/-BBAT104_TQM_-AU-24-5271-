@@ -218,10 +218,10 @@ flowchart TD
 
 ---
 
-## 8. Planned `v3.0` Specifications: Multi-Institutional SaaS and Real CBT
+## 8. `v3.0` Specifications: Multi-Institutional SaaS and Real CBT
 
-> [!IMPORTANT]
-> **Status — Planned (`v3.0` Roadmap Phases 1–6):** Sections 8.1–8.5 define upcoming commercial SaaS, Solo Tutor, 3-Mode, and Real CBT capabilities documented in [`docs/roadmap-v3.md`](roadmap-v3.md). None of these additions are active in the current `v2.0` runtime.
+> [!NOTE]
+> **Status — Implemented (`v3.0` Roadmap Phases 1–6):** Sections 8.1–8.5 specify the commercial SaaS, Solo Tutor, 3-Mode, Real CBT runner, live Proctoring, and Controller Result Publishing features now implemented across Alembic Migrations `#5`–`#10` and verified by the automated suite.
 
 ### 8.1 Target Three-Mode Architecture & Onboarding Paths
 
@@ -274,17 +274,17 @@ flowchart TD
 
 ### 8.5 Planned Traceability Matrix (`VoS-22` – `VoS-33`)
 
-| Voice ID | Stakeholder | Planned Requirement ID | Target Phase | Status |
+| Voice ID | Stakeholder | Requirement ID | Target Phase | Status |
 | :--- | :--- | :--- | :---: | :---: |
-| **VoS-22** | SH-02 (Learner / Student) | `FR-MODE-01`, `FR-Q4` | Phase 1 | 🗓️ Planned (v3.0) |
-| **VoS-23** | SH-08 / SH-01 | `FR-INST-01`, `FR-INST-02`, `FR-Q5` | Phase 2 | 🗓️ Planned (v3.0) |
-| **VoS-24** | SH-01 / SH-08 | `FR-INST-03`, `FR-INST-04` | Phase 2 | 🗓️ Planned (v3.0) |
-| **VoS-25** | SH-07 (Super Admin) | `FR-SUB-01`, `FR-Q6` | Phase 3 | 🗓️ Planned (v3.0) |
-| **VoS-26** | SH-12 (Billing Ops) | `FR-SUB-02`, `FR-SUB-03`, `FR-Q6` | Phase 3 | 🗓️ Planned (v3.0) |
-| **VoS-27** | SH-09 (Exam Controller) | `FR-CBT-01`, `FR-Q7` | Phase 4 | 🗓️ Planned (v3.0) |
-| **VoS-28** | SH-09 (Exam Controller) | `FR-CBT-02`, `FR-CBT-03` | Phase 4 | 🗓️ Planned (v3.0) |
-| **VoS-29** | SH-11 (CBT Candidate) | `FR-CBT-04`, `NFR-11` | Phase 5 | 🗓️ Planned (v3.0) |
-| **VoS-30** | SH-11 (CBT Candidate) | `FR-CBT-05`, `FR-CBT-06` | Phase 5 | 🗓️ Planned (v3.0) |
-| **VoS-31** | SH-10 (Proctor) | `FR-PROCTOR-01`, `FR-PROCTOR-02` | Phase 6 | 🗓️ Planned (v3.0) |
-| **VoS-32** | SH-09 / SH-11 | `FR-CTRL-01`, `FR-CTRL-02` | Phase 6 | 🗓️ Planned (v3.0) |
-| **VoS-33** | SH-06 (Platform Ops) | `NFR-10`, `NFR-12` | Phase 6 | 🗓️ Planned (v3.0) |
+| **VoS-22** | SH-02 (Learner / Student) | `FR-MODE-01`, `FR-Q4` | Phase 1 | ✅ Implemented (`v3.0`) |
+| **VoS-23** | SH-08 / SH-01 | `FR-INST-01`, `FR-INST-02`, `FR-Q5` | Phase 2 | ✅ Implemented (`v3.0`) |
+| **VoS-24** | SH-01 / SH-08 | `FR-INST-03`, `FR-INST-04` | Phase 2 | ✅ Implemented (`v3.0`) |
+| **VoS-25** | SH-07 (Super Admin) | `FR-SUB-01`, `FR-Q6` | Phase 3 | ✅ Implemented (`v3.0`) |
+| **VoS-26** | SH-12 (Billing Ops) | `FR-SUB-02`, `FR-SUB-03`, `FR-Q6` | Phase 3 | ✅ Implemented (`v3.0`) |
+| **VoS-27** | SH-09 (Exam Controller) | `FR-CBT-01`, `FR-Q7` | Phase 4 | ✅ Implemented (`v3.0`) |
+| **VoS-28** | SH-09 (Exam Controller) | `FR-CBT-02`, `FR-CBT-03` | Phase 4 | ✅ Implemented (`v3.0`) |
+| **VoS-29** | SH-11 (CBT Candidate) | `FR-CBT-04`, `NFR-11` | Phase 5 | ✅ Implemented (`v3.0`) |
+| **VoS-30** | SH-11 (CBT Candidate) | `FR-CBT-05`, `FR-CBT-06` | Phase 5 | ✅ Implemented (`v3.0`) |
+| **VoS-31** | SH-10 (Proctor) | `FR-PROCTOR-01`, `FR-PROCTOR-02` | Phase 6 | ✅ Implemented (`v3.0`) |
+| **VoS-32** | SH-09 / SH-11 | `FR-CTRL-01`, `FR-CTRL-02` | Phase 6 | ✅ Implemented (`v3.0`) |
+| **VoS-33** | SH-06 (Platform Ops) | `NFR-10`, `NFR-12` | Phase 6 | ✅ Implemented (`v3.0`) |

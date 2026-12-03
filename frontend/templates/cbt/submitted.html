@@ -61,8 +61,11 @@
     </div>
 
     <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+      {% if receipt.results_published %}
+      <a href="/cbt/{{ receipt.session_code }}/result?admit_code={{ receipt.admit_code }}" class="btn btn-primary">View Official Scorecard &amp; Answer Key</a>
+      {% endif %}
       <a href="/cbt/admit-card/{{ receipt.admit_code }}" class="btn btn-secondary">View Hall Ticket</a>
-      <a href="/cbt/checkin" class="btn btn-primary">CBT Check-In Home</a>
+      <a href="/cbt/checkin" class="btn btn-secondary">CBT Check-In Home</a>
     </div>
   </div>
 </div>

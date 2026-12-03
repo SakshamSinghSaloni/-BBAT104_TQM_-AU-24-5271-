@@ -17,18 +17,34 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.api import auth, cbt, institutions, questions, quizzes, sessions, super_admin
+from backend.config import validate_production_security
 from backend.database import init_db
+from backend.middleware.rate_limit import app_rate_limiter
 from frontend.routes import web_router
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "frontend" / "static"
 
+STRICT_CSP_HEADER = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none'; "
+    "form-action 'self'"
+)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Ensure database schema is created on startup."""
+    """Enforce production security preconditions and initialize database schema on startup."""
+    validate_production_security()
     init_db()
     yield
 
@@ -49,15 +65,28 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Automated Cache-Control for Static Assets (DEF-009) and Dynamic HTML Documents (DEF-020 Prevention)
+# Automated Rate Limiting (NFR-12), Security / CSP Headers & Cache-Control Middleware (DEF-009, DEF-020)
 @app.middleware("http")
-async def add_cache_control_headers(request: Request, call_next):
-    """
-    Ensure static assets are served with revalidation headers (DEF-009)
-    and dynamic HTML documents are never stored in browser history cache / bfcache (DEF-020),
-    preventing stale authenticated user data from leaking when navigating back after logout.
-    """
+async def security_and_cache_middleware(request: Request, call_next):
+    """Enforce endpoint rate limits, strict CSP headers, and bfcache/static cache controls."""
+    rate_rule = app_rate_limiter.classify_request(request.method, request.url.path)
+    if rate_rule is not None:
+        bucket, limit = rate_rule
+        forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        client_id = forwarded or (request.client.host if request.client else "unknown")
+        if not app_rate_limiter.is_allowed(bucket=bucket, client_id=client_id, limit=limit):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded. Please wait briefly before retrying."},
+                headers={"Retry-After": "60"},
+            )
+
     response = await call_next(request)
+    response.headers["Content-Security-Policy"] = STRICT_CSP_HEADER
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
     if request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     else:

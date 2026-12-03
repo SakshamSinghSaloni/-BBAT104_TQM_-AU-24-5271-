@@ -23,6 +23,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -236,7 +237,7 @@ class Quiz(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(200, collation="NOCASE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     mode: Mapped[str] = mapped_column(String(20), nullable=False, default="class_test")
     institution_id: Mapped[Optional[int]] = mapped_column(
@@ -305,7 +306,7 @@ class Question(Base):
         nullable=False,
         index=True,
     )
-    question_text: Mapped[str] = mapped_column(Text(collation="NOCASE"), nullable=False)
+    question_text: Mapped[str] = mapped_column(Text(), nullable=False)
     question_type: Mapped[str] = mapped_column(String(50), nullable=False, default="mcq")
     options_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     correct_answer: Mapped[str] = mapped_column(String(500), nullable=False)
@@ -385,6 +386,12 @@ class Session(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    proctor_events: Mapped[List[ProctorEvent]] = relationship(
+        "ProctorEvent",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class Participant(Base):
@@ -425,6 +432,12 @@ class Participant(Base):
         nullable=False,
         default="active",
         server_default="active",
+    )
+    time_extension_minutes: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
     )
 
     @property
@@ -734,5 +747,71 @@ class CBTResponse(Base):
 
     participant: Mapped[Participant] = relationship("Participant", back_populates="cbt_responses")
     question: Mapped[Question] = relationship("Question")
+
+
+class ProctorEvent(Base):
+    """
+    Monotonic browser-telemetry and Proctor moderation event stream for active Real CBT sessions.
+    """
+    __tablename__ = "proctor_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    participant_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("participants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    details_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default=None)
+    occurred_at: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(timezone.utc).isoformat(),
+    )
+
+    session: Mapped[Session] = relationship("Session", back_populates="proctor_events")
+    participant: Mapped[Participant] = relationship("Participant")
+
+    @property
+    def details(self) -> Optional[dict]:
+        if self.details_json:
+            try:
+                return json.loads(self.details_json)
+            except Exception:
+                return None
+        return None
+
+
+# Cross-database case-insensitive functional indexes (SQLite + PostgreSQL parity, replacing NOCASE)
+Index(
+    "uq_institution_quiz_title_ci",
+    Quiz.institution_id,
+    func.lower(Quiz.title),
+    unique=True,
+    sqlite_where=text("institution_id IS NOT NULL"),
+    postgresql_where=text("institution_id IS NOT NULL"),
+)
+Index(
+    "uq_unscoped_quiz_title_ci",
+    func.lower(Quiz.title),
+    unique=True,
+    sqlite_where=text("institution_id IS NULL"),
+    postgresql_where=text("institution_id IS NULL"),
+)
+Index(
+    "uq_quiz_question_text_ci",
+    Question.quiz_id,
+    func.lower(Question.question_text),
+    unique=True,
+)
+
 
 

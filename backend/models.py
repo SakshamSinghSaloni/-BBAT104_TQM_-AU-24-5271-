@@ -824,5 +824,85 @@ class CBTSubmitAttemptRequest(BaseModel):
         return cleaned if cleaned else None
 
 
+# ==========================================
+# PROCTOR TELEMETRY & RESULT PUBLISH (Phase 6)
+# ==========================================
+
+TelemetryClientEventType = Literal[
+    "tab_blur",
+    "fullscreen_exit",
+    "copy_attempt",
+    "disconnected",
+    "reconnected",
+]
+ProctorEventType = Literal[
+    "tab_blur",
+    "fullscreen_exit",
+    "copy_attempt",
+    "disconnected",
+    "reconnected",
+    "warning_issued",
+    "time_extended",
+    "force_submitted",
+]
+
+
+class ProctorTelemetryRequest(BaseModel):
+    """Browser integrity telemetry payload recorded for active Real CBT attempts."""
+    event_type: TelemetryClientEventType
+    details: Optional[dict] = None
+    admit_code: Optional[str] = Field(None, min_length=4, max_length=40)
+
+    @field_validator("admit_code")
+    @classmethod
+    def normalize_tel_admit(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned if cleaned else None
+
+
+class ProctorWarningRequest(BaseModel):
+    """Proctor warning message pushed cleanly to a live CBT candidate."""
+    message: str = Field(..., min_length=2, max_length=500)
+
+    @field_validator("message")
+    @classmethod
+    def strip_msg(cls, v: str) -> str:
+        cleaned = " ".join(v.split())
+        if len(cleaned) < 2:
+            raise ValueError("Warning message cannot be empty.")
+        return cleaned
+
+
+class ProctorExtendTimeRequest(BaseModel):
+    """Audited Proctor individual time extension payload."""
+    extra_minutes: int = Field(..., ge=1, le=120)
+    reason: str = Field(..., min_length=4, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, v: str) -> str:
+        cleaned = " ".join(v.split())
+        if len(cleaned) < 4:
+            raise ValueError("Audit reason must be at least 4 characters.")
+        return cleaned
+
+
+class ProctorForceSubmitRequest(BaseModel):
+    """Audited Proctor force-submit or disqualification payload."""
+    reason: str = Field(..., min_length=4, max_length=500)
+    disqualify: bool = Field(default=False)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_force_reason(cls, v: str) -> str:
+        cleaned = " ".join(v.split())
+        if len(cleaned) < 4:
+            raise ValueError("Audit reason must be at least 4 characters.")
+        return cleaned
+
+
+
 
 

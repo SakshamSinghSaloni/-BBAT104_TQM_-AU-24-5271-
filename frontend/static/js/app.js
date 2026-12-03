@@ -1759,12 +1759,78 @@ function initCBTRunner() {
             remainingSeconds = data.remaining_seconds;
             renderTimer();
           }
+          if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+            const banner = document.getElementById('cbtProctorWarningBanner');
+            const bannerText = document.getElementById('cbtProctorWarningText');
+            if (banner && bannerText) {
+              bannerText.textContent = data.warnings[data.warnings.length - 1];
+              banner.style.display = 'block';
+            }
+          }
         }
       } catch (err) {
         // Ignore transient disconnect on heartbeat; next sync recovers cleanly
       }
     }
   }, 1000);
+
+  // Non-invasive browser integrity telemetry (tab blur, fullscreen exit, copy attempt, network state)
+  function sendTelemetry(eventType, details) {
+    if (isFinalized) return;
+    try {
+      fetch(`/api/cbt/sessions/${encodeURIComponent(sessionCode)}/telemetry`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          event_type: eventType,
+          details: details || null,
+          admit_code: admitCode || null,
+        }),
+      }).catch(() => {});
+    } catch (e) {
+      // Never block active exam flow
+    }
+  }
+
+  let hasEnteredFullscreen = false;
+  const fsBtn = document.getElementById('cbtBtnFullscreen');
+  if (fsBtn && root.requestFullscreen) {
+    fsBtn.addEventListener('click', () => {
+      root.requestFullscreen().then(() => {
+        hasEnteredFullscreen = true;
+      }).catch(() => {});
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      sendTelemetry('tab_blur', { question_index: currentIdx });
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) {
+      hasEnteredFullscreen = true;
+    } else if (hasEnteredFullscreen) {
+      sendTelemetry('fullscreen_exit', { question_index: currentIdx });
+    }
+  });
+
+  root.addEventListener('copy', (ev) => {
+    ev.preventDefault();
+    sendTelemetry('copy_attempt', { action: 'copy' });
+  });
+  root.addEventListener('cut', (ev) => {
+    ev.preventDefault();
+    sendTelemetry('copy_attempt', { action: 'cut' });
+  });
+  root.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    sendTelemetry('copy_attempt', { action: 'contextmenu' });
+  });
+  window.addEventListener('offline', () => sendTelemetry('disconnected', null));
+  window.addEventListener('online', () => sendTelemetry('reconnected', null));
 }
 
 

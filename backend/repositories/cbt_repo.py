@@ -4,13 +4,14 @@ SQLAlchemy 2.0 Data Access Repository for Real CBT Exam Configs & Candidate Regi
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.db_models import CBTExamConfig, CBTRegistration, CBTResponse, Quiz, Session as QuizSession
+from backend.db_models import CBTExamConfig, CBTRegistration, CBTResponse, ProctorEvent, Quiz, Session as QuizSession
 
 
 class CBTRepository:
@@ -266,4 +267,50 @@ class CBTRepository:
             else:
                 self.db.flush()
             return existing_retry
+
+    # =========================================================================
+    # Live Browser-Telemetry & Proctor Moderation Events (Phase 6)
+    # =========================================================================
+    def create_proctor_event(
+        self,
+        *,
+        session_id: int,
+        participant_id: int,
+        event_type: str,
+        details: Optional[Dict[str, Any]] = None,
+        occurred_at: Optional[str] = None,
+        commit: bool = True,
+    ) -> ProctorEvent:
+        now = occurred_at or datetime.now(timezone.utc).isoformat()
+        ev = ProctorEvent(
+            session_id=session_id,
+            participant_id=participant_id,
+            event_type=event_type.strip().lower(),
+            details_json=json.dumps(details) if details is not None else None,
+            occurred_at=now,
+        )
+        self.db.add(ev)
+        if commit:
+            self.db.commit()
+            self.db.refresh(ev)
+        else:
+            self.db.flush()
+        return ev
+
+    def list_proctor_events_by_session(self, session_id: int) -> List[ProctorEvent]:
+        stmt = (
+            select(ProctorEvent)
+            .where(ProctorEvent.session_id == session_id)
+            .order_by(ProctorEvent.id.desc())
+        )
+        return list(self.db.execute(stmt).scalars().all())
+
+    def list_proctor_events_by_participant(self, participant_id: int) -> List[ProctorEvent]:
+        stmt = (
+            select(ProctorEvent)
+            .where(ProctorEvent.participant_id == participant_id)
+            .order_by(ProctorEvent.id.asc())
+        )
+        return list(self.db.execute(stmt).scalars().all())
+
 

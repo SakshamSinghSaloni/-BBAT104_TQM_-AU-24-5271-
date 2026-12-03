@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -25,6 +25,9 @@ from backend.models import (
     CBTOpenRegisterRequest,
     CBTRegistrationReviewRequest,
     CBTScheduleCreate,
+    ProctorExtendTimeRequest,
+    ProctorForceSubmitRequest,
+    ProctorWarningRequest,
 )
 from backend.services.cbt_service import CBTService
 from backend.services.quiz_service import QuizService
@@ -36,12 +39,20 @@ TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 CONTROLLER_ROLES = frozenset({"exam_controller", "institution_admin"})
+PROCTOR_ROLES = frozenset({"proctor", "exam_controller", "institution_admin"})
 
 
 def _require_controller_ctx(ctx: Optional[TenantContext]):
     if ctx is None:
         return RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
     assert_active_role(ctx, CONTROLLER_ROLES)
+    return None
+
+
+def _require_proctor_ctx(ctx: Optional[TenantContext]):
+    if ctx is None:
+        return RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+    assert_active_role(ctx, PROCTOR_ROLES)
     return None
 
 
@@ -162,6 +173,7 @@ def controller_cbt_session_detail(
     cbt_service = CBTService(db)
     session, cfg, quiz = cbt_service._get_cbt_session_and_config(session_id, ctx)
     regs = cbt_service.cbt_repo.list_registrations_by_session(session.id)
+    analytics = cbt_service.get_controller_analytics_and_gradebook(ctx, session.id)
     return templates.TemplateResponse(
         request=request,
         name="controller/session_detail.html",
@@ -173,6 +185,7 @@ def controller_cbt_session_detail(
             "config": cfg,
             "quiz": quiz,
             "registrations": regs,
+            "analytics": analytics,
             "csv_content": "",
             "preview_result": None,
         },
@@ -229,6 +242,7 @@ async def controller_import_roster_form(
         status_code = exc.status_code
 
     regs = cbt_service.cbt_repo.list_registrations_by_session(session.id)
+    analytics = cbt_service.get_controller_analytics_and_gradebook(ctx, session.id)
     return templates.TemplateResponse(
         request=request,
         name="controller/session_detail.html",
@@ -240,6 +254,7 @@ async def controller_import_roster_form(
             "config": cfg,
             "quiz": quiz,
             "registrations": regs,
+            "analytics": analytics,
             "csv_content": effective_csv,
             "preview_result": preview_result,
             "flash_message": flash_msg,
@@ -247,6 +262,157 @@ async def controller_import_roster_form(
         },
         status_code=status_code,
     )
+
+
+@router.post("/controller/sessions/{session_id}/publish")
+def controller_publish_results_form(
+    session_id: int,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Exam Controller confirmation action to publish official CBT scores & answer keys."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+    CBTService(db).publish_official_results(ctx, session_id)
+    return RedirectResponse(url=f"/controller/sessions/{session_id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/controller/sessions/{session_id}/export")
+def controller_export_gradesheet(
+    session_id: int,
+    format: str = "csv",
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Download CSV or PDF official CBT grade sheet."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    svc = CBTService(db)
+    fmt = format.strip().lower()
+    if fmt == "pdf":
+        filename, raw_bytes = svc.build_cbt_gradesheet_pdf(ctx, session_id)
+        media = "application/pdf"
+    else:
+        filename, raw_bytes = svc.build_cbt_gradesheet_csv(ctx, session_id)
+        media = "text/csv; charset=utf-8"
+    return Response(
+        content=raw_bytes,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/proctor", response_class=HTMLResponse)
+def get_proctor_directory(
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Proctor directory listing scheduled and active CBT exam rooms for live invigilation."""
+    guard = _require_proctor_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None and ctx.institution_id is not None
+
+    cbt_sessions = CBTService(db).cbt_repo.list_cbt_sessions_by_institution(ctx.institution_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="proctor/index.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "cbt_sessions": cbt_sessions,
+        },
+    )
+
+
+@router.get("/proctor/sessions/{session_id}", response_class=HTMLResponse)
+def get_proctor_session_console(
+    session_id: int,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Live Proctor console showing candidate heartbeats, flagged events, and moderation tools."""
+    guard = _require_proctor_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    data = CBTService(db).get_proctor_console_data(ctx, session_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="proctor/session.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "proctor_data": data,
+        },
+    )
+
+
+@router.post("/proctor/sessions/{session_id}/participants/{participant_id}/warn")
+def post_proctor_warn_form(
+    session_id: int,
+    participant_id: int,
+    message: str = Form(...),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    guard = _require_proctor_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+    payload = ProctorWarningRequest(message=message)
+    CBTService(db).issue_proctor_warning(ctx, session_id, participant_id, payload.message)
+    return RedirectResponse(url=f"/proctor/sessions/{session_id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/proctor/sessions/{session_id}/participants/{participant_id}/extend-time")
+def post_proctor_extend_time_form(
+    session_id: int,
+    participant_id: int,
+    extra_minutes: int = Form(...),
+    reason: str = Form(...),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    guard = _require_proctor_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+    payload = ProctorExtendTimeRequest(extra_minutes=extra_minutes, reason=reason)
+    CBTService(db).extend_candidate_time(
+        ctx, session_id, participant_id, payload.extra_minutes, payload.reason
+    )
+    return RedirectResponse(url=f"/proctor/sessions/{session_id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/proctor/sessions/{session_id}/participants/{participant_id}/force-submit")
+def post_proctor_force_submit_form(
+    session_id: int,
+    participant_id: int,
+    reason: str = Form(...),
+    disqualify: Optional[str] = Form(None),
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    guard = _require_proctor_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+    payload = ProctorForceSubmitRequest(reason=reason, disqualify=bool(disqualify))
+    CBTService(db).force_submit_candidate(
+        ctx, session_id, participant_id, payload.reason, disqualify=payload.disqualify
+    )
+    return RedirectResponse(url=f"/proctor/sessions/{session_id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/controller/sessions/{session_id}/registrations/{registration_id}/review")
@@ -434,6 +600,34 @@ def get_cbt_submitted_receipt_page(
             "current_user": ctx.user if ctx else None,
             "tenant_ctx": ctx,
             "receipt": receipt,
+        },
+    )
+
+
+@router.get("/cbt/{session_code}/result", response_class=HTMLResponse)
+def get_cbt_published_result_page(
+    session_code: str,
+    request: Request,
+    admit_code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Display official published CBT candidate scorecard once released by the Exam Controller."""
+    clean_code = session_code.strip().upper()
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=clean_code, explicit_admit_code=admit_code
+    )
+    result = CBTService(db).get_candidate_published_result(
+        clean_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="cbt/result.html",
+        context={
+            "request": request,
+            "current_user": ctx.user if ctx else None,
+            "tenant_ctx": ctx,
+            "result": result,
         },
     )
 

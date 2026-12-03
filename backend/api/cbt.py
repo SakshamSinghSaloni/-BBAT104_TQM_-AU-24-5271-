@@ -25,6 +25,10 @@ from backend.models import (
     CBTResponseUpsertRequest,
     CBTScheduleCreate,
     CBTSubmitAttemptRequest,
+    ProctorExtendTimeRequest,
+    ProctorForceSubmitRequest,
+    ProctorTelemetryRequest,
+    ProctorWarningRequest,
 )
 from backend.services.cbt_service import CBTService
 
@@ -337,4 +341,153 @@ def get_cbt_exam_receipt(
     return CBTService(db).get_cbt_submission_receipt(
         session_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
     )
+
+
+@router.post("/api/cbt/sessions/{session_code}/telemetry", response_model=Dict[str, Any])
+def post_cbt_proctor_telemetry(
+    session_code: str,
+    payload: ProctorTelemetryRequest,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Record browser integrity telemetry events (tab blur, fullscreen exit, copy attempt) for active CBT."""
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=session_code, explicit_admit_code=payload.admit_code
+    )
+    return CBTService(db).record_proctor_telemetry(
+        session_code,
+        payload,
+        admit_code=resolved_admit,
+        current_user=ctx.user if ctx else None,
+    )
+
+
+@router.get("/api/cbt/sessions/{session_code}/result", response_model=Dict[str, Any])
+def get_cbt_published_candidate_result(
+    session_code: str,
+    request: Request,
+    admit_code: Optional[str] = None,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Return official published CBT candidate scorecard (blocked 403 until Exam Controller publishes)."""
+    resolved_admit = resolve_admit_code_from_request(
+        request, session_code=session_code, explicit_admit_code=admit_code
+    )
+    return CBTService(db).get_candidate_published_result(
+        session_code, admit_code=resolved_admit, current_user=ctx.user if ctx else None
+    )
+
+
+# =========================================================================
+# Live Proctoring Console & Moderation APIs
+# =========================================================================
+@router.get("/api/proctor/sessions/{session_id}", response_model=Dict[str, Any])
+def get_proctor_console_api(
+    session_id: int,
+    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Live telemetry dashboard data (connection state, heartbeat age, flagged anomalies)."""
+    data = CBTService(db).get_proctor_console_data(ctx, session_id)
+    cfg = data["config"]
+    return {
+        "session_id": data["session_id"],
+        "session_code": data["session_code"],
+        "status": data["status"],
+        "quiz_id": data["quiz_id"],
+        "quiz_title": data["quiz_title"],
+        "results_published": bool(cfg.results_published),
+        "summary": data["summary"],
+        "candidates": data["candidates"],
+        "recent_events": data["recent_events"],
+    }
+
+
+@router.post("/api/proctor/sessions/{session_id}/participants/{participant_id}/warn", response_model=Dict[str, Any])
+def proctor_warn_candidate_api(
+    session_id: int,
+    participant_id: int,
+    payload: ProctorWarningRequest,
+    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Issue a live audited Proctor warning to a CBT candidate."""
+    return CBTService(db).issue_proctor_warning(ctx, session_id, participant_id, payload.message)
+
+
+@router.post("/api/proctor/sessions/{session_id}/participants/{participant_id}/extend-time", response_model=Dict[str, Any])
+def proctor_extend_time_api(
+    session_id: int,
+    participant_id: int,
+    payload: ProctorExtendTimeRequest,
+    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Grant audited individual extra minutes to an active CBT candidate."""
+    return CBTService(db).extend_candidate_time(
+        ctx, session_id, participant_id, payload.extra_minutes, payload.reason
+    )
+
+
+@router.post("/api/proctor/sessions/{session_id}/participants/{participant_id}/force-submit", response_model=Dict[str, Any])
+def proctor_force_submit_api(
+    session_id: int,
+    participant_id: int,
+    payload: ProctorForceSubmitRequest,
+    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Force-submit (and optionally disqualify) a CBT candidate with mandatory audit trail."""
+    return CBTService(db).force_submit_candidate(
+        ctx, session_id, participant_id, payload.reason, disqualify=payload.disqualify
+    )
+
+
+# =========================================================================
+# Exam Controller Analytics, Official Publish & Exports APIs
+# =========================================================================
+@router.get("/api/controller/cbt/sessions/{session_id}/analytics", response_model=Dict[str, Any])
+def get_controller_cbt_analytics_api(
+    session_id: int,
+    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Inspect CBT completion counts, gradebook, anomaly totals, and item difficulty stats."""
+    return CBTService(db).get_controller_analytics_and_gradebook(ctx, session_id)
+
+
+@router.post("/api/controller/cbt/sessions/{session_id}/publish", response_model=Dict[str, Any])
+def publish_cbt_results_api(
+    session_id: int,
+    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Verify & publish official CBT exam results (unlocks candidate scorecards & official exports)."""
+    return CBTService(db).publish_official_results(ctx, session_id)
+
+
+@router.get("/api/controller/cbt/sessions/{session_id}/export")
+def export_cbt_gradesheet_api(
+    session_id: int,
+    format: str = "csv",
+    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Download official CBT grade sheet as CSV or printable PDF."""
+    fmt = format.strip().lower()
+    svc = CBTService(db)
+    if fmt == "pdf":
+        filename, raw_bytes = svc.build_cbt_gradesheet_pdf(ctx, session_id)
+        media = "application/pdf"
+    else:
+        filename, raw_bytes = svc.build_cbt_gradesheet_csv(ctx, session_id)
+        media = "text/csv; charset=utf-8"
+    return Response(
+        content=raw_bytes,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
 

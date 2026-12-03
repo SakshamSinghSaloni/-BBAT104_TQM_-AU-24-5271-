@@ -29,9 +29,9 @@ $$\text{RPN} = \text{Severity } (S) \times \text{Occurrence } (O) \times \text{D
 
 ---
 
-## 2. Comprehensive FMEA Matrix (10 Failure Modes)
+## 2. Comprehensive FMEA Matrix (14 Failure Modes)
 
-The following table evaluates the **10 critical failure modes** across quiz authoring, assessment delivery, Learning Mode powerups, multi-instructor isolation, and session lifecycle security **before mitigation (Baseline)** and **after implementing the 4-Tier Anti-Duplicate & Hardening Architecture (Post-Mitigation)**:
+The following table evaluates **14 critical failure modes** across quiz authoring, assessment delivery, Learning Mode powerups, multi-tenant SaaS isolation, commercial quotas, and Real CBT proctoring **before mitigation (Baseline)** and **after implementing the Multi-Tier Anti-Duplicate & Hardening Architecture (Post-Mitigation)**:
 
 | ID | Process Function | Potential Failure Mode | Potential Effect of Failure | Potential Cause of Failure | Pre $S$ | Pre $O$ | Pre $D$ | **Pre RPN** | Implemented Quality Controls (4-Tier Defense) | Post $S$ | Post $O$ | Post $D$ | **Post RPN** | **$\Delta$ RPN Reduction** |
 | :---: | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -45,6 +45,10 @@ The following table evaluates the **10 critical failure modes** across quiz auth
 | **FM-08** | System Admin | Accidental Deletion of Live Quiz / Questions | Total loss of active session data and completed student submissions. | Accidental single-click on delete button without warning. | 9 | 6 | 5 | **270** | **Tier 4 (Poka-Yoke):** Confirmation modal (`data-confirm`) requires secondary confirmation; SQL cascades prevent orphans. | 3 | 1 | 2 | **6** | **$-97.8\%$** |
 | **FM-09** | Multi-Tenancy & Auth Cache | Cross-Instructor Quiz Leak, Stat Drift, or Logout bfcache Leak | Wrong instructor edits/deletes peer quizzes (`DEF-011`); stats diverge (`DEF-012`); Back button shows prior user (`DEF-020`). | Global unbounded queries; fragmented stats logic; missing `Cache-Control: no-store`. | 8 | 7 | 6 | **336** | **Tenant & Cache Guards:** `Quiz.creator_id` FK & `403` ownership checks; `get_instructor_stats()` SSOT; HTTP `no-store` anti-bfcache middleware; CSP Level 3 JS. | 3 | 1 | 1 | **3** | **$-99.1\%$** |
 | **FM-10** | Session Lifecycle & Learning Engine | Late Submission After Close or Learning Mode Score Inflation | Students submit after deadline (`DEF-016`); duplicate powerup/retry spam breaks `uq_participant_question` (`DEF-019`). | Missing `status == 'active'` gate; uncapped retries or draw-with-replacement drops. | 8 | 6 | 6 | **288** | **State & USL Guards:** Server `session.status != 'active'` rejection + `/join?ended=` eviction; `MAX_POWERUPS = 3` cap; draw-without-replacement; 3-Q cooldown; in-place SQL `UPDATE`. | 3 | 1 | 1 | **3** | **$-99.0\%$** |
+| **FM-11** | SaaS Multi-Tenancy & Invites | Cross-Organization Data Access & Duplicate Institute / Invite Rows | Staff views peer org exams; duplicate institute records split rosters; resend invite inserts dup rows. | Global `quizzes.title` index; unbounded invite inserts; unvalidated org switcher. | 8 | 7 | 6 | **336** | **Q06 SaaS Isolation:** Canonical `institutions` deduplication (excluding consumer domains), `UNIQUE(institution_id, email)` token rotation, `UNIQUE(institution_id, title)` via `func.lower()`, HMAC-bound workspace switcher & RBAC (`403`). | 3 | 1 | 1 | **3** | **$-99.1\%$** |
+| **FM-12** | CBT Roster & Exam Paper Integrity | Paper Tampering Mid-Exam or Duplicate CSV Candidate Imports | Scheduled CBT questions change between examinees; duplicate roll numbers corrupt hall tickets. | Missing lock check on `QuestionService`/`QuizService`; direct CSV commit without pre-validation. | 9 | 6 | 6 | **324** | **Paper Lock & CSV Q06:** Automatic `paper_locked=True` rejecting edits (`409`); pre-commit CSV dry-run validator + composite `uq_cbt_session_user` / `uq_cbt_session_roll` + unique Admit Codes. | 3 | 1 | 1 | **3** | **$-99.1\%$** |
+| **FM-13** | CBT Runner Timer, Resume & Results | Client Clock Spoofing, Disconnect Answer Loss, or Premature Score Leak | Candidate gets extra time on reload; lost drafts on reconnect; answer keys leak before verification. | Client-only JS timer; missing draft buffer; auto-redirecting CBT to instant scorecard. | 9 | 7 | 7 | **441** | **UTC Timer & Delayed Release:** Server `min(server_deadline_utc, scheduled_end_utc)` + `5s` grace cutoff; `cbt_responses` Q06 `UPSERT` (`uq_cbt_participant_question`); concealed submission receipt until `results_published=True` (`403` prior). | 3 | 1 | 1 | **3** | **$-99.3\%$** |
+| **FM-14** | Billing Webhooks, Proctoring & DB Portability | Webhook Replay Plan Escalation or PostgreSQL `NOCASE` Migration Failure | Payment replay re-triggers billing; unverified tenant runs CBT; PostgreSQL rejects SQLite `NOCASE`. | Missing webhook idempotency key; two-key KYB gap; SQLite-specific column collation. | 8 | 6 | 7 | **336** | **Two-Key & PG Parity:** Unique `audit_logs.idempotency_key`; KYB + `allow_cbt_mode` two-key gate; rate limiting (`429`); strict CSP + `SECRET_KEY` startup guard; dialect-safe `func.lower()` indexes. | 3 | 1 | 1 | **3** | **$-99.1\%$** |
 
 ---
 
@@ -53,21 +57,21 @@ The following table evaluates the **10 critical failure modes** across quiz auth
 ### 3.1 RPN Summary Comparison
 
 ```
-Baseline Total RPN (10 Failure Modes):  3,250
-Post-Mitigation Total RPN:                 33
+Baseline Total RPN (14 Failure Modes):  4,687
+Post-Mitigation Total RPN:                 45
 =====================================================
-Overall Risk Reduction:                 98.98%
-Average Pre-RPN:                        325.0
-Average Post-RPN:                         3.3
+Overall Risk Reduction:                 99.04%
+Average Pre-RPN:                        334.8
+Average Post-RPN:                         3.2
 ```
 
 ```mermaid
 xychart-beta
     title "Failure Mode Risk Priority Number (RPN) Comparison"
-    x-axis ["FM-01", "FM-02", "FM-03", "FM-04", "FM-05", "FM-06", "FM-07", "FM-08", "FM-09", "FM-10"]
+    x-axis ["FM-01", "FM-02", "FM-03", "FM-04", "FM-05", "FM-06", "FM-07", "FM-08", "FM-09", "FM-10", "FM-11", "FM-12", "FM-13", "FM-14"]
     y-axis "Risk Priority Number (RPN)" 0 --> 550
-    bar [252, 216, 320, 336, 336, 504, 392, 270, 336, 288]
-    bar [3, 3, 4, 4, 3, 2, 2, 6, 3, 3]
+    bar [252, 216, 320, 336, 336, 504, 392, 270, 336, 288, 336, 324, 441, 336]
+    bar [3, 3, 4, 4, 3, 2, 2, 6, 3, 3, 3, 3, 3, 3]
 ```
 
 ### 3.2 Key Quality Engineering Findings

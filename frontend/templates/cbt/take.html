@@ -32,8 +32,13 @@
         <span class="cbt-timer-label">Server Time Remaining</span>
         <span class="cbt-timer-clock" id="cbtTimerDisplay">--:--:--</span>
         <span class="cbt-save-status" id="cbtSaveStatus">Synced with server</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="cbtBtnFullscreen" style="font-size:0.74rem; padding:0.2rem 0.45rem;">Fullscreen Mode</button>
       </div>
     </div>
+  </div>
+
+  <div class="alert alert-danger" id="cbtProctorWarningBanner" style="display: none; margin-bottom: 1rem;" role="alert">
+    <strong>Proctor Notice:</strong> <span id="cbtProctorWarningText"></span>
   </div>
 
   <!-- 2-Column NTA CBT Workspace -->

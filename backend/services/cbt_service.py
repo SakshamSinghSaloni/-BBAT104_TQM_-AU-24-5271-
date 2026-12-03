@@ -21,6 +21,7 @@ from backend.models import (
     CBTOpenRegisterRequest,
     CBTResponseUpsertRequest,
     CBTScheduleCreate,
+    ProctorTelemetryRequest,
     normalize_quiz_mode,
     parse_utc_iso_string,
 )
@@ -33,13 +34,15 @@ from backend.repositories.subscription_repo import SubscriptionRepository
 from backend.repositories.user_repo import UserRepository
 from backend.services.auth_service import hash_password, verify_password
 from backend.services.game_service import get_shuffled_options
-from backend.services.grading_service import CBT_EVALUATED_STATES, GradingService
+from backend.services.grading_service import CBT_EVALUATED_STATES, GradingService, clean_score_value
 from backend.services.quiz_service import QuizService
 from backend.services.quota_service import PlanQuotaService
 from backend.services.session_service import generate_session_code
+from backend.utils.pdf_export import generate_gradesheet_pdf
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 CBT_WRITE_GRACE_SECONDS = 5
+_ANOMALY_EVENT_TYPES = frozenset({"tab_blur", "fullscreen_exit", "copy_attempt", "disconnected"})
 
 
 def _generate_admit_code(session_code: str) -> str:
@@ -79,7 +82,11 @@ class CBTService:
         )
 
     def _get_cbt_session_and_config(
-        self, session_id: int, ctx: Optional[TenantContext] = None
+        self,
+        session_id: int,
+        ctx: Optional[TenantContext] = None,
+        *,
+        allow_proctor: bool = False,
     ) -> Tuple[QuizSession, CBTExamConfig, Dict[str, Any]]:
         session = self.session_repo.get_session_by_id(session_id)
         if not session:
@@ -94,7 +101,24 @@ class CBTService:
         if not quiz:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent quiz not found.")
         if ctx is not None:
-            QuizService.assert_quiz_access(quiz, ctx)
+            if allow_proctor:
+                if not ctx.is_active_member:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Active institution membership is required.",
+                    )
+                if ctx.role not in ("institution_admin", "exam_controller", "proctor"):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"Role '{ctx.role}' is not permitted to access Proctor controls.",
+                    )
+                if quiz.get("institution_id") != ctx.institution_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Access denied: this CBT session belongs to another institution.",
+                    )
+            else:
+                QuizService.assert_quiz_access(quiz, ctx)
         return session, cfg, quiz
 
     # =========================================================================
@@ -657,7 +681,8 @@ class CBTService:
         now_utc: Optional[datetime] = None,
     ) -> Tuple[datetime, datetime, int]:
         current_time = now_utc or datetime.now(timezone.utc)
-        end_dt = parse_utc_iso_string(cfg.scheduled_end_utc)
+        ext_min = int(getattr(participant, "time_extension_minutes", 0) or 0)
+        end_dt = parse_utc_iso_string(cfg.scheduled_end_utc) + timedelta(minutes=ext_min)
         p_deadline = (
             parse_utc_iso_string(participant.server_deadline_utc)
             if participant.server_deadline_utc
@@ -1127,11 +1152,20 @@ class CBTService:
             participant.last_heartbeat_at = current_time.isoformat()
             self.db.commit()
 
+        events = self.cbt_repo.list_proctor_events_by_participant(participant.id)
+        warnings = [
+            ev.details["message"]
+            for ev in events
+            if ev.event_type == "warning_issued" and ev.details and ev.details.get("message")
+        ]
+
         return {
             "attempt_status": participant.attempt_status,
             "remaining_seconds": remaining_seconds if participant.attempt_status == "active" else 0,
             "server_now_utc": current_time.isoformat(),
             "server_deadline_utc": effective_deadline.isoformat(),
+            "time_extension_minutes": int(getattr(participant, "time_extension_minutes", 0) or 0),
+            "warnings": warnings,
             "expired": participant.attempt_status != "active",
         }
 
@@ -1217,4 +1251,660 @@ class CBTService:
         return self._format_receipt(
             session, cfg, reg, participant, responses, len(questions), already_submitted=True
         )
+
+    # =========================================================================
+    # Phase 6: Live Browser Proctoring, Moderation & Controller Publishing
+    # =========================================================================
+    def record_proctor_telemetry(
+        self,
+        session_code: str,
+        payload: ProctorTelemetryRequest,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Log non-invasive browser integrity telemetry for an active Real CBT attempt."""
+        effective_admit = payload.admit_code or admit_code
+        session, _cfg, reg = self._resolve_candidate_session_and_reg(
+            session_code, admit_code=effective_admit, current_user=current_user
+        )
+        participant = self.session_repo.get_participant_by_session_and_identifier(
+            session.id, reg.roll_number
+        )
+        if participant is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="CBT attempt has not been started yet.",
+            )
+        if participant.attempt_status != "active":
+            return {"recorded": False, "reason": f"Attempt already {participant.attempt_status}"}
+
+        current_time = now_utc or datetime.now(timezone.utc)
+        ev = self.cbt_repo.create_proctor_event(
+            session_id=session.id,
+            participant_id=participant.id,
+            event_type=payload.event_type,
+            details=payload.details,
+            occurred_at=current_time.isoformat(),
+        )
+        return {
+            "recorded": True,
+            "event_id": ev.id,
+            "event_type": ev.event_type,
+            "occurred_at": ev.occurred_at,
+        }
+
+    def _get_session_participant_or_404(
+        self, session_id: int, participant_id: int
+    ) -> Tuple[Participant, Optional[CBTRegistration]]:
+        participant = self.session_repo.get_participant_by_id(participant_id)
+        if not participant or participant.session_id != session_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="CBT candidate participant not found in this session.",
+            )
+        reg = self.cbt_repo.get_registration_by_session_and_roll(
+            session_id, participant.student_identifier
+        )
+        return participant, reg
+
+    def get_proctor_console_data(
+        self,
+        ctx: TenantContext,
+        session_id: int,
+        *,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Aggregate live candidate connection status, heartbeat age, and integrity anomalies."""
+        session, cfg, quiz = self._get_cbt_session_and_config(session_id, ctx, allow_proctor=True)
+        current_time = now_utc or datetime.now(timezone.utc)
+        regs = self.cbt_repo.list_registrations_by_session(session.id)
+        participants = self.session_repo.list_participants_by_session(session.id)
+        events = self.cbt_repo.list_proctor_events_by_session(session.id)
+
+        part_by_roll = {p.student_identifier: p for p in participants}
+        part_by_id = {p.id: p for p in participants}
+        events_by_part: Dict[int, List[Any]] = {}
+        for ev in events:
+            events_by_part.setdefault(ev.participant_id, []).append(ev)
+
+        candidate_rows: List[Dict[str, Any]] = []
+        counts = {"total_roster": len(regs), "online": 0, "stale": 0, "offline": 0, "submitted": 0, "not_started": 0, "total_anomalies": 0}
+
+        for r in regs:
+            p = part_by_roll.get(r.roll_number)
+            p_events = events_by_part.get(p.id, []) if p else []
+            anomaly_cnt = sum(1 for e in p_events if e.event_type in _ANOMALY_EVENT_TYPES)
+            warning_cnt = sum(1 for e in p_events if e.event_type == "warning_issued")
+            counts["total_anomalies"] += anomaly_cnt
+
+            if p is None:
+                conn_state = "not_started"
+                hb_age: Optional[int] = None
+                rem_sec = cfg.duration_minutes * 60
+                attempt_st = r.eligibility_status
+                ext_min = 0
+                counts["not_started"] += 1
+            elif p.attempt_status != "active":
+                conn_state = "submitted"
+                hb_age = None
+                rem_sec = 0
+                attempt_st = p.attempt_status
+                ext_min = int(getattr(p, "time_extension_minutes", 0) or 0)
+                counts["submitted"] += 1
+            else:
+                _, _, rem_sec = self._compute_timer_bounds(cfg, p, current_time)
+                ext_min = int(getattr(p, "time_extension_minutes", 0) or 0)
+                attempt_st = p.attempt_status
+                if p.last_heartbeat_at:
+                    hb_dt = parse_utc_iso_string(p.last_heartbeat_at)
+                    hb_age = max(0, int((current_time - hb_dt).total_seconds()))
+                else:
+                    hb_age = 999
+                if hb_age <= 45:
+                    conn_state = "online"
+                    counts["online"] += 1
+                elif hb_age <= 120:
+                    conn_state = "stale"
+                    counts["stale"] += 1
+                else:
+                    conn_state = "offline"
+                    counts["offline"] += 1
+
+            candidate_rows.append({
+                "registration_id": r.id,
+                "participant_id": p.id if p else None,
+                "roll_number": r.roll_number,
+                "candidate_name": r.user.name if r.user else r.roll_number,
+                "email": r.user.email if r.user else "",
+                "admit_code": r.admit_code,
+                "eligibility_status": r.eligibility_status,
+                "attempt_status": attempt_st,
+                "connection_state": conn_state,
+                "heartbeat_age_seconds": hb_age,
+                "remaining_seconds": rem_sec,
+                "time_extension_minutes": ext_min,
+                "warning_count": warning_cnt,
+                "anomaly_count": anomaly_cnt,
+            })
+
+        recent_events = [
+            {
+                "id": e.id,
+                "participant_id": e.participant_id,
+                "roll_number": part_by_id[e.participant_id].student_identifier if e.participant_id in part_by_id else "",
+                "candidate_name": part_by_id[e.participant_id].student_name if e.participant_id in part_by_id else "",
+                "event_type": e.event_type,
+                "details": e.details,
+                "occurred_at": e.occurred_at,
+            }
+            for e in events[:50]
+        ]
+
+        return {
+            "session_id": session.id,
+            "session_code": session.session_code,
+            "status": session.status,
+            "quiz_id": quiz["id"],
+            "quiz_title": quiz["title"],
+            "config": cfg,
+            "summary": counts,
+            "candidates": candidate_rows,
+            "recent_events": recent_events,
+        }
+
+    def issue_proctor_warning(
+        self,
+        ctx: TenantContext,
+        session_id: int,
+        participant_id: int,
+        message: str,
+    ) -> Dict[str, Any]:
+        """Issue an audited live warning to an exam candidate."""
+        session, _cfg, quiz = self._get_cbt_session_and_config(session_id, ctx, allow_proctor=True)
+        participant, _ = self._get_session_participant_or_404(session.id, participant_id)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        ev = self.cbt_repo.create_proctor_event(
+            session_id=session.id,
+            participant_id=participant.id,
+            event_type="warning_issued",
+            details={"message": message, "by_user_id": ctx.user.id, "by_name": ctx.user.name},
+            occurred_at=now_iso,
+            commit=False,
+        )
+        self.sub_repo.create_audit_log(
+            actor_user_id=ctx.user.id,
+            institution_id=quiz["institution_id"],
+            action="cbt.proctor_warning",
+            target_type="participant",
+            target_id=str(participant.id),
+            details={"session_id": session.id, "roll_number": participant.student_identifier, "message": message},
+            commit=False,
+        )
+        self.db.commit()
+        return {"warned": True, "event_id": ev.id, "participant_id": participant.id, "message": message}
+
+    def extend_candidate_time(
+        self,
+        ctx: TenantContext,
+        session_id: int,
+        participant_id: int,
+        extra_minutes: int,
+        reason: str,
+        *,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Extend an active candidate's authoritative server timer with mandatory audit reason."""
+        session, cfg, quiz = self._get_cbt_session_and_config(session_id, ctx, allow_proctor=True)
+        participant, _ = self._get_session_participant_or_404(session.id, participant_id)
+        if participant.attempt_status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Cannot extend time because candidate attempt is already '{participant.attempt_status}'.",
+            )
+
+        current_time, current_effective_deadline, _ = self._compute_timer_bounds(cfg, participant, now_utc)
+        base_deadline = max(current_effective_deadline, current_time)
+        new_deadline = base_deadline + timedelta(minutes=extra_minutes)
+
+        participant.time_extension_minutes = int(getattr(participant, "time_extension_minutes", 0) or 0) + extra_minutes
+        participant.server_deadline_utc = new_deadline.isoformat()
+
+        now_iso = current_time.isoformat()
+        self.cbt_repo.create_proctor_event(
+            session_id=session.id,
+            participant_id=participant.id,
+            event_type="time_extended",
+            details={
+                "extra_minutes": extra_minutes,
+                "reason": reason,
+                "new_deadline_utc": participant.server_deadline_utc,
+                "by_user_id": ctx.user.id,
+            },
+            occurred_at=now_iso,
+            commit=False,
+        )
+        self.sub_repo.create_audit_log(
+            actor_user_id=ctx.user.id,
+            institution_id=quiz["institution_id"],
+            action="cbt.proctor_time_extended",
+            target_type="participant",
+            target_id=str(participant.id),
+            details={
+                "session_id": session.id,
+                "roll_number": participant.student_identifier,
+                "extra_minutes": extra_minutes,
+                "reason": reason,
+            },
+            commit=False,
+        )
+        self.db.commit()
+        _, _, new_rem = self._compute_timer_bounds(cfg, participant, current_time)
+        return {
+            "extended": True,
+            "participant_id": participant.id,
+            "extra_minutes": extra_minutes,
+            "total_extension_minutes": participant.time_extension_minutes,
+            "server_deadline_utc": participant.server_deadline_utc,
+            "remaining_seconds": new_rem,
+        }
+
+    def force_submit_candidate(
+        self,
+        ctx: TenantContext,
+        session_id: int,
+        participant_id: int,
+        reason: str,
+        *,
+        disqualify: bool = False,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Force-submit an active candidate immediately (and optionally disqualify) with audit logging."""
+        session, cfg, quiz = self._get_cbt_session_and_config(session_id, ctx, allow_proctor=True)
+        participant, reg = self._get_session_participant_or_404(session.id, participant_id)
+        if reg is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Roster registration not found.")
+
+        current_time = now_utc or datetime.now(timezone.utc)
+        if participant.attempt_status == "active":
+            self._finalize_cbt_attempt(
+                session,
+                cfg,
+                reg,
+                participant,
+                attempt_status="force_submitted",
+                finalized_at=current_time,
+            )
+        elif not disqualify:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Candidate attempt is already finalized ('{participant.attempt_status}').",
+            )
+
+        if disqualify:
+            self.cbt_repo.update_registration_status(reg, "disqualified", commit=False)
+
+        now_iso = current_time.isoformat()
+        self.cbt_repo.create_proctor_event(
+            session_id=session.id,
+            participant_id=participant.id,
+            event_type="force_submitted",
+            details={"reason": reason, "disqualify": disqualify, "by_user_id": ctx.user.id},
+            occurred_at=now_iso,
+            commit=False,
+        )
+        self.sub_repo.create_audit_log(
+            actor_user_id=ctx.user.id,
+            institution_id=quiz["institution_id"],
+            action="cbt.proctor_force_submitted",
+            target_type="participant",
+            target_id=str(participant.id),
+            details={
+                "session_id": session.id,
+                "roll_number": participant.student_identifier,
+                "disqualify": disqualify,
+                "reason": reason,
+            },
+            commit=False,
+        )
+        self.db.commit()
+        return {
+            "force_submitted": True,
+            "participant_id": participant.id,
+            "attempt_status": participant.attempt_status,
+            "eligibility_status": reg.eligibility_status,
+            "disqualified": reg.eligibility_status == "disqualified",
+        }
+
+    def get_controller_analytics_and_gradebook(
+        self, ctx: TenantContext, session_id: int
+    ) -> Dict[str, Any]:
+        """Compute full CBT candidate gradebook, anomaly summary, and item difficulty stats for Controller review."""
+        session, cfg, quiz = self._get_cbt_session_and_config(session_id, ctx)
+        regs = self.cbt_repo.list_registrations_by_session(session.id)
+        participants = self.session_repo.list_participants_by_session(session.id)
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        submissions = self.session_repo.list_submissions_by_session(session.id)
+        events = self.cbt_repo.list_proctor_events_by_session(session.id)
+
+        part_by_roll = {p.student_identifier: p for p in participants}
+        subs_by_part: Dict[int, List[Submission]] = {}
+        for s in submissions:
+            subs_by_part.setdefault(s.participant_id, []).append(s)
+        events_by_part: Dict[int, List[Any]] = {}
+        for e in events:
+            events_by_part.setdefault(e.participant_id, []).append(e)
+
+        max_score = sum(q["points"] for q in questions)
+        gradebook: List[Dict[str, Any]] = []
+        active_scores: List[float] = []
+        completed_count = 0
+
+        for r in regs:
+            p = part_by_roll.get(r.roll_number)
+            p_subs = subs_by_part.get(p.id, []) if p else []
+            p_events = events_by_part.get(p.id, []) if p else []
+            anomaly_cnt = sum(1 for e in p_events if e.event_type in _ANOMALY_EVENT_TYPES)
+            warning_cnt = sum(1 for e in p_events if e.event_type == "warning_issued")
+
+            attempted_cnt = sum(1 for s in p_subs if (s.answer_text or "").strip())
+            correct_cnt = sum(1 for s in p_subs if s.is_correct == 1)
+            wrong_cnt = sum(1 for s in p_subs if s.is_correct == 0)
+
+            if r.eligibility_status == "disqualified":
+                raw_score = 0
+                pct = 0.0
+            else:
+                raw_score = clean_score_value(sum(s.points_awarded for s in p_subs))
+                pct = round((float(raw_score) / max_score * 100), 1) if max_score > 0 and p_subs else 0.0
+
+            if p and p.attempt_status != "active":
+                completed_count += 1
+                active_scores.append(float(raw_score))
+
+            gradebook.append({
+                "registration_id": r.id,
+                "participant_id": p.id if p else None,
+                "roll_number": r.roll_number,
+                "candidate_name": r.user.name if r.user else r.roll_number,
+                "email": r.user.email if r.user else "",
+                "admit_code": r.admit_code,
+                "eligibility_status": r.eligibility_status,
+                "attempt_status": p.attempt_status if p else r.eligibility_status,
+                "attempted_count": attempted_cnt,
+                "correct_count": correct_cnt,
+                "wrong_count": wrong_cnt,
+                "score": raw_score,
+                "max_score": max_score,
+                "percentage": pct,
+                "anomaly_count": anomaly_cnt,
+                "warning_count": warning_cnt,
+            })
+
+        item_stats: List[Dict[str, Any]] = []
+        for q in questions:
+            q_subs = [s for s in submissions if s.question_id == q["id"] and s.is_correct is not None]
+            correct_q = sum(1 for s in q_subs if s.is_correct == 1)
+            acc = round((correct_q / len(q_subs) * 100), 1) if q_subs else 0.0
+            item_stats.append({
+                "question_id": q["id"],
+                "question_text": q["question_text"],
+                "question_type": q["question_type"],
+                "points": q["points"],
+                "attempted": len(q_subs),
+                "correct": correct_q,
+                "accuracy_rate": acc,
+            })
+
+        return {
+            "session_id": session.id,
+            "session_code": session.session_code,
+            "quiz_title": quiz["title"],
+            "results_published": bool(cfg.results_published),
+            "published_at": cfg.published_at,
+            "max_score": max_score,
+            "total_registered": len(regs),
+            "completed_count": completed_count,
+            "average_score": round(sum(active_scores) / len(active_scores), 2) if active_scores else 0.0,
+            "highest_score": clean_score_value(max(active_scores)) if active_scores else 0,
+            "total_anomalies": sum(row["anomaly_count"] for row in gradebook),
+            "gradebook": gradebook,
+            "item_stats": item_stats,
+        }
+
+    def publish_official_results(
+        self, ctx: TenantContext, session_id: int, *, now_utc: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        """Confirm official Exam Controller sign-off and unlock candidate scorecards & exports."""
+        session, cfg, quiz = self._get_cbt_session_and_config(session_id, ctx)
+        if cfg.results_published:
+            return {
+                "published": True,
+                "already_published": True,
+                "session_id": session.id,
+                "session_code": session.session_code,
+                "published_at": cfg.published_at,
+            }
+
+        current_time = now_utc or datetime.now(timezone.utc)
+        now_iso = current_time.isoformat()
+
+        # Finalize any timed-out active participants cleanly prior to publication
+        for p in self.session_repo.list_participants_by_session(session.id):
+            if p.attempt_status == "active":
+                _, effective_deadline, _ = self._compute_timer_bounds(cfg, p, current_time)
+                if session.status == "ended" or current_time > effective_deadline + timedelta(seconds=CBT_WRITE_GRACE_SECONDS):
+                    reg = self.cbt_repo.get_registration_by_session_and_roll(session.id, p.student_identifier)
+                    if reg:
+                        self._finalize_cbt_attempt(
+                            session,
+                            cfg,
+                            reg,
+                            p,
+                            attempt_status="expired_auto_submitted",
+                            finalized_at=effective_deadline,
+                        )
+
+        cfg.results_published = True
+        cfg.published_at = now_iso
+        cfg.approved_by_controller_id = ctx.user.id
+        cfg.updated_at = now_iso
+
+        if current_time >= parse_utc_iso_string(cfg.scheduled_end_utc):
+            session.status = "ended"
+            session.ended_at = now_iso
+
+        self.sub_repo.create_audit_log(
+            actor_user_id=ctx.user.id,
+            institution_id=quiz["institution_id"],
+            action="cbt.results_published",
+            target_type="session",
+            target_id=str(session.id),
+            details={"session_code": session.session_code, "published_at": now_iso},
+            commit=False,
+        )
+        self.db.commit()
+        self.db.refresh(cfg)
+        return {
+            "published": True,
+            "already_published": False,
+            "session_id": session.id,
+            "session_code": session.session_code,
+            "published_at": cfg.published_at,
+        }
+
+    def get_candidate_published_result(
+        self,
+        session_code: str,
+        *,
+        admit_code: Optional[str] = None,
+        current_user: Optional[User] = None,
+    ) -> Dict[str, Any]:
+        """Return official CBT candidate scorecard strictly after Exam Controller results_published=True."""
+        session = self.session_repo.get_session_by_code(session_code)
+        if not session:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CBT session not found.")
+        cfg = self.cbt_repo.get_config_by_session_id(session.id)
+        if not cfg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Not a Real CBT session.")
+        if not cfg.results_published:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Official CBT results have not been published by the Exam Controller yet.",
+            )
+
+        reg: Optional[CBTRegistration] = None
+        if admit_code and admit_code.strip():
+            reg = self.cbt_repo.get_registration_by_admit_code(admit_code)
+            if not reg or reg.session_id != session.id:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Admit Code.")
+            if current_user is not None and reg.user_id != current_user.id:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admit Code mismatch.")
+        elif current_user is not None:
+            reg = self.cbt_repo.get_registration_by_session_and_user(session.id, current_user.id)
+            if not reg:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Candidate not on roster.")
+        else:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Admit Code or login required.")
+
+        participant = self.session_repo.get_participant_by_session_and_identifier(session.id, reg.roll_number)
+        if participant is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidate attempt not found.")
+
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        subs = {s.question_id: s for s in self.session_repo.list_submissions_by_participant(participant.id)}
+        resps = {r.question_id: r for r in self.cbt_repo.list_responses_by_participant(participant.id)}
+        quiz = self.quiz_repo.get_by_id(session.quiz_id)
+
+        max_score = sum(q["points"] for q in questions)
+        raw_total = 0.0
+        neg_deducted = 0.0
+        correct_cnt = 0
+        wrong_cnt = 0
+        unattempted_cnt = 0
+        breakdown: List[Dict[str, Any]] = []
+
+        for q in questions:
+            sub = subs.get(q["id"])
+            resp = resps.get(q["id"])
+            pts = clean_score_value(sub.points_awarded) if sub else 0
+            raw_total += float(pts)
+            if sub and sub.is_correct == 1:
+                correct_cnt += 1
+            elif sub and sub.is_correct == 0:
+                wrong_cnt += 1
+                if float(pts) < 0:
+                    neg_deducted += abs(float(pts))
+            else:
+                unattempted_cnt += 1
+
+            breakdown.append({
+                "question_id": q["id"],
+                "question_text": q["question_text"],
+                "submitted_answer": sub.answer_text if sub else "",
+                "correct_answer": q["correct_answer"],
+                "is_correct": (bool(sub.is_correct) if (sub and sub.is_correct is not None) else None),
+                "points_awarded": pts,
+                "max_points": q["points"],
+                "palette_state": resp.palette_state if resp else "not_visited",
+            })
+
+        disqualified = reg.eligibility_status == "disqualified"
+        final_score = 0 if disqualified else clean_score_value(raw_total)
+        pct = 0.0 if disqualified else (round((float(final_score) / max_score * 100), 1) if max_score > 0 else 0.0)
+
+        return {
+            "session_code": session.session_code,
+            "quiz_title": quiz["title"] if quiz else "",
+            "candidate_name": participant.student_name,
+            "roll_number": reg.roll_number,
+            "admit_code": reg.admit_code,
+            "attempt_status": participant.attempt_status,
+            "eligibility_status": reg.eligibility_status,
+            "disqualified": disqualified,
+            "results_published": True,
+            "published_at": cfg.published_at,
+            "negative_marking_ratio": cfg.negative_marking_ratio,
+            "total_score": final_score,
+            "max_score": max_score,
+            "percentage": pct,
+            "correct_count": correct_cnt,
+            "wrong_count": wrong_cnt,
+            "unattempted_count": unattempted_cnt,
+            "negative_marks_deducted": clean_score_value(neg_deducted),
+            "breakdown": breakdown,
+        }
+
+    def build_cbt_gradesheet_csv(self, ctx: TenantContext, session_id: int) -> Tuple[str, bytes]:
+        """Generate official RFC-4180 CSV grade sheet for a scheduled/completed CBT session."""
+        data = self.get_controller_analytics_and_gradebook(ctx, session_id)
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow([
+            "Roll Number",
+            "Candidate Name",
+            "Email",
+            "Admit Code",
+            "Eligibility Status",
+            "Attempt Status",
+            "Attempted",
+            "Correct",
+            "Wrong",
+            "Score",
+            "Max Score",
+            "Percentage",
+            "Anomalies",
+            "Warnings",
+        ])
+        for row in data["gradebook"]:
+            writer.writerow([
+                row["roll_number"],
+                row["candidate_name"],
+                row["email"],
+                row["admit_code"],
+                row["eligibility_status"],
+                row["attempt_status"],
+                row["attempted_count"],
+                row["correct_count"],
+                row["wrong_count"],
+                row["score"],
+                row["max_score"],
+                f"{row['percentage']}%",
+                row["anomaly_count"],
+                row["warning_count"],
+            ])
+        filename = f"cbt_{data['session_code']}_gradesheet.csv"
+        return filename, buf.getvalue().encode("utf-8")
+
+    def build_cbt_gradesheet_pdf(self, ctx: TenantContext, session_id: int) -> Tuple[str, bytes]:
+        """Generate printable PDF official grade sheet signed off by the Exam Controller."""
+        data = self.get_controller_analytics_and_gradebook(ctx, session_id)
+        status_label = f"Published ({data['published_at']})" if data["results_published"] else "Pending Verification"
+        subtitle = (
+            f"Session: {data['session_code']} | Status: {status_label} | "
+            f"Completed: {data['completed_count']}/{data['total_registered']} | Avg: {data['average_score']}/{data['max_score']}"
+        )
+        lines = [
+            f"{'ROLL NO':<14} {'NAME':<24} {'STATUS':<14} {'SCORE':<12} {'PCT':<7} {'ANOM'}",
+            "=" * 86,
+        ]
+        for row in data["gradebook"]:
+            score_str = f"{row['score']}/{row['max_score']}"
+            lines.append(
+                f"{str(row['roll_number'])[:13]:<14} "
+                f"{str(row['candidate_name'])[:23]:<24} "
+                f"{str(row['eligibility_status'])[:13]:<14} "
+                f"{score_str[:11]:<12} "
+                f"{str(row['percentage']) + '%':<7} "
+                f"{row['anomaly_count']}"
+            )
+        pdf_bytes = generate_gradesheet_pdf(
+            title=f"QuizzUp Official CBT Grade Sheet — {data['quiz_title']}",
+            subtitle=subtitle,
+            lines=lines,
+        )
+        filename = f"cbt_{data['session_code']}_gradesheet.pdf"
+        return filename, pdf_bytes
+
 

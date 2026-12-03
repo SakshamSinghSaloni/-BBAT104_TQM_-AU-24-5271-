@@ -8,7 +8,7 @@ Create Date: 2026-12-03 19:30:00.000000
 from datetime import datetime, timezone
 from typing import Sequence, Union
 
-from alembic import op
+from alembic import context, op
 import sqlalchemy as sa
 
 
@@ -109,41 +109,42 @@ def upgrade() -> None:
         )
 
     # Backfill existing users into 1-seat Solo Educator tenants and attach existing quizzes cleanly
-    conn = op.get_bind()
-    now = datetime.now(timezone.utc).isoformat()
-    users = conn.execute(sa.text("SELECT id, email, name FROM users ORDER BY id ASC")).fetchall()
-    user_to_inst = {}
-    for user_id, email, name in users:
-        canonical = f"solo:{email.strip().lower()}"
-        slug = f"solo-{user_id}"
-        display_name = f"{name.strip()} (Solo)"
-        conn.execute(
-            sa.text(
-                "INSERT INTO institutions "
-                "(name, canonical_name, slug, official_domain, inst_type, join_code, verification_status, created_at, updated_at) "
-                "VALUES (:name, :canonical, :slug, NULL, 'solo', NULL, 'verified', :now, :now)"
-            ),
-            {"name": display_name, "canonical": canonical, "slug": slug, "now": now},
-        )
-        inst_id = conn.execute(
-            sa.text("SELECT id FROM institutions WHERE canonical_name = :canonical"),
-            {"canonical": canonical},
-        ).scalar_one()
-        conn.execute(
-            sa.text(
-                "INSERT INTO institution_memberships "
-                "(user_id, institution_id, role, status, invited_by_user_id, created_at, updated_at) "
-                "VALUES (:uid, :iid, 'institution_admin', 'active', NULL, :now, :now)"
-            ),
-            {"uid": user_id, "iid": inst_id, "now": now},
-        )
-        user_to_inst[user_id] = inst_id
+    if not context.is_offline_mode():
+        conn = op.get_bind()
+        now = datetime.now(timezone.utc).isoformat()
+        users = conn.execute(sa.text("SELECT id, email, name FROM users ORDER BY id ASC")).fetchall()
+        user_to_inst = {}
+        for user_id, email, name in users:
+            canonical = f"solo:{email.strip().lower()}"
+            slug = f"solo-{user_id}"
+            display_name = f"{name.strip()} (Solo)"
+            conn.execute(
+                sa.text(
+                    "INSERT INTO institutions "
+                    "(name, canonical_name, slug, official_domain, inst_type, join_code, verification_status, created_at, updated_at) "
+                    "VALUES (:name, :canonical, :slug, NULL, 'solo', NULL, 'verified', :now, :now)"
+                ),
+                {"name": display_name, "canonical": canonical, "slug": slug, "now": now},
+            )
+            inst_id = conn.execute(
+                sa.text("SELECT id FROM institutions WHERE canonical_name = :canonical"),
+                {"canonical": canonical},
+            ).scalar_one()
+            conn.execute(
+                sa.text(
+                    "INSERT INTO institution_memberships "
+                    "(user_id, institution_id, role, status, invited_by_user_id, created_at, updated_at) "
+                    "VALUES (:uid, :iid, 'institution_admin', 'active', NULL, :now, :now)"
+                ),
+                {"uid": user_id, "iid": inst_id, "now": now},
+            )
+            user_to_inst[user_id] = inst_id
 
-    for user_id, inst_id in user_to_inst.items():
-        conn.execute(
-            sa.text("UPDATE quizzes SET institution_id = :iid WHERE creator_id = :uid AND institution_id IS NULL"),
-            {"iid": inst_id, "uid": user_id},
-        )
+        for user_id, inst_id in user_to_inst.items():
+            conn.execute(
+                sa.text("UPDATE quizzes SET institution_id = :iid WHERE creator_id = :uid AND institution_id IS NULL"),
+                {"iid": inst_id, "uid": user_id},
+            )
 
 
 def downgrade() -> None:

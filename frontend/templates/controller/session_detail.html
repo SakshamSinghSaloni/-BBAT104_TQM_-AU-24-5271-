@@ -13,13 +13,71 @@
       &bull; Negative Marking: <strong>-{{ config.negative_marking_ratio }}x</strong>
     </p>
   </div>
-  <div style="display: flex; gap: 0.5rem;">
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <a href="/proctor/sessions/{{ session.id }}" class="btn btn-secondary">Live Proctor Console</a>
+    <a href="/controller/sessions/{{ session.id }}/export?format=csv" class="btn btn-secondary">Export CSV</a>
+    <a href="/controller/sessions/{{ session.id }}/export?format=pdf" class="btn btn-secondary">Export PDF</a>
     <a href="/controller/cbt" class="btn btn-secondary">&larr; Controller Console</a>
     {% if config.open_registration_enabled %}
       <a href="/cbt/{{ session.session_code }}/register" class="btn btn-secondary">Open Reg Portal</a>
     {% endif %}
   </div>
 </div>
+
+{% if analytics %}
+<!-- Official Governance, Publishing & Gradebook Analytics -->
+<div class="card" style="margin-bottom: 1.5rem; border-top: 4px solid #0ea5e9;">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+    <div>
+      <h2 class="card-title" style="margin-bottom: 0.25rem;">Exam Controller Verification &amp; Publishing</h2>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+        Completed: <strong>{{ analytics.completed_count }} / {{ analytics.total_registered }}</strong> &bull;
+        Average Score: <strong>{{ analytics.average_score }} / {{ analytics.max_score }}</strong> &bull;
+        Highest: <strong>{{ analytics.highest_score }}</strong> &bull;
+        Flagged Anomalies: <strong>{{ analytics.total_anomalies }}</strong>
+      </p>
+    </div>
+    <div>
+      {% if config.results_published %}
+        <span class="badge badge-active">Official Results Published ({{ config.published_at }})</span>
+      {% else %}
+        <form action="/controller/sessions/{{ session.id }}/publish" method="post" data-confirm="Publish official CBT scores and answer keys to all candidates?">
+          <button type="submit" class="btn btn-primary">Publish Official Results</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if analytics.gradebook %}
+  <div class="table-responsive" style="margin-top: 1rem;">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Candidate</th>
+          <th>Attempt</th>
+          <th>Correct / Wrong</th>
+          <th>Score</th>
+          <th>Anomalies</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in analytics.gradebook %}
+        <tr>
+          <td><code>{{ row.roll_number }}</code></td>
+          <td>{{ row.candidate_name }}</td>
+          <td><span class="badge badge-secondary">{{ row.attempt_status }}</span></td>
+          <td>{{ row.correct_count }} / {{ row.wrong_count }}</td>
+          <td><strong>{{ row.score }} / {{ row.max_score }}</strong> ({{ row.percentage }}%)</td>
+          <td>{{ row.anomaly_count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
 
 <!-- Bulk CSV Candidate Roster Import (Dry-Run + Commit) -->
 <div class="card" style="margin-bottom: 1.5rem; border-top: 4px solid var(--primary);">

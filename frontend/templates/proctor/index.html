@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Live Proctor Console — Sessions{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Live CBT Proctoring Rooms</h1>
+    <p class="page-subtitle">Select an active or scheduled Real CBT examination room to monitor candidate telemetry and integrity events.</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if cbt_sessions %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Exam Quiz</th>
+          <th>Session Code</th>
+          <th>Status</th>
+          <th>Window (UTC)</th>
+          <th style="text-align: right;">Monitor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in cbt_sessions %}
+        <tr>
+          <td><strong>{{ s.quiz.title if s.quiz else 'CBT Exam #' ~ s.quiz_id }}</strong></td>
+          <td><code>{{ s.session_code }}</code></td>
+          <td><span class="badge badge-secondary">{{ s.status }}</span></td>
+          <td>
+            {% if s.cbt_config %}
+            <code>{{ s.cbt_config.scheduled_start_utc }}</code> &rarr; <code>{{ s.cbt_config.scheduled_end_utc }}</code>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <a href="/proctor/sessions/{{ s.id }}" class="btn btn-primary btn-sm">Open Proctor Room</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); margin: 0;">No scheduled CBT sessions exist yet for this institution.</p>
+  {% endif %}
+</div>
+{% endblock %}

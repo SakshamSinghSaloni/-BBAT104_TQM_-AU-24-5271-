@@ -8,7 +8,7 @@ Create Date: 2026-12-03 19:50:00.000000
 from datetime import datetime, timedelta, timezone
 from typing import Sequence, Union
 
-from alembic import op
+from alembic import context, op
 import sqlalchemy as sa
 
 
@@ -87,55 +87,56 @@ def upgrade() -> None:
         batch_op.create_index('ix_audit_logs_idempotency_key', ['idempotency_key'], unique=True)
 
     # Seed default commercial plan catalog & attach existing institutions to default plans
-    conn = op.get_bind()
-    now_dt = datetime.now(timezone.utc)
-    now = now_dt.isoformat()
-    trial_end = (now_dt + timedelta(days=14)).isoformat()
+    if not context.is_offline_mode():
+        conn = op.get_bind()
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        trial_end = (now_dt + timedelta(days=14)).isoformat()
 
-    plan_ids = {}
-    for code, name, price, max_inst, max_q, max_cand, allow_cbt, allow_proc in _DEFAULT_PLANS:
-        conn.execute(
-            sa.text(
-                "INSERT INTO subscription_plans "
-                "(code, name, price_monthly_cents, max_instructors, max_quizzes, max_concurrent_candidates, allow_cbt_mode, allow_proctoring, created_at) "
-                "VALUES (:code, :name, :price, :max_inst, :max_q, :max_cand, :allow_cbt, :allow_proc, :now)"
-            ),
-            {
-                "code": code,
-                "name": name,
-                "price": price,
-                "max_inst": max_inst,
-                "max_q": max_q,
-                "max_cand": max_cand,
-                "allow_cbt": allow_cbt,
-                "allow_proc": allow_proc,
-                "now": now,
-            },
-        )
-        plan_ids[code] = conn.execute(
-            sa.text("SELECT id FROM subscription_plans WHERE code = :code"),
-            {"code": code},
-        ).scalar_one()
+        plan_ids = {}
+        for code, name, price, max_inst, max_q, max_cand, allow_cbt, allow_proc in _DEFAULT_PLANS:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO subscription_plans "
+                    "(code, name, price_monthly_cents, max_instructors, max_quizzes, max_concurrent_candidates, allow_cbt_mode, allow_proctoring, created_at) "
+                    "VALUES (:code, :name, :price, :max_inst, :max_q, :max_cand, :allow_cbt, :allow_proc, :now)"
+                ),
+                {
+                    "code": code,
+                    "name": name,
+                    "price": price,
+                    "max_inst": max_inst,
+                    "max_q": max_q,
+                    "max_cand": max_cand,
+                    "allow_cbt": allow_cbt,
+                    "allow_proc": allow_proc,
+                    "now": now,
+                },
+            )
+            plan_ids[code] = conn.execute(
+                sa.text("SELECT id FROM subscription_plans WHERE code = :code"),
+                {"code": code},
+            ).scalar_one()
 
-    existing_orgs = conn.execute(sa.text("SELECT id, inst_type FROM institutions ORDER BY id ASC")).fetchall()
-    for inst_id, inst_type in existing_orgs:
-        code = "solo" if inst_type == "solo" else "free_trial"
-        sub_status = "active" if inst_type == "solo" else "trialing"
-        ends_at = None if inst_type == "solo" else trial_end
-        conn.execute(
-            sa.text(
-                "INSERT INTO subscriptions (institution_id, plan_id, status, starts_at, ends_at, external_billing_ref, updated_at) "
-                "VALUES (:iid, :pid, :status, :starts_at, :ends_at, NULL, :updated_at)"
-            ),
-            {
-                "iid": inst_id,
-                "pid": plan_ids[code],
-                "status": sub_status,
-                "starts_at": now,
-                "ends_at": ends_at,
-                "updated_at": now,
-            },
-        )
+        existing_orgs = conn.execute(sa.text("SELECT id, inst_type FROM institutions ORDER BY id ASC")).fetchall()
+        for inst_id, inst_type in existing_orgs:
+            code = "solo" if inst_type == "solo" else "free_trial"
+            sub_status = "active" if inst_type == "solo" else "trialing"
+            ends_at = None if inst_type == "solo" else trial_end
+            conn.execute(
+                sa.text(
+                    "INSERT INTO subscriptions (institution_id, plan_id, status, starts_at, ends_at, external_billing_ref, updated_at) "
+                    "VALUES (:iid, :pid, :status, :starts_at, :ends_at, NULL, :updated_at)"
+                ),
+                {
+                    "iid": inst_id,
+                    "pid": plan_ids[code],
+                    "status": sub_status,
+                    "starts_at": now,
+                    "ends_at": ends_at,
+                    "updated_at": now,
+                },
+            )
 
 
 def downgrade() -> None:

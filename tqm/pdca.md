@@ -162,16 +162,42 @@ flowchart TD
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
+### 2.5 Kaizen Cycle 5: Multi-Institutional SaaS & Real CBT Platform (`v3.0` Phases 0–6)
+*Theme: Scaling QuizzUp to multi-tenant commercial institutions, Solo Educators, verified Real CBT delivery, live browser-telemetry proctoring, and production hardening.*
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                              CYCLE 5 BREAKDOWN                               │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ PLAN:  - Establish v3.0 specs across Phases 0–6: 3-Mode taxonomy, multi-org  │
+│          tenancy + Solo Tutors, subscriptions/KYB, CBT roster & paper lock,  │
+│          5-state NTA runner, Proctor console, and PostgreSQL parity.         │
+│                                                                              │
+│ DO:    - Implemented Alembic Migrations #5–#10 (`16` ORM tables).            │
+│        - Delivered CSV Q06 dry-run rosters, 5-state NTA CBT runner, server   │
+│          UTC countdown + auto-submit, live Proctor interventions, Official   │
+│          Controller Publish + CSV/PDF exports, rate limiting & strict CSP.   │
+│                                                                              │
+│ CHECK: - Verified cross-tenant Proctor scoping and offline `--sql` PostgreSQL│
+│          DDL emission across all 10 migrations (`0 NOCASE` / `lower()` index)│
+│        - Executed full regression + E2E dress-rehearsal suite (130 tests).   │
+│                                                                              │
+│ ACT:   - Enforced `func.lower()` functional indexes for SQLite/PostgreSQL    │
+│          parity, production `SECRET_KEY` check, and 14-mode FMEA (`99.04%`). │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
 ---
 
-## 3. Mapping Project Stages into the 4 Kaizen Cycles
+## 3. Mapping Project Stages into the 5 Kaizen Cycles
 
 | Kaizen Cycle | Focus & Scope | Mapped Stages | Key Verified Outputs |
 | :---: | :--- | :---: | :--- |
 | **Cycle 1** | Schema Architecture & Persistence | **Stages 1–4** | `docs/database-design.md`, `ADR-002`, 4 Alembic SQLite/PostgreSQL migrations |
 | **Cycle 2** | Desktop Prototype & Pivot | **Stage 5 (Pre-Pivot)** | `docs/voice-of-stakeholder.md` (21 voices), `ADR-003 (Web Pivot)` |
 | **Cycle 3** | Unified Web App & Q06 Defense | **Stages 5–6** | `ADR-004`, Jinja2 SSR Web App, 4-Tier Q06 Architecture, `DEF-001`–`008` closed |
-| **Cycle 4** | Dual Modes, Hardening & TQM Audit | **Stages 7–9** | Dual Modes + Powerups, QuizzUp UI, **99 Automated + 26 Manual Tests (125 checks)**, 10-Mode FMEA (`98.98%` drop), 20-Defect Pareto & `DEF-009`–`020` closed |
+| **Cycle 4** | Dual Modes, Hardening & TQM Audit | **Stages 7–9** | Dual Modes + Powerups, QuizzUp UI, **99 Automated + 26 Manual Tests**, 10-Mode FMEA (`98.98%` drop), `DEF-009`–`020` closed |
+| **Cycle 5** | Multi-Tenant SaaS & Real CBT (`v3.0`) | **v3.0 Phases 0–6** | Migrations `#5`–`#10` (`16` tables), **130 Automated Tests**, 5-state NTA CBT + Proctor + Publish + PG Parity (`99.04%` FMEA drop) |
 
 ---
 
@@ -181,7 +207,7 @@ flowchart TD
 | :--- | :--- | :---: | :--- |
 | **Stakeholder Traceability Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) | **Plan** | 11-column traceability across 19 rows (`SH-01`–`SH-06`, `M01`–`M08`). |
 | **SIPOC Process Map** | [`tqm/sipoc.md`](sipoc.md) | **Plan** | Scopes Authoring, Assessment & Learning Mode workflows and CTQs. |
-| **FMEA Matrix** | [`tqm/fmea.md`](fmea.md) | **Plan / Act** | Evaluates 10 failure modes (`FM-01`–`FM-10`); **98.98% RPN reduction**. |
+| **FMEA Matrix** | [`tqm/fmea.md`](fmea.md) | **Plan / Act** | Evaluates 14 failure modes (`FM-01`–`FM-14`); **99.04% RPN reduction**. |
 | **Pareto Analysis** | [`tqm/pareto.md`](pareto.md) | **Check / Act** | Analyzes all **20 defects (`DEF-001`–`DEF-020`)** matching `defect-log.md`. |
 | **Ishikawa Diagram** | [`tqm/fishbone.md`](fishbone.md) | **Check / Act** | Traces 6M root causes (`ishikawa_fishbone.png` at 300 DPI). |
 | **Empirical Defect Register** | [`docs/defect-log.md`](../docs/defect-log.md) | **Check** | Documents all **20 closed defects (`DEF-001`–`DEF-020`)** with 5-Whys RCA. |
@@ -192,7 +218,7 @@ flowchart TD
 
 ## 5. Sustained Quality & Future Production Kaizen Roadmap
 
-1. **Automated CI Quality Gates:** Execute all **99 automated tests** (`pytest tests/ -v`) on every commit/PR to block regressions before merge.
+1. **Automated CI Quality Gates:** Execute all **130 automated tests** (`pytest tests/ -v`) on every commit/PR to block regressions before merge.
 2. **Adaptive Live Polling & WebSocket Telemetry:** Upgrade the implemented 4-second live session polling (`DEF-015`) to WebSockets or adaptive backoff for multi-hundred-student exam rooms.
 3. **v2 Powerup Expansion (`Focus Hint`, `Streak Saver`):** Introduce the 2 deferred Kaizen powerups planned in `plan-dual-mode-powerups.md` while maintaining `MAX_POWERUPS = 3` balance controls.
 4. **Automated Session TTL Cleanup:** Schedule periodic expiration of idle sessions (`status='active'` older than 24h) to keep active teacher dashboards focused.

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Live Proctor — {{ proctor_data.session_code }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Live Proctoring Console — {{ proctor_data.quiz_title }} (<code>{{ proctor_data.session_code }}</code>)</h1>
+    <p class="page-subtitle">
+      Online: <strong>{{ proctor_data.summary.online }}</strong> &bull;
+      Stale: <strong>{{ proctor_data.summary.stale }}</strong> &bull;
+      Offline: <strong>{{ proctor_data.summary.offline }}</strong> &bull;
+      Submitted: <strong>{{ proctor_data.summary.submitted }}</strong> &bull;
+      Total Anomalies: <strong style="color: var(--danger);">{{ proctor_data.summary.total_anomalies }}</strong>
+    </p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <a href="/proctor/sessions/{{ proctor_data.session_id }}" class="btn btn-secondary">Refresh Telemetry</a>
+    {% if tenant_ctx and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+    <a href="/controller/sessions/{{ proctor_data.session_id }}" class="btn btn-secondary">Controller Review</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Candidate Telemetry Grid -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <h2 class="card-title">Live Candidate Integrity Monitor ({{ proctor_data.summary.total_roster }})</h2>
+  {% if proctor_data.candidates %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Candidate</th>
+          <th>Connection</th>
+          <th>Heartbeat Age</th>
+          <th>Remaining</th>
+          <th>Anomalies / Warns</th>
+          <th>Proctor Moderation Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in proctor_data.candidates %}
+        <tr>
+          <td><code>{{ c.roll_number }}</code></td>
+          <td>
+            <strong>{{ c.candidate_name }}</strong>
+            <div style="font-size: 0.78rem; color: var(--text-muted);">{{ c.attempt_status }}</div>
+          </td>
+          <td>
+            {% if c.connection_state == 'online' %}
+              <span class="badge badge-active">Online</span>
+            {% elif c.connection_state == 'stale' %}
+              <span class="badge badge-warning">Stale</span>
+            {% elif c.connection_state == 'offline' %}
+              <span class="badge badge-danger">Offline</span>
+            {% else %}
+              <span class="badge badge-secondary">{{ c.connection_state }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if c.heartbeat_age_seconds is not none %}
+              {{ c.heartbeat_age_seconds }}s ago
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td>
+            {{ (c.remaining_seconds // 60) }}m {{ (c.remaining_seconds % 60) }}s
+            {% if c.time_extension_minutes > 0 %}
+              <span class="badge badge-warning">+{{ c.time_extension_minutes }}m</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge {% if c.anomaly_count > 0 %}badge-danger{% else %}badge-secondary{% endif %}">
+              {{ c.anomaly_count }} flags
+            </span>
+            <span class="badge badge-secondary">{{ c.warning_count }} warns</span>
+          </td>
+          <td>
+            {% if c.participant_id %}
+            <div style="display: flex; flex-direction: column; gap: 0.35rem; min-width: 240px;">
+              <form action="/proctor/sessions/{{ proctor_data.session_id }}/participants/{{ c.participant_id }}/warn" method="post" style="display:flex; gap:0.25rem;">
+                <input type="text" name="message" class="form-control" placeholder="Warning message..." required minlength="2" style="padding:0.25rem 0.45rem; font-size:0.8rem;">
+                <button type="submit" class="btn btn-secondary btn-sm">Warn</button>
+              </form>
+              {% if c.attempt_status == 'active' %}
+              <form action="/proctor/sessions/{{ proctor_data.session_id }}/participants/{{ c.participant_id }}/extend-time" method="post" style="display:flex; gap:0.25rem;" data-confirm="Grant extra CBT timer minutes to {{ c.roll_number }}? This extension is recorded in audit logs.">
+                <input type="number" name="extra_minutes" class="form-control" min="1" max="120" value="5" style="width: 62px; padding:0.25rem 0.35rem; font-size:0.8rem;" required>
+                <input type="text" name="reason" class="form-control" placeholder="Extension reason..." required minlength="4" style="padding:0.25rem 0.45rem; font-size:0.8rem;">
+                <button type="submit" class="btn btn-primary btn-sm">+Min</button>
+              </form>
+              <form action="/proctor/sessions/{{ proctor_data.session_id }}/participants/{{ c.participant_id }}/force-submit" method="post" style="display:flex; gap:0.25rem; align-items:center;" data-confirm="Force-submit candidate {{ c.roll_number }} immediately? Answers cannot be resumed afterward.">
+                <input type="text" name="reason" class="form-control" placeholder="Force-submit reason..." required minlength="4" style="padding:0.25rem 0.45rem; font-size:0.8rem;">
+                <label style="font-size:0.75rem; display:inline-flex; align-items:center; gap:0.2rem; white-space:nowrap;">
+                  <input type="checkbox" name="disqualify" value="1"> DQ
+                </label>
+                <button type="submit" class="btn btn-danger btn-sm">Force End</button>
+              </form>
+              {% endif %}
+            </div>
+            {% else %}
+            <span style="color: var(--text-muted); font-size: 0.82rem;">Not entered exam room</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); margin: 0;">No candidates registered yet.</p>
+  {% endif %}
+</div>
+
+<!-- Live Integrity Telemetry Event Stream -->
+<div class="card">
+  <h2 class="card-title">Recent Integrity &amp; Moderation Events ({{ proctor_data.recent_events|length }})</h2>
+  {% if proctor_data.recent_events %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Roll No</th>
+          <th>Event Type</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in proctor_data.recent_events %}
+        <tr>
+          <td><code>{{ ev.occurred_at }}</code></td>
+          <td><code>{{ ev.roll_number }}</code></td>
+          <td><span class="badge badge-secondary">{{ ev.event_type }}</span></td>
+          <td><code style="font-size: 0.8rem;">{{ ev.details or '' }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); margin: 0;">No browser anomalies or proctor interventions recorded.</p>
+  {% endif %}
+</div>
+{% endblock %}
