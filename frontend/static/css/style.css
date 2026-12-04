@@ -108,6 +108,11 @@ body {
   color: var(--primary);
 }
 
+.nav-links a.btn-primary,
+.nav-links a.btn-primary:hover {
+  color: #ffffff;
+}
+
 .nav-links a:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 3px;
@@ -570,6 +575,12 @@ body {
 .badge-warning {
   background-color: #fef3c7;
   color: #92400e;
+}
+
+.badge-danger {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
 }
 
 .badge-mode-learning {

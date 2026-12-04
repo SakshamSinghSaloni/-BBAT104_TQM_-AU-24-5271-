@@ -5,14 +5,14 @@
 **Quality Goal:** **Q06 — Reduce Duplicate Entries ($D = 0$)**  
 **Benchmark:** Wayground (formerly Quizizz) — Reliability & Robustness Baseline  
 **Standard Compliance:** ISO/IEC/IEEE 29119 (Software Testing) & AIAG/VDA FMEA  
-**Document Version:** 2.3 (Production Sign-Off) | **Date:** 2026-12-02  
+**Document Version:** 3.0 (`v3.0` SaaS + Real CBT Sign-Off) | **Date:** 2026-12-03  
 
 ---
 
 ## 1. Executive Summary & Test Strategy
 
 ### 1.1 Objectives
-While our automated testing harness (**99 automated tests** across 9 Unit, Service, Repository, Game Engine, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for human verification of:
+While our automated testing harness (**130 automated tests** across 14 Unit, Service, Repository, Game Engine, Multi-Tenant SaaS, Real CBT, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for live browser verification of:
 1. **Interactive Client Experiences:** Real-time feedback banners, question-by-question stepper animations, and audio synthesizer cues.
 2. **Dual Assessment Mode Governance:** Structural divergence between **Assessment Mode** (strict, summative, randomized option order, zero retries) and **Learning Mode** (interactive, formative, streak rewards, powerups, and spaced recovery).
 3. **Spaced Retrieval Engine:** Cooldown constraints (3-question spacing gap), deterministic option reshuffling on retries, and in-place SQL updates preserving Q06 relational integrity.
@@ -38,7 +38,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Application Host** | `http://127.0.0.1:8000` | HTTP GET `/health` & `/api/health` ($< 50\text{ ms}$) |
 | **Supported Browsers** | Google Chrome 90+, Mozilla Firefox 88+, Microsoft Edge 90+, Apple Safari 14+ | Cross-browser interactive execution |
-| **Database Engine** | SQLite 3 (`quiz_system.db`) via SQLAlchemy 2.0 ORM | Schema verified via 4 Alembic migrations (Head: `c4fb143acc99`) |
+| **Database Engine** | SQLite 3 (`quiz_system.db`) / PostgreSQL (`DATABASE_URL`) | Schema verified via 10 Alembic migrations (Head: `e9a1c4f2b805`) |
 | **Audio Engine** | Web Audio API (`AudioContext`) — Zero external MP3 downloads | Client audio synthesis verification |
 | **Demo Session PIN** | `TQM101` (Pre-seeded in test database) | Join view entry validation |
 
@@ -378,6 +378,62 @@ flowchart TD
 
 ---
 
+### Suite 10: Multi-Tenant SaaS Onboarding, Roll Confirmation & KYB Governance (`v3.0`)
+
+#### TC-MAN-27: Multi-Path Registration Switcher & Institution Provisioning
+- **Test Objective:** Verify tab switching (`Solo Educator`, `Register Institution`, `Join Institution`) and atomic tenant provisioning on `/auth/register`.
+- **Test Steps:** Switch across all 3 onboarding tabs, register `QA Tech University` (`university`, `qatech.edu`), and verify `/institution/billing`.
+- **Expected Outcome:** Zero inline JS errors; user redirected to `/dashboard?registered=true`; billing portal displays `Free Trial (trialing)`, KYB `pending`, and live quota meters (`1/3` seats, `0/25` quizzes).
+- **Quality Tier:** Tier 1 (`canonical_name` unique) & Tier 4 (Tab DOM switcher).
+
+#### TC-MAN-28: Frictionless `/join` Poka-Yoke Roll Number Confirmation Modal
+- **Test Objective:** Verify `#confirmModal` intercepts Learning/Class Test joins, highlights Roll No., and supports Cancel vs Confirm.
+- **Test Steps:** Enter session code, name, and Roll No. `RN-101` on `/join`; click Join Quiz -> Cancel (`Edit Roll No.`) -> re-submit -> Confirm (`Confirm & Enter Room`).
+- **Expected Outcome:** Cancel returns focus cleanly without submitting; Confirm routes student directly into `/session/{code}/take`.
+- **Quality Tier:** Tier 4 (Poka-Yoke Mistake-Proofing).
+
+#### TC-MAN-29: Super Admin KYB Verification & Plan Allocation
+- **Test Objective:** Verify out-of-band Super Admin workflow unlocking Real CBT eligibility on `/super-admin`.
+- **Test Steps:** Sign in as `super_admin`, verify `QA Tech University` KYB (`verified`), and allocate `institutional_pro` (`active`).
+- **Expected Outcome:** Audit trail logs events; `CBT Eligible: YES` activates for the institution.
+- **Quality Tier:** Tier 3 (Two-Key CBT Gate) & RBAC.
+
+---
+
+### Suite 11: Real CBT Scheduling, 5-State Runner, Live Proctoring & Official Publish (`v3.0`)
+
+#### TC-MAN-30: Controller Scheduling, Paper Lock & CSV Q06 Upload
+- **Test Objective:** Verify Real CBT scheduling locks quiz paper (`409` / error flash) and `.csv` roster import issues unique Admit Codes.
+- **Test Steps:** Schedule a `cbt` quiz on `/controller/cbt`; upload `qa_roster.csv` on `/controller/sessions/{id}`; run dry-run preview then commit; try adding a question at `/quizzes/{id}/questions`.
+- **Expected Outcome:** Dry-run reports `2 valid row(s), 0 error(s)`; Admit Codes (`ADM-...`) issued; adding a question to locked CBT quiz displays danger alert.
+- **Quality Tier:** Tier 1 & Tier 3 (Paper Lock & Q06 CSV validation).
+
+#### TC-MAN-31: CBT Check-In & NTA 5-State Palette + Reload Resume
+- **Test Objective:** Verify verified Admit Code check-in, live countdown, all 5 NTA palette states, and disconnect reload persistence.
+- **Test Steps:** Check in at `/cbt/checkin`, enter `/cbt/{code}/take`, answer Q1 (`Save & Next` -> Green), answer Q2 (`Mark for Review & Next` -> Purple+Check), trigger full page reload, then submit via `#cbtSubmitModal`.
+- **Expected Outcome:** Timer continues counting down without resetting; Q1 & Q2 states/answers persist identically; `/cbt/{code}/submitted` conceals marks (`Withheld Pending Exam Controller Verification`).
+- **Quality Tier:** Tier 1 (`uq_cbt_participant_question`) & `NFR-11` Resilience.
+
+#### TC-MAN-32: Live Proctor Telemetry Room & Integrity Monitor
+- **Test Objective:** Verify Proctor console displays live candidate connection statuses, heartbeat ages, and recorded integrity anomalies (`tab_blur`, etc.).
+- **Test Steps:** Open `/proctor` -> `/proctor/sessions/{id}` and inspect candidate telemetry rows.
+- **Expected Outcome:** Candidate statuses (`submitted`, `not_started`, `online`), anomaly counts, and event timestamps render cleanly without CSP or console errors.
+- **Quality Tier:** `FR-PROCTOR-01` & `FR-PROCTOR-02`.
+
+#### TC-MAN-33: Exam Controller Result Verification, Official Publish & CSV/PDF Exports
+- **Test Objective:** Verify Controller gradebook inspection, negative marking math, official publish unlock, and downloadable CSV/PDF exports.
+- **Test Steps:** On `/controller/sessions/{id}`, inspect gradebook (`+4 - 1 = 3 / 8`), click **Publish Official Results**, and download CSV & PDF exports.
+- **Expected Outcome:** `Official Results Published` badge activates; both CSV (`text/csv`) and PDF (`application/pdf`) download cleanly (`HTTP 200`).
+- **Quality Tier:** `FR-CTRL-01` & `FR-CTRL-02`.
+
+#### TC-MAN-34: Unlocked Official CBT Candidate Scorecard & Contrast Audit
+- **Test Objective:** Verify published candidate scorecard unlocks marks (`3 / 8`), negative deduction badge (`WRONG: 1`), and answer breakdown cleanly on desktop & 375px mobile.
+- **Test Steps:** Open `/cbt/{code}/result?admit_code={admit_code}` at `1280x800` and `375x812`.
+- **Expected Outcome:** Navbar white-on-purple CTA, semantic status pills (green/red/purple/amber), negative mark math, and mobile stacking render cleanly with zero console/CSP errors.
+- **Quality Tier:** `FR-CTRL-02` & CSP Level 3 Compliance.
+
+---
+
 ## 4. Defect Severity & Escalation Matrix
 
 Any defect discovered during manual test execution must be classified according to the following AIAG/VDA FMEA severity criteria:
@@ -404,7 +460,11 @@ Any defect discovered during manual test execution must be classified according 
 | **Suite 7** | Spaced Retrieval Second Chance | TC-20 to TC-22 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 8** | Analytics & Leaderboards | TC-23 to TC-24 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 9** | Security & Responsiveness | TC-25 to TC-26 | **100% PASS** | 0 | 2026-11-29 |
-| **TOTAL** | **Full Application System Test** | **26 Test Cases** | **100% PASS** | **0** | **VERIFIED (2026-11-29)** |
+| **Suite 10** | Multi-Tenant SaaS, `/join` Modal & KYB | TC-27 to TC-29 | **100% PASS** | 0 | 2026-12-03 |
+| **Suite 11** | Real CBT Runner, Proctor & Official Publish | TC-30 to TC-34 | **100% PASS** | 0* | 2026-12-03 |
+| **TOTAL** | **Full `v3.0` Platform Verification** | **34 Test Cases** | **100% PASS** | **0** | **VERIFIED (2026-12-03)** |
+
+> \*Two CSS visual polish gaps identified during live `v3.0` screenshot review (`.nav-links a.btn-primary` contrast and missing `.badge-danger` definition) were fixed in `frontend/static/css/style.css` and re-verified clean on hard reload.
 
 ---
 

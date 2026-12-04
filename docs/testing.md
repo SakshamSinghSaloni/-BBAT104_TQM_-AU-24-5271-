@@ -2,10 +2,10 @@
 
 **Project:** Online Quiz System — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
-**Baseline:** Baseline No. 9 (Quality Goal Implementation)  
-**Milestone:** Stage 7 — Test Results Recording & Verification  
-**Test Framework:** `pytest` (v9.1.1) with Python 3.13.5 on Windows  
-**Execution Timestamp:** 2026-12-02T20:40:41+05:30  
+**Baseline:** `v3.0` (Phases 0–6 Complete SaaS + Real CBT Platform)  
+**Milestone:** Release Verification — Automated (`130` Tests) & Live Browser (`34` Checks)  
+**Test Framework:** `pytest` (v9.1.1) with Python 3.13.5 on Windows + Chromium Live Browser QA  
+**Execution Timestamp:** 2026-12-03T21:33:00+05:30  
 **Results Artifact:** `test-results/automated-results.xml` (JUnit XML)
 
 ---
@@ -14,14 +14,14 @@
 
 | Metric | Target | Actual Result | Compliance Status |
 | :--- | :---: | :---: | :---: |
-| **Total Automated Tests** | $\ge 50$ | **99** | **100% Passed (99/99)** |
-| **Total Manual Test Cases** | $\ge 10$ | **26** | **100% Passed (26/26)** |
-| **Total Verifications** | — | **125** | **100% Pass Rate** |
-| **Automated Execution Time** | $< 90\text{ s}$ | **37.17 s (`-q`) / 85.95 s (`-v --junitxml`)** | **Optimal Performance** |
+| **Total Automated Tests** | $\ge 100$ | **130** | **100% Passed (130/130)** |
+| **Total Live Browser / Manual Checks** | $\ge 26$ | **34** | **100% Passed (34/34)** |
+| **Total Verifications** | — | **164** | **100% Pass Rate** |
+| **Template CSP Audit (`frontend/templates`)** | `0` violations | **29 templates, 0 violations** | **Strict CSP Level 3** |
 | **Critical Defects Outstanding** | 0 | **0** | **Zero Known Bugs** |
-| **Anti-Duplicate Defense Tiers** | 4 Tiers | **4 Tiers Verified** | **100% Guarded** |
+| **Alembic Migrations & PG Parity** | Cross-DB clean | **10 revisions (`e9a1c4f2b805`), 0 `NOCASE`** | **100% Verified** |
 
-All core architectural components—SQLAlchemy 2.0 ORM persistence (`6` tables, `4` Alembic revisions), multi-tier duplicate prevention, signed cookie authentication + `no-store` anti-bfcache security (`DEF-020`), dual assessment modes, interactive Learning Mode powerups, and automated evaluation—have been exhaustively verified across both automated regression suites and interactive manual browser sessions.
+All `v2.0` and `v3.0` architectural components—`16` ORM tables across `10` Alembic revisions (SQLite & PostgreSQL `--sql` parity), multi-institutional tenancy + Solo workspaces, commercial subscriptions + Super Admin KYB, Real CBT CSV rosters + Paper Lock, NTA 5-state runner with server UTC countdown & autosave resume, live browser-telemetry Proctoring, Exam Controller official publish + CSV/PDF exports, rate limiting (`429`), strict HTTP CSP headers, and production `SECRET_KEY` guards—have passed both automated regression suites and interactive live Chromium verification with zero JS console or CSP errors.
 
 ---
 
@@ -335,6 +335,17 @@ All 26 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **TC-MAN-24** | Student Scorecard | Comprehensive Evaluation Review | View `/session/{code}/results` | Displays Total Score, Accuracy Rate, Peak Streak, and itemized question breakdown with points awarded. | **PASS** |
 | **TC-MAN-25** | Standards & Security | Content Security Policy (CSP Level 3) | Audit browser developer console | Zero inline event violations; zero `eval()` warnings; all interactions bound via DOM event delegation. | **PASS** |
 | **TC-MAN-26** | Ergonomics | Viewport Responsiveness | Test 375px (Mobile) to 1280px (Desktop) | Powerup dock wraps gracefully; touch targets $\ge 44\text{px}$; tables scroll horizontally without breaking container margins. | **PASS** |
+| **TC-MAN-27** | SaaS Onboarding | 3-Tab Switcher & Org Signup + Billing Quota | `QA Tech University`, `/institution/billing` | Tabs switch cleanly via JS; `/dashboard?registered=true` & `Free Trial` quota meters (`1/3`, `0/25`, `0/50`) render. | **PASS** |
+| **TC-MAN-28** | Poka-Yoke Join | `/join` Roll No. Confirmation Modal | `USR2QF`, `Riya QA`, `RN-101` | `#confirmModal` highlights `RN-101`; Cancel closes modal safely; Confirm enters `/session/USR2QF/take`. | **PASS** |
+| **TC-MAN-29** | Super Admin KYB | Two-Key CBT Eligibility Gate | `sa@quizzup.io` verifies & allocates `institutional_pro` | Audit Trail records KYB verification & plan grant; `CBT Eligible: YES` updates live. | **PASS** |
+| **TC-MAN-30** | CBT Roster & Lock | Schedule, Paper Lock (`HTTP 400`), CSV Upload | Upload `qa_roster.csv` -> Dry-Run -> Commit -> Try adding Q3 | Dry-run previews `2 valid row(s), 0 error(s)`; `ADM-...` Admit Codes issued; locked CBT paper blocks new questions. | **PASS** |
+| **TC-MAN-31** | CBT 5-State Runner | Timer, Save & Next, Mark Review & Next, Page Reload | `YUCS9G` + `ADM-YUCS9G-E6066E` on `/cbt/.../take` | Live UTC timer (`00:29:59`->`00:29:32`) & Green/Purple+Check palette persist across `page.reload()`; `/submitted` conceals marks. | **PASS** |
+| **TC-MAN-32** | Live Proctoring | Telemetry Grid & Anomaly Logging | `/proctor/sessions/2` | Candidate monitor shows live `submitted`/`not_started` states and recorded `tab_blur` anomaly flag cleanly. | **PASS** |
+| **TC-MAN-33** | Official Publish & Exports | Controller Sign-Off & Gradebook CSV/PDF Downloads | `/controller/sessions/2` | Gradebook calculates `3 / 8` (`+4 - 1`); **Publish Official Results** unlocks release; CSV (`341` B) & PDF (`1232` B) return `200`. | **PASS** |
+| **TC-MAN-34** | Published Scorecard & CSS | Unlocked Scorecard + Desktop/Mobile Visual Audit | `/cbt/YUCS9G/result?admit_code=ADM-YUCS9G-E6066E` | Displays `3 / 8` (`37.5%`), `Negative Marks Deducted: -1`, white-on-purple `Join Quiz` CTA & red `WRONG: 1` badge with 0 console/CSP errors. | **PASS** |
+
+> **Additional Automated Suites (`v3.0`, 31 new tests bringing total to 130/130):**
+> `tests/test_phase2_tenancy.py` (6), `tests/test_phase3_billing_superadmin.py` (5), `tests/test_phase4_cbt_roster.py` (6), `tests/test_phase5_cbt_runner.py` (5), `tests/test_phase6_proctor_publish_hardening.py` (3), plus Migration `#5` & 3-mode guards in `tests/test_database.py`, `tests/test_game_modes.py`, and `tests/test_pages.py`.
 
 ---
 
