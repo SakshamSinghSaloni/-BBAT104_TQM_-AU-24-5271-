@@ -1,11 +1,15 @@
-# Pareto Analysis of Software Defects
+# Pre-Release Internal QA Defect Pareto Analysis
 
 **Project:** Online Quiz System (**QuizzUp**) — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
-**Milestone:** Stage 8+ — Complete Empirical SQC Defect Analysis (`DEF-001`–`DEF-020`)  
+**Milestone:** Stage 8+ — Pre-Release Internal QA Defect Analysis (`DEF-001`–`DEF-020`)  
+**Scope Notice:** *Pre-deployment internal engineering & browser QA dataset only (`DEF-001`–`DEF-020`). Not post-launch real-world production telemetry.*  
 **Standard:** ISO 9004:2018 (Quality of an Organization — Guidance to Achieve Sustained Success)  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-11
+
+> [!NOTE]
+> **Methodological Scope Clarification:** True production Pareto analysis requires live post-deployment user failure counts over time. Because QuizzUp has not yet completed campus-wide production rollout, this chart strictly tracks **20 real internal development and browser QA bugs (`DEF-001`–`DEF-020`)** logged and closed during system integration and QA verification ([`docs/defect-log.md`](../docs/defect-log.md)). No external or synthetic field telemetry is claimed.  
 
 ---
 
@@ -43,13 +47,13 @@ The complete **20 empirical defects (`DEF-001` through `DEF-020`)** logged acros
 
 ## 3. High-Resolution Pareto Chart
 
-Generated at 300 DPI directly from `tqm/generate_pareto.py` at `tqm/pareto_chart.png`:
+Generated at 300 DPI directly from `tqm/generate_pareto.py` at `tqm/pareto_chart.png` (pre-release QA scope):
 
-![Pareto Chart](pareto_chart.png)
+![Pre-Release Internal QA Defect Pareto Chart](pareto_chart.png)
 
 ```mermaid
 xychart-beta
-    title "Defect Frequency by Category (All 20 Closed Defects)"
+    title "Pre-Release QA Defect Frequency by Category (DEF-001 to DEF-020)"
     x-axis ["UI/UX Sync", "Validation", "Contracts", "Multi-Tenant", "HTTP Cache", "Game Engine", "State Gate", "Deps", "DB Lock", "Sandbox"]
     y-axis "Defects Logged" 0 --> 6
     bar [5, 3, 3, 2, 2, 1, 1, 1, 1, 1]
@@ -66,7 +70,7 @@ xychart-beta
    - *Poka-Yoke Resolution:* Onboarding `login_count`, sticky SSR `/join` form preserving Name & autofocusing Roll No., 4-second visibility-aware polling (`initSessionResultsMonitor`), removal of `required` on Assessment items, and clean student banners.
 2. **Input Validation & Canonical Sanitization (15.0% — 3 defects):**
    - *Incidents:* `DEF-004` (hidden `required` freeze), `DEF-006` (uncaught `ValidationError` 500), `DEF-013` (multi-space/case title bypass).
-   - *Poka-Yoke Resolution:* Dynamic field toggle in `app.js`, global `ValidationError` flash formatting, `" ".join(v.split())` whitespace canonicalization, and `COLLATE NOCASE` columns.
+   - *Poka-Yoke Resolution:* Dynamic field toggle in `app.js`, global `ValidationError` flash formatting, `" ".join(v.split())` whitespace canonicalization, and dialect-safe `func.lower()` unique indexes across SQLite & PostgreSQL.
 3. **Interface & Contract Mismatches (15.0% — 3 defects):**
    - *Incidents:* `DEF-003` (`QuizCreate` arg mismatch), `DEF-005` (`question_count` key drift), `DEF-008` (`list_by_quiz_id` repo alias).
    - *Poka-Yoke Resolution:* Polymorphic service signatures, repository aliases, and full-stack SSR page integration tests (`tests/test_pages.py` — 24 tests).
@@ -90,4 +94,4 @@ xychart-beta
 
 ## 5. Statistical Quality Control (SQC) Conclusion
 
-Addressing the top Vital Few defect drivers permanently eliminated recurring defects across ergonomics, validation, interface contracts, tenant isolation, and cache security. Across the complete **99 automated tests** and **26 manual verification scenarios** (**125 checks**), the platform sustains **zero open defects** and a **$100\%$ pass rate**.
+Addressing the top Vital Few defect drivers permanently eliminated recurring defects across ergonomics, validation, interface contracts, tenant isolation, and cache security. Across the complete **130 automated tests** (`14` test modules) and **34 manual verification scenarios** (**164 total checks**), the platform sustains **zero open defects** and a **$100\%$ pass rate**.

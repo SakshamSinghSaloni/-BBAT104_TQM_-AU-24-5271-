@@ -183,16 +183,22 @@ def generate_fishbone():
                 bbox=dict(boxstyle="square,pad=0.1", facecolor="#ffffff", edgecolor="none", alpha=0.88),
             )
 
-    # Title Banner
-    plt.title(
-        "Ishikawa (Fishbone) Cause-and-Effect Diagram: Root Causes of Duplicate Entries",
-        fontsize=15,
+    # Title Banner & Pre-Release Scope Subtitle
+    fig.suptitle(
+        "Pre-Release Internal QA & Design Ishikawa (6M): Root Causes of Duplicate Entries",
+        fontsize=14.5,
         fontweight="bold",
-        pad=16,
         color="#0f172a",
+        y=0.975,
+    )
+    ax.set_title(
+        "Scope: Proactive Architecture Analysis & Internal QA Defects DEF-001–DEF-020 (Pre-Deployment — Not Field Telemetry)",
+        fontsize=10.0,
+        color="#475569",
+        pad=10,
     )
 
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0, 1, 0.935])
     plt.savefig(OUTPUT_FILE, dpi=300)
     print(f"Ishikawa fishbone diagram successfully generated: {OUTPUT_FILE}")
 

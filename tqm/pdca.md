@@ -5,7 +5,7 @@
 **Candidate:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation: Q06 Reduce Duplicate Entries)  
 **Standard:** ISO 9001:2015 Clause 0.3.2 (PDCA Cycle) & ISO 9004:2018  
-**Version:** 3.0 (Synchronized with Dual Modes, Stage 9 Hardening, QuizzUp UI & 99-Test Suite)  
+**Version:** 3.0 (Synchronized with Multi-Tenant SaaS, Real CBT, 18-Mode Module FMEA, HOQ & 130-Test Suite)  
 **Last Updated:** 2026-12-02  
 
 ---
@@ -45,7 +45,7 @@ flowchart TD
 
     subgraph C4["Cycle 4: Dual Modes, Stage 9 Hardening & TQM Governance (Stages 7–9)"]
         direction TB
-        P4["Plan: FMEA (10 modes), Pareto (20 defects), Dual Modes & QA expansion"]
+        P4["Plan: FMEA (10 modes), Pre-Release QA Pareto (20 defects), Dual Modes & QA"]
         D4["Do: GameService powerups, creator isolation, 4s live polling, QuizzUp UI"]
         C4_chk["Check: 99/99 automated tests + 26/26 manual cases (125 checks); DEF-009..DEF-020"]
         A4["Act: COLLATE NOCASE, no-store anti-bfcache, SSOT stats, 98.98% RPN drop"]
@@ -142,7 +142,7 @@ flowchart TD
 │ PLAN:  - Introduce Dual Assessment Modes (`FR-16`) & Spaced Powerup Engine   │
 │          (`FR-17`: 50:50, Double Surge, 3-Q Cooldown Second Chance).         │
 │        - Conduct comprehensive manual QA (`TC-MAN-01`..`26`), FMEA (10 modes),│
-│          Pareto (20 defects), Ishikawa (6M), and QuizzUp UI refinement.      │
+│          Pre-Release QA Pareto (20 defects), 6M Fishbone & QuizzUp UI.      │
 │                                                                              │
 │ DO:    - Added Alembic revisions `2cb33e28f368`, `fdc637787403`, `c4fb143acc`.│
 │        - Implemented `GameService`, `profile.html` AJAX accordion, 4s live   │
@@ -183,7 +183,7 @@ flowchart TD
 │        - Executed full regression + E2E dress-rehearsal suite (130 tests).   │
 │                                                                              │
 │ ACT:   - Enforced `func.lower()` functional indexes for SQLite/PostgreSQL    │
-│          parity, production `SECRET_KEY` check, and 14-mode FMEA (`99.04%`). │
+│          parity, prod `SECRET_KEY` check, HOQ & 18-mode FMEA (99.04% drop). │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -197,7 +197,7 @@ flowchart TD
 | **Cycle 2** | Desktop Prototype & Pivot | **Stage 5 (Pre-Pivot)** | `docs/voice-of-stakeholder.md` (21 voices), `ADR-003 (Web Pivot)` |
 | **Cycle 3** | Unified Web App & Q06 Defense | **Stages 5–6** | `ADR-004`, Jinja2 SSR Web App, 4-Tier Q06 Architecture, `DEF-001`–`008` closed |
 | **Cycle 4** | Dual Modes, Hardening & TQM Audit | **Stages 7–9** | Dual Modes + Powerups, QuizzUp UI, **99 Automated + 26 Manual Tests**, 10-Mode FMEA (`98.98%` drop), `DEF-009`–`020` closed |
-| **Cycle 5** | Multi-Tenant SaaS & Real CBT (`v3.0`) | **v3.0 Phases 0–6** | Migrations `#5`–`#10` (`16` tables), **130 Automated Tests**, 5-state NTA CBT + Proctor + Publish + PG Parity (`99.04%` FMEA drop) |
+| **Cycle 5** | Multi-Tenant SaaS & Real CBT (`v3.0`) | **v3.0 Phases 0–6** | Migrations `#5`–`#10` (`16` tables), **130 Automated + 34 Manual Tests (`164`)**, 5-state NTA CBT + Proctor + Publish + HOQ & 18-Mode FMEA (`99.04%` drop) |
 
 ---
 
@@ -207,11 +207,13 @@ flowchart TD
 | :--- | :--- | :---: | :--- |
 | **Stakeholder Traceability Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) | **Plan** | 11-column traceability across 19 rows (`SH-01`–`SH-06`, `M01`–`M08`). |
 | **SIPOC Process Map** | [`tqm/sipoc.md`](sipoc.md) | **Plan** | Scopes Authoring, Assessment & Learning Mode workflows and CTQs. |
-| **FMEA Matrix** | [`tqm/fmea.md`](fmea.md) | **Plan / Act** | Evaluates 14 failure modes (`FM-01`–`FM-14`); **99.04% RPN reduction**. |
-| **Pareto Analysis** | [`tqm/pareto.md`](pareto.md) | **Check / Act** | Analyzes all **20 defects (`DEF-001`–`DEF-020`)** matching `defect-log.md`. |
-| **Ishikawa Diagram** | [`tqm/fishbone.md`](fishbone.md) | **Check / Act** | Traces 6M root causes (`ishikawa_fishbone.png` at 300 DPI). |
+| **FMEA Matrix** | [`tqm/fmea.md`](fmea.md) / [`FMEA Excel`](BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx) | **Plan / Act** | Maps all **18 failure modes (`FM-01`–`FM-18`)** across `M01`–`M13` (`5,830 → 56`); **99.04% RPN reduction**. |
+| **Pre-Release QA Pareto** | [`tqm/pareto.md`](pareto.md) | **Check / Act** | Internal QA stratification of **`DEF-001`–`DEF-020`** *(pre-release dev/QA only, not field telemetry)*. |
+| **Pre-Release 6M Fishbone** | [`tqm/fishbone.md`](fishbone.md) | **Check / Act** | Proactive + internal QA 6M root causes (`ishikawa_fishbone.png` at 300 DPI). |
 | **Empirical Defect Register** | [`docs/defect-log.md`](../docs/defect-log.md) | **Check** | Documents all **20 closed defects (`DEF-001`–`DEF-020`)** with 5-Whys RCA. |
-| **QA & Verification Report** | [`docs/testing.md`](../docs/testing.md) | **Check** | **99 automated tests** (JUnit XML) + **26 manual tests** (100% pass). |
+| **House of Quality (HOQ)** | [`tqm/hoq.md`](hoq.md) / [`HOQ Excel`](BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx) | **Plan / Check** | `10 × 10` QFD matrix + roof (`EC-01` **14.9%**, `EC-10` **13.7%**, `EC-07` **11.9%** priorities) & 300 DPI diagram. |
+| **Stakeholder Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) / [`Stakeholder Excel`](BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx) | **Plan** | 11-column traceability across `SH-01`–`SH-12` (`25` rows, `M01`–`M13`) & `VoS-01`–`VoS-33`. |
+| **QA & Verification Report** | [`docs/testing.md`](../docs/testing.md) | **Check** | **130 automated tests** (`14` modules, JUnit XML) + **34 manual tests** = **164 checks (100% pass)**. |
 | **User Manual** | [`docs/user-manual.md`](../docs/user-manual.md) | **Act / Standardize** | Complete instructor, student, Q06 & admin operating manual (12 screenshots). |
 
 ---

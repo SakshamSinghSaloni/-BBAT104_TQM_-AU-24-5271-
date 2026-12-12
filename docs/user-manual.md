@@ -30,7 +30,7 @@ Anchored by **Quality Goal Q06: Reduce Duplicate Entries** (BBAT104 Baseline No.
 ### 1.2 Target Audiences
 - **Instructors / Teachers:** Register/sign in securely, manage isolated quiz libraries, author MCQ / True-False / Short Answer questions, configure **Assessment Mode** vs. **Learning Mode**, launch 6-character PIN sessions, track real-time auto-updating leaderboards, and manage personal profile settings.
 - **Students / Participants:** Join active rooms in seconds via PIN and Roll Number without needing an account, take exams with deterministic shuffled options, use streaks and spaced recovery powerups in Learning Mode, and review immediate itemized scorecards.
-- **System Administrators & QA Engineers:** Manage Alembic schema migrations, database seeding, `/health` probes, and run the **99-test automated QA suite** plus **26 manual verification scenarios**.
+- **System Administrators & QA Engineers:** Manage all `10` Alembic schema migrations, database seeding (`--demo-v3`), `/health` probes, and run the **130-test automated QA suite** plus **34 manual verification scenarios**.
 
 ### 1.3 System Architecture & Technology Stack
 The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlchemy 2.0 ORM (PostgreSQL in production or SQLite WAL in local dev/test):
@@ -64,7 +64,7 @@ The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlch
 |                  Persistence & Relational ORM Layer                      |
 |   - SQLAlchemy 2.0 Models (User, Quiz, Question, Session,                |
 |                            Participant, Submission)                      |
-|   - COLLATE NOCASE UNIQUE Indices, Composite Keys & CASCADE Foreign Keys |
+|   - Dialect-safe func.lower() UNIQUE Indices, Composite Keys & CASCADE FKs   |
 +--------------------------------------------------------------------------+
 ```
 
@@ -117,7 +117,7 @@ The **Instructor Dashboard** (`/dashboard`) provides a tenant-isolated command c
 4. Click **+ Add Quiz**.
 
 > [!IMPORTANT]
-> **Canonical Q06 Duplicate Guard (`DEF-013`):** Quiz titles collapse internal multiple spaces into single spaces (`" ".join(v.split())`) and check uniqueness case-insensitively (`COLLATE NOCASE`). Titles matching an existing quiz differing only in casing or spacing are rejected immediately.
+> **Canonical Q06 Duplicate Guard (`DEF-013` / PG Parity):** Quiz titles collapse internal multiple spaces into single spaces (`" ".join(v.split())`) and enforce tenant-scoped uniqueness case-insensitively (`uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci` via `func.lower()`). Titles differing only in casing or spacing within the same workspace are rejected immediately.
 
 ### 2.4 Question Authoring (MCQ, True/False, Short Answer)
 Click **Questions** or **Edit Questions** to open `/quizzes/{id}/questions`:
@@ -223,8 +223,8 @@ Upon finishing, `/session/{code}/results?participant_id={id}` displays Total Sco
                                      v
 +--------------------------------------------------------------------------+
 |  Tier 1: Relational Storage Constraints (PostgreSQL / SQLite ORM)        |
-|  - UNIQUE users(email), sessions(session_code), quizzes(title NOCASE)    |
-|  - Composite uq_quiz_question_text(quiz_id, question_text NOCASE)        |
+|  - UNIQUE users(email), sessions(session_code), tenant lower(quizzes.title) |
+|  - Composite uq_quiz_question_text_ci(quiz_id, lower(question_text))        |
 |  - Composite uq_session_participant(session_id, student_identifier)      |
 |  - Composite uq_participant_question(participant_id, question_id)        |
 +--------------------------------------------------------------------------+
@@ -249,7 +249,7 @@ If `STU-1001` already joined session `TQM101`, a second attempt (`stu-1001` or `
 ### 5.1 Instructor Troubleshooting
 | Symptom | Probable Cause | Corrective Action |
 | :--- | :--- | :--- |
-| **"A quiz with title '...' already exists."** | Existing quiz matches after collapsing spaces and ignoring case (`COLLATE NOCASE`). | Choose a distinct quiz title (e.g. append Section or Term). |
+| **"A quiz with title '...' already exists."** | Existing quiz matches in the current tenant after collapsing spaces and ignoring case (`func.lower()`). | Choose a distinct quiz title (e.g. append Section or Term). |
 | **HTTP 403 when opening a quiz or deleting.** | Quiz belongs to a different instructor account (`Quiz.creator_id`). | Ensure you are logged into the account that authored the quiz. |
 | **Students cannot join or get redirected to `/join?ended=...`.** | Session code mistyped or instructor already ended the session. | Check `/dashboard` to verify session status is `active` and share exact 6-char code. |
 
@@ -273,7 +273,7 @@ pip install -r requirements.txt
 
 ### 6.2 Database Initialization & Alembic Migrations
 ```powershell
-# Apply all 4 schema migrations (Users, Quizzes, Questions, Sessions, Participants, Submissions)
+# Apply all 10 schema migrations (`e9a1c4f2b805` head across 16 ORM tables)
 alembic upgrade head
 ```
 
@@ -296,4 +296,4 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```powershell
 pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```
-- **Current Verified Baseline:** **99 Automated Tests Passed (100%)** + **26 Manual Test Cases Verified (100%)** = **125 Total Checks Passing**.
+- **Current Verified Baseline (`QuizzUp v3.0`):** **130 Automated Tests Passed (`100%`)** + **34 Manual Test Cases Verified (`100%`)** = **164 Total Checks Passing**. Use `python -m backend.seed --demo-v3` to pre-seed `TQM101`, `LRN101`, `CBT101`, `Apex Engineering University`, and `superadmin@quizzup.io` alongside the baseline dataset.

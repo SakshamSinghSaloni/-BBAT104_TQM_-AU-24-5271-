@@ -24,7 +24,7 @@ flowchart LR
     CTQ --> REQ["📝 SRS Requirement\n(Traceable ID)"]
 ```
 
-This document executes **Stage 2** of the project pipeline, consuming the 6 core stakeholders identified in [Stage 1 (`docs/stakeholders.md`)](stakeholders.md) (`SH-01` through `SH-06`) for the **Implemented `v2.0` Release** (`VoS-01`–`VoS-21`), and extending into **Planned `v3.0`** SaaS & Real CBT voices (`SH-07`–`SH-12`, `VoS-22`–`VoS-33` in Section 2.7).
+This document executes **Stage 2** of the project pipeline, consuming all **12 registered stakeholder groups** in [Stage 1 (`docs/stakeholders.md`)](stakeholders.md) (`SH-01`–`SH-12`) across all **33 verified stakeholder voices (`VoS-01`–`VoS-33`)** delivered in **`QuizzUp v3.0`** (interactive Excel sheet: [`BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx`](../tqm/BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx)).
 
 ---
 
@@ -96,8 +96,8 @@ flowchart TD
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **VoS-08** | SH-03 (QA Lead) | *"Maintain full end-to-end traceability from stakeholder voices through requirements, code modules, and test evidence."* | Process rigor and auditability across releases. | Quality governance & 11-column traceability matrix. | $100\%$ bidirectional traceability linking every Stakeholder & Voice to Module, Code, Test, and Defect Log. | `SRS §1.3`, `SRS §7` |
-| **VoS-09** | SH-03 (QA Lead) | *"Every discovered defect must be logged with empirical metrics and 5-Why root cause data to drive FMEA and Pareto controls."* | Empirical defect analytics for continuous improvement. | IEEE 829 Defect Register & SQC charts. | Automated JUnit XML reports + Defect Register tracking severity, 5-Why RCA, and closure for $100\%$ of 20 defects (`DEF-001`–`DEF-020`). | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
-| **VoS-10** | SH-03 (QA Lead) | *"Verify objectively before release that every Q06 anti-duplicate defense and dual-mode workflow passes 100%."* | Repeatable automated and manual release gating. | CI automated regression suite + manual verification. | $100\%$ pass rate across **99 automated pytest tests** (9 modules) and **26 manual test scenarios (`TC-MAN-01`–`26`)** = **125 verified checks**. | `FR-Q1`–`FR-Q4`, `NFR-08` |
+| **VoS-09** | SH-03 (QA Lead) | *"Every discovered defect must be logged with empirical metrics and 5-Why root cause data to drive FMEA and pre-release QA defect analytics."* | Internal QA defect analytics for continuous improvement. | IEEE 829 Defect Register & Pre-Release QA Pareto/Fishbone. | Automated JUnit XML reports + Defect Register tracking severity, 5-Why RCA, and closure for $100\%$ of 20 internal QA defects (`DEF-001`–`DEF-020`). | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | *"Verify objectively before release that every Q06 anti-duplicate defense, 3-mode flow, SaaS RBAC, and CBT check passes 100%."* | Repeatable automated and manual release gating. | CI automated regression suite + manual verification. | $100\%$ pass rate across **130 automated pytest tests** (`14` modules) and **34 manual test scenarios (`TC-MAN-01`–`34`)** = **164 verified checks**. | `FR-Q1`–`FR-Q7`, `NFR-08` |
 
 ---
 
@@ -124,17 +124,17 @@ flowchart TD
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **VoS-15** | SH-06 (Platform Ops) | *"The system must handle multiple concurrent student submissions during an exam without database file-lock errors."* | Concurrency and multi-user scalability. | Production RDBMS support & SQLite concurrency pragmas. | Engine supports concurrent writes via PostgreSQL pooling or SQLite WAL + `check_same_thread=False`. Write timeouts $= 0$. | `NFR-05`, `ADR-002` |
-| **VoS-16** | SH-06 (Platform Ops) | *"Database schema changes must be reproducible and automated across environments."* | Version-controlled schema management. | Alembic schema migration scripts. | All DDL managed through 4 tracked Alembic migrations (`alembic upgrade head`). Manual SQL scripts on prod $= 0$. | `NFR-06`, `alembic/` |
+| **VoS-16** | SH-06 (Platform Ops) | *"Database schema changes must be reproducible and automated across environments."* | Version-controlled schema management. | Alembic schema migration scripts. | All DDL managed through **10 tracked Alembic migrations** (`alembic upgrade head`, SQLite & PG parity). Manual SQL scripts on prod $= 0$. | `NFR-06`, `alembic/` |
 | **VoS-17** | SH-06 (Platform Ops) | *"I need health-check endpoints to verify backend availability and uptime."* | Operational observability. | Readiness health probes. | `GET /health` and `GET /api/health` return `200 OK` JSON status with documentation link in $< 50\text{ ms}$. | `NFR-07`, `backend/main.py` |
 
 ---
 
-### 2.7 Planned `v3.0` Voices — Multi-Institutional SaaS, Onboarding & Real CBT (`VoS-22` – `VoS-33`)
+### 2.7 `v3.0` SaaS, Solo Onboarding & Proctored Real CBT Voices (`VoS-22` – `VoS-33`)
 
 > [!NOTE]
-> **Status — Planned (`v3.0` Roadmap):** Voices `VoS-22`–`VoS-33` define upcoming SaaS, Solo Tutor, 3-Mode, and Real CBT capabilities specified in [`docs/roadmap-v3.md`](roadmap-v3.md) and [`docs/SRS.md` §8](SRS.md#8-planned-v30-specifications-multi-institutional-saas-and-real-cbt). They are not yet active in the `v2.0` runtime.
+> **Status — Implemented & Verified (`QuizzUp v3.0`):** Voices `VoS-22`–`VoS-33` are live in `QuizzUp v3.0` across Alembic migrations `#5`–`#10` and verified end-to-end across `tests/test_phase2..6` and `TC-MAN-27`–`34`.
 
-| VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target Planned SRS ID |
+| VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Implemented SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **VoS-22** | SH-02 (Learner / Class Student) | *"Separate fun Learning quizzes from strict Class Unit Tests, and let me double-check my Roll No. before joining so typos don't block me."* | Explicit `learning` vs `class_test` mode split + Roll No. typo guard without login friction. | 3-Mode taxonomy + `/join` Poka-Yoke Roll No. modal. | Confirm pop-up intercepts 100% of `/join` submits; `class_test` blocks powerups (`403`); account-free join preserved. | `FR-MODE-01`, `FR-Q4` (Phase 1) |
 | **VoS-23** | SH-08 (Institution Admin) & SH-01 (Solo Educator) | *"Let colleges register an organization or freelance tutors pick a Solo plan, and let staff join existing orgs via invite without creating duplicate orgs."* | Multi-tenant onboarding (Institution / Join / 1-seat Solo workspace) with Q06 tenant deduplication. | `Institution`, `InstitutionInvite`, `InstitutionMembership` + Search-Before-Add. | Canonical `canonical_name` (`UNIQUE`) returns `409` on duplicate org; resend invite rotates token; Solo plan provisions 1-seat tenant. | `FR-INST-01`, `FR-INST-02`, `FR-Q5` (Phase 2) |
@@ -163,38 +163,38 @@ flowchart TD
 | **VoS-06** | SH-02 (Student) | Idempotent joins, double-submit protection & sticky form recovery | `FR-Q1`, `FR-10`, `FR-11` |
 | **VoS-07** | SH-02 (Student) | Instant result transparency & scorecard | `FR-13` |
 | **VoS-08** | SH-03 (QA Lead) | TQM pipeline compliance & 11-column traceability | `SRS §1.3`, `SRS §7` |
-| **VoS-09** | SH-03 (QA Lead) | Empirical defect logging for FMEA & Pareto (`DEF-001`–`DEF-020`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
-| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (99 + 26 = 125 checks) | `FR-Q1`–`FR-Q4`, `NFR-08` |
+| **VoS-09** | SH-03 (QA Lead) | Internal QA defect logging for FMEA & pre-release Pareto (`DEF-001`–`DEF-020`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (130 + 34 = 164 checks) | `FR-Q1`–`FR-Q7`, `NFR-08` |
 | **VoS-11** | SH-04 (Institution) | Cascade integrity, answer-key omission & option shuffling | `NFR-01`, `FR-Q1`, `FR-16` |
 | **VoS-12** | SH-04 (Institution) | Chronological ISO 8601 audit timestamps | `NFR-02` |
 | **VoS-13** | SH-05 (Engineering) | 3-tier decoupling & strict CSP Level 3 frontend | `NFR-04` |
 | **VoS-14** | SH-05 (Engineering) | Pre-add Pydantic boundary validation | `FR-Q2` |
 | **VoS-15** | SH-06 (Platform Ops) | Concurrent multi-user persistence | `NFR-05`, `ADR-002` |
-| **VoS-16** | SH-06 (Platform Ops) | Reproducible Alembic migrations (4 revisions) | `NFR-06` |
+| **VoS-16** | SH-06 (Platform Ops) | Reproducible Alembic migrations (10 revisions, PG/SQLite parity) | `NFR-06`, `NFR-10` |
 | **VoS-17** | SH-06 (Platform Ops) | Uptime health check endpoints (`/health`, `/api/health`) | `NFR-07` |
 | **VoS-18** | SH-01 (Teacher) | Instructor profile dashboard, display name update & password change | `FR-15` |
 | **VoS-19** | SH-01, SH-02 | Dual Assessment Modes (`assessment` vs. `learning`) | `FR-16` |
 | **VoS-20** | SH-02 (Student) | Capped powerups (`MAX_POWERUPS=3`), distinct drops & Spaced Second Chance | `FR-17`, `FR-Q1` |
-| **VoS-21** | SH-01 (Teacher) | Instructor account registration, login security & anti-bfcache logout guard | `FR-AUTH-01`, `FR-AUTH-02`, `FR-AUTH-03` (`Verified v2.0`) |
-| **VoS-22** | SH-02 (Learner / Student) | 3-Mode taxonomy (`learning`/`class_test`/`cbt`) & `/join` Roll No. confirmation modal | `FR-MODE-01`, `FR-Q4` (`Planned v3.0`) |
-| **VoS-23** | SH-08 / SH-01 (Admin / Solo) | Institution signup, invite join, Solo Tutor 1-seat workspace & Q06 org dedupe | `FR-INST-01`, `FR-INST-02`, `FR-Q5` (`Planned v3.0`) |
-| **VoS-24** | SH-01 / SH-08 | Tenant-scoped quiz uniqueness & multi-org membership switcher | `FR-INST-03`, `FR-INST-04` (`Planned v3.0`) |
-| **VoS-25** | SH-07 (Super Admin) | Institution KYB verification gate for Real CBT & tenant suspension | `FR-SUB-01`, `FR-Q6` (`Planned v3.0`) |
-| **VoS-26** | SH-12 (Billing Ops) | Subscription plan quotas & idempotent billing webhook handling | `FR-SUB-02`, `FR-SUB-03`, `FR-Q6` (`Planned v3.0`) |
-| **VoS-27** | SH-09 (Exam Controller) | CSV candidate roster import with Q06 duplicate preview & Admit Cards | `FR-CBT-01`, `FR-Q7` (`Planned v3.0`) |
-| **VoS-28** | SH-09 (Exam Controller) | CBT schedule windows, negative marking & pre-exam paper locking | `FR-CBT-02`, `FR-CBT-03` (`Planned v3.0`) |
-| **VoS-29** | SH-11 (CBT Candidate) | Authoritative server timer & expiry auto-finalization | `FR-CBT-04`, `NFR-11` (`Planned v3.0`) |
-| **VoS-30** | SH-11 (CBT Candidate) | NTA 5-state question palette, continuous autosave & disconnect resume | `FR-CBT-05`, `FR-CBT-06` (`Planned v3.0`) |
-| **VoS-31** | SH-10 (Proctor) | Live browser telemetry monitoring, warnings & audited interventions | `FR-PROCTOR-01`, `FR-PROCTOR-02` (`Planned v3.0`) |
-| **VoS-32** | SH-09 / SH-11 | Concealed CBT scores until Exam Controller moderation & official publish | `FR-CTRL-01`, `FR-CTRL-02` (`Planned v3.0`) |
-| **VoS-33** | SH-06 (Platform Ops) | PostgreSQL & SQLite dialect-safe case-insensitive uniqueness parity | `NFR-10`, `NFR-12` (`Planned v3.0`) |
+| **VoS-21** | SH-01 (Teacher) | Instructor account registration, login security & anti-bfcache logout guard | `FR-AUTH-01`, `FR-AUTH-02`, `FR-AUTH-03` (`Verified v2.0+`) |
+| **VoS-22** | SH-02 (Learner / Student) | 3-Mode taxonomy (`learning`/`class_test`/`cbt`) & `/join` Roll No. confirmation modal | `FR-MODE-01`, `FR-Q4` (`Verified v3.0`) |
+| **VoS-23** | SH-08 / SH-01 (Admin / Solo) | Institution signup, invite join, Solo Tutor 1-seat workspace & Q06 org dedupe | `FR-INST-01`, `FR-INST-02`, `FR-Q5` (`Verified v3.0`) |
+| **VoS-24** | SH-01 / SH-08 | Tenant-scoped quiz uniqueness & multi-org membership switcher | `FR-INST-03`, `FR-INST-04` (`Verified v3.0`) |
+| **VoS-25** | SH-07 (Super Admin) | Institution KYB verification gate for Real CBT & tenant suspension | `FR-SUB-01`, `FR-Q6` (`Verified v3.0`) |
+| **VoS-26** | SH-12 (Billing Ops) | Subscription plan quotas & idempotent billing webhook handling | `FR-SUB-02`, `FR-SUB-03`, `FR-Q6` (`Verified v3.0`) |
+| **VoS-27** | SH-09 (Exam Controller) | CSV candidate roster import with Q06 duplicate preview & Admit Cards | `FR-CBT-01`, `FR-Q7` (`Verified v3.0`) |
+| **VoS-28** | SH-09 (Exam Controller) | CBT schedule windows, negative marking & pre-exam paper locking | `FR-CBT-02`, `FR-CBT-03` (`Verified v3.0`) |
+| **VoS-29** | SH-11 (CBT Candidate) | Authoritative server timer & expiry auto-finalization | `FR-CBT-04`, `NFR-11` (`Verified v3.0`) |
+| **VoS-30** | SH-11 (CBT Candidate) | NTA 5-state question palette, continuous autosave & disconnect resume | `FR-CBT-05`, `FR-CBT-06` (`Verified v3.0`) |
+| **VoS-31** | SH-10 (Proctor) | Live browser telemetry monitoring, warnings & audited interventions | `FR-PROCTOR-01`, `FR-PROCTOR-02` (`Verified v3.0`) |
+| **VoS-32** | SH-09 / SH-11 | Concealed CBT scores until Exam Controller moderation & official publish | `FR-CTRL-01`, `FR-CTRL-02` (`Verified v3.0`) |
+| **VoS-33** | SH-06 (Platform Ops) | PostgreSQL & SQLite dialect-safe case-insensitive uniqueness parity | `NFR-10`, `NFR-12` (`Verified v3.0`) |
 
 ---
 
 ## 4. Downstream Traceability Status
 
-Stage 2 traceability feeds directly into both the completed `v2.0` project artifacts and the Planned `v3.0` roadmap:
-1. **Requirements Specification:** [docs/SRS.md](SRS.md) (`FR-AUTH-01`–`03`, `FR-01`–`17`, `FR-Q1`–`Q4`, `NFR-01`–`08` Implemented `v2.0`; §8 Planned `v3.0`).
-2. **Multi-Tenant & CBT Roadmap:** [docs/roadmap-v3.md](roadmap-v3.md) (Phases 0–6).
-3. **Module Allocation:** [docs/stakeholders.md](stakeholders.md) (11-column traceability across `M01`–`M08` Verified; `M09`–`M13` Planned).
+Stage 2 traceability feeds directly into the delivered `QuizzUp v3.0` engineering & TQM ecosystem:
+1. **Requirements Specification:** [docs/SRS.md](SRS.md) (`FR-AUTH-01`–`03`, `FR-01`–`17`, `FR-Q1`–`Q7`, `NFR-01`–`12` — **100% Implemented**).
+2. **House of Quality (HOQ / QFD):** [tqm/hoq.md](../tqm/hoq.md) & [BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx](../tqm/BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx).
+3. **Module Allocation & Excel Register:** [docs/stakeholders.md](stakeholders.md) & [BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx](../tqm/BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx) (`M01`–`M13` Verified).
 4. **Verification & Quality Audits:** [docs/testing.md](testing.md), [docs/defect-log.md](defect-log.md), and [tqm/](../tqm/README.md).

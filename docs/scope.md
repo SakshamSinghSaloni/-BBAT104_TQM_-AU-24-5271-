@@ -1,7 +1,7 @@
 # Scope Definition
 
 **Project:** Online Quiz System (**QuizzUp**) — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (Synchronized with Dual Assessment Modes, Stage 9 Hardening & 99-Test Baseline)  
+**Version:** 3.0 (Multi-Tenant SaaS, Proctored Real CBT, 18-Mode Module FMEA, HOQ & 130-Test Suite)  
 **Date:** 2026-12-02  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Architecture:** Unified Web Platform (FastAPI + Jinja2 + SQLAlchemy 2.0 ORM + Alembic)  
@@ -34,14 +34,14 @@
 **Implementation scope:**
 - Backend REST API endpoints (`/api/auth`, `/api/quizzes`, `/api/questions`, `/api/sessions`, `/health`, `/api/health`).
 - Decoupled Domain Service layer (`AuthService`, `QuizService`, `QuestionService`, `SessionService`, `GradingService`, `GameService`).
-- SQLAlchemy 2.0 Repository layer with 4 Alembic schema migrations and PostgreSQL / SQLite WAL support.
+- SQLAlchemy 2.0 Repository layer with **10 Alembic schema migrations** and full PostgreSQL / SQLite WAL parity.
 - Unified Web Application (**QuizzUp** UI via FastAPI + Jinja2 SSR + Deep Purple/Cyan responsive CSS + CSP Level 3 Vanilla JS).
 
 ### 2.2 Q06 Quality Goal Features (4 features)
 
 | # | Feature | Scope |
 |---|---------|-------|
-| 1 | **Unique ID Constraints** | Database-level PKs, `COLLATE NOCASE` unique titles/questions, unique emails/codes, and composite unique keys (`uq_quiz_question_text`, `uq_session_participant`, `uq_participant_question`) |
+| 1 | **Unique ID Constraints** | Database-level PKs, dialect-safe `func.lower()` unique titles/questions (PostgreSQL + SQLite parity), unique emails/codes, and composite unique keys (`uq_quiz_question_text`, `uq_session_participant`, `uq_participant_question`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`) |
 | 2 | **Pre-add Validation** | Pydantic v2 validation collapsing internal multi-whitespace (`" ".join(v.split())`), trimming blank strings, and checking bounds/MCQ consistency prior to DB persistence |
 | 3 | **Search Before Add** | Canonical service-layer duplicate detection queries before inserts/updates, raising `HTTP 409 Conflict` early |
 | 4 | **Confirmation Dialogs** | Accessible Poka-Yoke modal prompts (`_confirm_modal.html`) and double-submit button disabling for deletions, session termination, and exam submissions |
@@ -60,7 +60,7 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 
 | Deliverable | Description | Status |
 |-------------|------------|:------:|
-| AIAG/VDA FMEA Matrix | **10 failure modes** (`FM-01`–`FM-10`) analyzed; **98.98% aggregate RPN reduction** (`3,250` $\rightarrow$ `33`) documented | ✅ Complete |
+| AIAG/VDA Module FMEA & HOQ | **18 module-mapped failure modes** (`FM-01`–`FM-18`, `M01`–`M13`); **99.04% aggregate RPN reduction** (`5,830` $\rightarrow$ `56`) + **10×10 HOQ** + 3 Excel workbooks | ✅ Complete |
 | SIPOC Process Flowcharts | High-level and detailed SIPOC workflows covering Authoring, Assessment, and Learning Mode lifecycles | ✅ Complete |
 | Voice of Stakeholder & CTQ Flowdown | Systematic translation of **21 stakeholder voices** (`VoS-01`–`VoS-21`) across 11-column module traceability matrix | ✅ Complete |
 | Empirical Defect Register | IEEE 829 / ISO 9001 tracking across **20 closed defects** (`DEF-001`–`DEF-020`) with 5-Why root cause analysis | ✅ Complete |
@@ -69,10 +69,10 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 
 | Deliverable | Description | Status |
 |-------------|------------|:------:|
-| Pareto Analysis (80/20) | Empirical Juran Pareto categorization across all **20 defects** (`DEF-001`–`DEF-020`) with 300 DPI chart (`tqm/pareto_chart.png`) | ✅ Complete |
-| Ishikawa Fishbone Diagram | 6M cause-and-effect root analysis with 300 DPI publication diagram (`tqm/ishikawa_fishbone.png`) | ✅ Complete |
+| Pre-Release QA Pareto (`DEF-001`–`020`) | Internal dev & browser QA Pareto (`tqm/pareto.md` / `pareto_chart.png` — pre-release QA only) | ✅ Complete |
+| Pre-Release 6M Ishikawa Diagram | Proactive design & internal QA cause-and-effect map (`tqm/fishbone.md` / `ishikawa_fishbone.png`) | ✅ Complete |
 | Deming PDCA Improvement Cycle | **4 evolutionary Kaizen cycles** tracing progression from Cycle 1 schema to Cycle 4 governance & Stage 9 hardening | ✅ Complete |
-| Automated & Manual QA Suite | **99 automated pytest tests** (across 9 modules) + **26 manual test cases** = **125 verified checks (100% passing)** | ✅ Complete |
+| Automated & Manual QA Suite | **130 automated pytest tests** (`14` modules) + **34 manual test cases** = **164 verified checks (100% passing)** | ✅ Complete |
 
 ### Final Demonstration & Viva (10 marks)
 
@@ -80,7 +80,7 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 |-------------|------------|:------:|
 | Live Software Demonstration | Zero-install execution covering instructor workflows, Assessment Mode, and Learning Mode streaks/powerups | ✅ Ready |
 | Bug-Handling & Poka-Yoke Defense | Live demonstration of HTTP 409 duplicate blocking, sticky form recovery, submission locks, and Spaced Retrieval in-place updates | ✅ Ready |
-| Oral Viva on TQM Tool Selections | Empirical defense of FMEA, Pareto, Fishbone, SIPOC, and Deming PDCA methodologies | ✅ Ready |
+| Oral Viva on TQM Tool Selections | Empirical defense of Stakeholder Excel, Module FMEA, HOQ, SIPOC, PDCA & pre-release QA defect analytics | ✅ Ready |
 
 ### Documentation & Repository Health (5 marks)
 
@@ -106,38 +106,38 @@ The following items remain explicitly **out of scope** for both the `v2.0` relea
 | Third-Party LMS Enterprise SSO (LTI / SAML) | Hybrid authentication (salted `bcrypt` signed cookies, institution invites, and Admit Codes / ephemeral PINs) satisfies requirements |
 | Distributed Message Brokers / Distributed Cache | Single-node FastAPI + SQLite WAL / PostgreSQL meets latency targets cleanly without broker sprawl |
 
-### 4.2 Promoted to Planned `v3.0` SaaS & Real CBT Roadmap
+### 4.2 Delivered in `QuizzUp v3.0` (Promoted from Roadmap Phases 1–6 to Production Scope)
 
-Items previously excluded from the `v2.0` academic baseline are now scheduled across **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) (*not yet implemented in `v2.0` code*):
+All capabilities from **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) are **implemented and verified in `v3.0`** across Alembic revisions `#5`–`#10`:
 
-| Planned Capability | Target Phase | Notes |
-|--------------------|:------------:|-------|
+| Delivered Capability | Phase | Notes |
+|--------------------|:-----:|-------|
 | Three-Mode Split (`learning`, `class_test`, `cbt`) & `/join` Roll No. Confirm Modal | Phase 1 | Keeps learning & class/unit tests frictionless with Roll No. typo prevention |
 | Multi-Institutional Onboarding, **Solo Educator** 1-Seat Workspaces & Membership RBAC | Phase 2 | Register Institute, Join via Invite/Code, or Solo Educator tenant |
 | Commercial Subscription Plans, Quotas & Super Admin Control Plane | Phase 3 | Trial vs paid quotas, KYB verification gating Real CBT, webhook idempotency |
 | Real CBT Candidate Roster, Exam Scheduling, Paper Locking & 5-State NTA Runner | Phases 4–5 | Verified CSV/OTP roster, server timer, continuous autosave & reconnect resume |
-| Live Browser-Telemetry Proctor Console & Controller Result Release | Phase 6 | Tab/fullscreen alerts, audited extra time/force-submit, delayed official publish |
+| Live Browser-Telemetry Proctor Console, Controller Official Publish & PG Parity | Phase 6 | Tab/fullscreen alerts, audited extra time/force-submit, delayed official publish, `func.lower()` DDL |
 
 ---
 
 ## 5. Duplicate Definition per Entity
 
-### 5.1 Implemented Core Entities (`v2.0` Live Codebase)
+### 5.1 Implemented Core Entities (`v3.0` Live Codebase)
 
-This table defines duplicate enforcement active today across the 6 implemented ORM entities:
+This table defines duplicate enforcement active today across the **16 implemented ORM entities** (`6` core + `10` SaaS/CBT):
 
 | Entity | Duplicate Condition | Enforcement Mechanism |
 |--------|-------------------|----------------------|
 | **User** | Identical email address (case-insensitive, trimmed). | DB UNIQUE index (`ix_users_email`) + Service Search-Before-Add (`HTTP 409 Conflict`) |
-| **Quiz** | Identical canonicalized title (case-insensitive, internal multi-whitespace collapsed to single spaces via `" ".join(v.split())`, `DEF-013`). | DB `COLLATE NOCASE` UNIQUE index (`ix_quizzes_title`) + Tier 2/3 Search-Before-Add (`HTTP 409`) |
-| **Question** | Same `quiz_id` + identical canonicalized `question_text` (case-insensitive, whitespace-collapsed). Identical prompts across different quizzes are permitted. | DB Composite `COLLATE NOCASE` UNIQUE constraint (`uq_quiz_question_text`) + Service pre-add check |
+| **Quiz** | Identical canonicalized title within an organization (`institution_id`), case-insensitive & multi-whitespace collapsed (`DEF-013`). | DB `func.lower(title)` unique indexes (`uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci`) + Tier 2/3 Search-Before-Add (`HTTP 409`) |
+| **Question** | Same `quiz_id` + identical canonicalized `question_text` (case-insensitive, whitespace-collapsed). Identical prompts across different quizzes are permitted. | DB Composite `func.lower(question_text)` unique index (`uq_quiz_question_text_ci`) + Service pre-add check |
 | **Session** | Same `session_code` (globally unique 6-char room PIN). Same quiz can have multiple live/ended sessions. | DB UNIQUE index (`ix_sessions_session_code`) + collision-retry generator |
 | **Participant** | Same `session_id` + uppercased `student_identifier`. Same student roll number may join other distinct sessions. | DB Composite UNIQUE constraint (`uq_session_participant`) + pre-join `HTTP 409` check + sticky SSR recovery (`DEF-014`) |
 | **Submission** | Same `participant_id` + `question_id`. Strictly one submission row per question per student; Learning Mode *Second Chance* retries update this existing row in place via SQL `UPDATE`. | DB Composite UNIQUE constraint (`uq_participant_question`) + pre-submit guard + client double-submit lock |
 
-### 5.2 Planned SaaS & Real CBT Entities (`v3.0` Roadmap — Not Yet Migrated)
+### 5.2 Delivered SaaS & Real CBT Entities (`QuizzUp v3.0` — Migrated & Verified)
 
-| Entity | Planned Duplicate Condition | Planned Enforcement Mechanism |
+| Entity | Enforced Duplicate Condition | Implemented Enforcement Mechanism |
 |--------|-----------------------------|-------------------------------|
 | **Quiz (Updated in Phase 2)** | Same `institution_id` + canonicalized title (replacing global uniqueness so distinct colleges can share quiz titles). | Tenant-scoped `UNIQUE(institution_id, title)` (`func.lower()` / dialect-safe parity) + Search-Before-Add (`409`) |
 | **Institution** | Same canonicalized institution name (`canonical_name`), `slug`, or verified non-public `official_domain`. | DB `UNIQUE` indices + Search-Before-Add (`409` prompting "Join Existing Institute"); consumer domains excluded |

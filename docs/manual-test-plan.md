@@ -56,7 +56,7 @@ flowchart TD
     TS6["Suite 6: Powerup Mechanics (TC-17..19)"]
     TS7["Suite 7: Spaced Retrieval Engine (TC-20..22)"]
     TS8["Suite 8: Analytics & Leaderboard (TC-23..24)"]
-    TS9["Suite 9: Security & CSP Level 3 (TC-25..26)"]
+    TS9["Suite 9: Security & CSP Level 3 (TC-MAN-25..26)"]
 
     TS1 --> TS2 --> TS3 --> TS4
     TS3 --> TS5 --> TS6 --> TS7 --> TS8 --> TS9
@@ -122,7 +122,7 @@ flowchart TD
   2. Select radio button `🎓 Learning Mode (Formative & Gamified)`.
   3. Click `+ Add Quiz`.
 - **Expected Outcome:** Operation blocked by Canonical Ingress & Search-Before-Add (Q06 / DEF-013); danger alert displayed: `A quiz with title 'Statistical Process Control Mastery' already exists... Duplicate quizzes are not allowed.` Zero duplicate rows in database.
-- **Quality Tier:** Tier 2 (Canonical Ingress Normalization), Tier 3 (Search-Before-Add), & Tier 1/4 (`ix_quizzes_title` UNIQUE COLLATE NOCASE).
+- **Quality Tier:** Tier 2 (Canonical Ingress Normalization), Tier 3 (Search-Before-Add), & Tier 1 (`uq_institution_quiz_title_ci` / `func.lower(title)` tenant unique index, evolved from `v2.0` `COLLATE NOCASE`).
 
 #### TC-MAN-06: Question Authoring across Types (MCQ, True/False, Short Answer)
 - **Test Objective:** Verify multi-type question authoring and MCQ option consistency.
@@ -459,7 +459,7 @@ Any defect discovered during manual test execution must be classified according 
 | **Suite 6** | Powerup Inventory Mechanics | TC-17 to TC-19 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 7** | Spaced Retrieval Second Chance | TC-20 to TC-22 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 8** | Analytics & Leaderboards | TC-23 to TC-24 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 9** | Security & Responsiveness | TC-25 to TC-26 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 9** | Security & Responsiveness | TC-MAN-25 to TC-MAN-26 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 10** | Multi-Tenant SaaS, `/join` Modal & KYB | TC-27 to TC-29 | **100% PASS** | 0 | 2026-12-03 |
 | **Suite 11** | Real CBT Runner, Proctor & Official Publish | TC-30 to TC-34 | **100% PASS** | 0* | 2026-12-03 |
 | **TOTAL** | **Full `v3.0` Platform Verification** | **34 Test Cases** | **100% PASS** | **0** | **VERIFIED (2026-12-03)** |

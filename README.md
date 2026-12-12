@@ -1,18 +1,18 @@
-# Online Quiz Assessment System (**QuizzUp**) — Q06: Reduce Duplicate Entries
+# Online Quiz Assessment System (**QuizzUp v3.0**) — Q06: Reduce Duplicate Entries
 
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No. `AU-24-5271`)  
 **Academic Session:** 2026–27  
 **Quality Goal:** **Q06 — Reduce Duplicate Entries**  
-**Architecture:** Unified Web Platform (FastAPI + Jinja2 + SQLAlchemy 2.0 ORM + Alembic)  
+**Architecture:** Multi-Tenant SaaS & Proctored CBT Web Platform (FastAPI + Jinja2 + SQLAlchemy 2.0 + Alembic)  
 
 ---
 
 ## 1. Problem Statement & Quality Objectives
 
-Online educational assessment platforms are highly vulnerable to relational and operational duplicate entries: duplicate test submissions, repeated student enrollments in a single test room, conflicting quiz titles, and identical question prompts.
+Online educational assessment platforms are highly vulnerable to relational and operational duplicate entries: duplicate test submissions, repeated student enrollments in a single test room, conflicting quiz titles across departments, identical question prompts, duplicate bulk CSV candidate rosters, and replayed webhook upgrades.
 
-This project engineers a production-grade **Online Quiz System** governed by Total Quality Management (TQM) principles. Specifically addressing **Quality Goal Q06 (Reduce Duplicate Entries)**, the platform implements a four-tier defense architecture ensuring zero duplicate entries across the assessment lifecycle.
+This project engineers a production-grade **Online Quiz & Proctored CBT Platform (`QuizzUp v3.0`)** governed by Total Quality Management (TQM) principles. Specifically addressing **Quality Goal Q06 (Reduce Duplicate Entries)**, the platform enforces a **four-tier defense architecture** guaranteeing zero duplicate entries across ephemeral Learning/Class Test rooms, multi-institutional SaaS tenants, and high-stakes proctored CBTs.
 
 ### Assigned TQM Configuration
 
@@ -21,7 +21,7 @@ This project engineers a production-grade **Online Quiz System** governed by Tot
 | **Baseline Project** | Online Quiz System (Baseline No. 9) |
 | **Quality Goal** | **Q06: Reduce Duplicate Entries** |
 | **Q06 Core Features** | 1. Unique ID Constraints &bull; 2. Pre-add Validation &bull; 3. Search Before Add &bull; 4. Poka-Yoke Confirmation Dialogs |
-| **Target Defect Rate** | **Zero duplicate entries** ($D = 0$) across concurrent operations |
+| **Target Defect Rate** | **Zero duplicate entries** ($D = 0$) across concurrent classroom & CBT operations |
 
 ---
 
@@ -29,10 +29,10 @@ This project engineers a production-grade **Online Quiz System** governed by Tot
 
 ```mermaid
 flowchart TD
-    T4["Tier 4: Poka-Yoke (Client / UI)\n• Double-click submission lock\n• Modal confirmation on destructive actions"]
-    T3["Tier 3: Search Before Add (Service Layer)\n• Duplicate title queries (QuizService)\n• Pre-join identifier verification (SessionService)\n• HTTP 409 Conflict early exits"]
-    T2["Tier 2: Pre-Add Validation (Data Contracts)\n• Pydantic model sanitization\n• Whitespace trimming & boundary checks\n• Structural MCQ option validation"]
-    T1["Tier 1: Relational Storage Constraints (Database)\n• UNIQUE indices on quiz titles & session codes\n• Composite UNIQUE(session_id, student_identifier)\n• Composite UNIQUE(participant_id, question_id)"]
+    T4["Tier 4: Poka-Yoke (Client / UI)\n• Roll No. confirmation modal on /join & double-submit locks\n• Secondary confirmation modals on delete, end, publish & force-submit"]
+    T3["Tier 3: Search Before Add (Service Layer)\n• Tenant-scoped quiz/question collision checks (HTTP 409)\n• Canonical org dedupe, CSV dry-run preview & pre-join checks"]
+    T2["Tier 2: Pre-Add Validation (Data Contracts)\n• Pydantic v2 whitespace collapsing (' '.join(v.split()))\n• Bounds checking, consumer email checks & MCQ option validation"]
+    T1["Tier 1: Relational Storage Constraints (Database — PG & SQLite Parity)\n• Dialect-safe func.lower() functional unique indexes (0 COLLATE NOCASE)\n• Composite keys: uq_session_participant, uq_participant_question, uq_cbt_session_roll,\n  uq_cbt_session_user, uq_cbt_participant_question, uq_user_institution_membership"]
 
     T4 --> T3 --> T2 --> T1
 
@@ -42,10 +42,10 @@ flowchart TD
     style T1 fill:#3b82f6,color:#fff
 ```
 
-1. **Tier 1 (Storage):** Relational engine uniqueness (`ix_quizzes_title`, `ix_users_email`, `ix_sessions_session_code`, `uq_quiz_question_text`, `uq_session_participant`, `uq_participant_question`).
-2. **Tier 2 (Pre-Add):** Input sanitization, whitespace normalization, and data validation via Pydantic schemas.
-3. **Tier 3 (Service Layer):** Search-Before-Add verification queries raising HTTP 409 Conflict prior to any insert operation.
-4. **Tier 4 (Presentation):** Client-side Poka-Yoke confirmation modals and double-submission blockers.
+1. **Tier 1 (Storage):** Dialect-safe relational uniqueness across all `16` ORM tables (`ix_users_email`, `uq_institution_quiz_title_ci`, `uq_unscoped_quiz_title_ci`, `uq_quiz_question_text_ci`, `ix_sessions_session_code`, `uq_session_participant`, `uq_participant_question`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`, `ix_audit_logs_idempotency_key`), verified for PostgreSQL and SQLite parity (`0` `COLLATE NOCASE`).
+2. **Tier 2 (Pre-Add):** Input sanitization, canonical internal whitespace normalization, CSV schema checks, and Pydantic v2 validation (`HTTP 422`).
+3. **Tier 3 (Service Layer):** Search-Before-Add collision queries raising `HTTP 409 Conflict` plus dry-run CSV collision preview reports before atomic commits.
+4. **Tier 4 (Presentation):** Client-side Poka-Yoke confirmation modals (`/join` Roll No. dialog, delete, session end, official CBT publish, proctor force-submit) and double-submission blockers.
 
 ---
 
@@ -53,44 +53,42 @@ flowchart TD
 
 | Layer | Technology | Purpose |
 |-------|------------|---------|
-| **Web Framework** | **FastAPI** + **Uvicorn** | High-performance asynchronous web & REST backend |
-| **Frontend & SSR** | **Jinja2 Templates** + Vanilla JS/CSS | Zero-install unified web interface for instructors and students |
-| **Persistence / ORM** | **SQLAlchemy 2.0** | Modern typed declarative ORM with connection pooling |
-| **Database Migrations** | **Alembic** | Automated, version-controlled schema evolution |
-| **Database Engines** | **PostgreSQL** (Prod) / **SQLite** (Dev/Test) | Engine portability with strict relational cascades |
-| **Security & Auth** | **bcrypt** + **itsdangerous** | Salted password hashing & signed HTTP-only session cookies |
-| **Testing** | **pytest** + **pytest-asyncio** + **httpx** | Comprehensive automated testing suite (Unit, Integration, API) |
-| **SQC & Analytics** | **Pandas** + **Matplotlib** + **Seaborn** | Statistical process control and defect analytics (Reviews 3–4) |
+| **Web Framework** | **FastAPI** + **Uvicorn** | Asynchronous SSR web & REST backend (`v3.0.0`) |
+| **Frontend & SSR** | **Jinja2 (`29` templates)** + Vanilla JS/CSS | Zero-install responsive EdTech UI, NTA 5-state CBT runner & strict CSP Level 3 (`0` inline handlers) |
+| **Persistence / ORM** | **SQLAlchemy 2.0** (`16` models) | Typed declarative ORM with SQLite WAL / PostgreSQL connection pooling |
+| **Database Migrations** | **Alembic** (`10` revisions) | Automated, cross-DB schema migrations (head: `e9a1c4f2b805`) |
+| **Security & Auth** | **bcrypt** + **itsdangerous** + **slowapi** | Salted password hashes, HMAC workspace cookies, anti-bfcache `no-store` & `429` rate limits |
+| **Gradebook Exports** | **ReportLab** + RFC-4180 CSV | Official Controller PDF & CSV CBT gradebook generation |
+| **Testing** | **pytest** + **pytest-asyncio** + **httpx** | `130` automated unit, integration, SaaS RBAC, CBT & PG-parity tests (`14` suites) |
+| **TQM & SQC Tooling** | **OpenPyXL** + **Matplotlib** + **NumPy** | Interactive Excel sheets (Stakeholder, FMEA, HOQ) & 300 DPI SQC visualizations |
 
 ---
 
-## 4. User Journeys & Hybrid Authentication
+## 4. User Journeys, Modes & Multi-Tenant Roles
 
-### 👨‍🏫 Instructor Flow (Authenticated)
-1. Navigate to `/auth/login` (or `/auth/register` to create an instructor account).
-2. Log in with email and password to receive a tamper-proof session cookie.
-3. Access `/dashboard` to manage quizzes, create questions, launch assessment sessions, and monitor live student performance.
-4. Inspect real-time leaderboard rankings and item-wise accuracy analytics at `/sessions/{id}/results`.
+### Assessment Taxonomy (3 Enforced Quiz Modes)
+1. **`learning` (Formative Practice):** Zero-login 6-char PIN join, deterministic option shuffling, streak combos, capped powerups (`MAX_POWERUPS = 3`), and 3-question Spaced Second Chance recovery (`UPDATE` in place — zero duplicate rows).
+2. **`class_test` (Live Classroom Test):** Zero-login PIN join protected by the `/join` Roll No. Poka-Yoke confirmation modal, answer-omitted payloads, powerups blocked (`HTTP 403`), and normalized objective auto-grading. *(Legacy `"assessment"` inputs normalize automatically to `"class_test"`.)*
+3. **`cbt` (Proctored Institutional Real CBT):** Unlocked after Super Admin KYB verification (`verified` + `allow_cbt_mode`). Features Controller UTC scheduling, `paper_locked` edit protection, Q06 CSV roster dry-run import, generated Admit Cards (`ADM-...`), authoritative server countdown timer, NTA 5-state question palette (`cbt_responses` UPSERT), disconnect resume, live Proctor telemetry (`/proctor`), and delayed Official Publish + CSV/PDF export (`/controller/cbt`).
 
-### 🎓 Student Flow (Zero-Friction Ephemeral)
-1. Navigate to `/join` on any web browser (no account creation required).
-2. Enter Name, Roll Number / Student ID, and the 6-character Session Code.
-3. Protected by Q06: The system validates that the session is active and that the roll number has not previously joined.
-4. Take the quiz at `/session/{code}/take`, confirm answers with Poka-Yoke modal, and view instant scorecards and detailed feedback at `/session/{code}/results`.
+### Multi-Tenant SaaS Onboarding Paths (`/auth/register` & Console Planes)
+- **Register Institution / Solo Educator (`/auth/register`):** Atomically provisions a trial `Institution` (or 1-seat `inst_type="solo"` workspace) with canonical org name deduplication (`409`).
+- **Staff Invite & Join Code (`/auth/accept-invite`, `/auth/join-institution`):** Token-rotating email invites and admin-approved join requests backed by `InstitutionMembership` (`institution_admin`, `instructor`, `exam_controller`, `proctor`) + HMAC workspace switching.
+- **Super Admin Governance (`/super-admin`):** Out-of-band `python -m backend.manage_admin` CLI provisions platform `super_admin` operators for KYB approvals, plan quota overrides, suspension, and immutable `AuditLog` review.
 
 ---
 
 ## 5. Quickstart & Setup Guide
 
 ### Prerequisites
-- Python 3.10+ (tested on Python 3.13)
+- Python 3.10+ (verified on Python 3.13)
 - `pip` package manager
 
 ### Installation
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/<your-username>/BBAT104_TQM_[AU-24-5271].git
+git clone https://github.com/SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271-.git
 cd BBAT104_TQM_[AU-24-5271]
 
 # 2. Create and activate virtual environment
@@ -100,31 +98,43 @@ venv\Scripts\activate
 # On macOS/Linux:
 source venv/bin/activate
 
-# 3. Install dependencies
+# 3. Install application dependencies
 pip install -r requirements.txt
 
 # 4. Copy environment configuration
 cp .env.example .env
 
-# 5. Apply database migrations
+# 5. Apply all 10 database migrations
 alembic upgrade head
+
+# 6. Seed local database (choose baseline or full v3.0 demo dataset)
+python -m backend.seed              # Baseline: teacher@university.edu + active TQM101
+python -m backend.seed --demo-v3    # Full v3.0: adds Apex Univ, LRN101, CBT101 & super_admin
 ```
 
-### Running the Web Platform
+### Seeded Local Demo Credentials (`--demo-v3`)
+- **Instructor / Baseline:** `teacher@university.edu` / `password123` (Active PIN: `TQM101`)
+- **Learning Mode PIN:** `LRN101` (Active)
+- **Scheduled Real CBT:** PIN `CBT101` | Controller: `controller@apex.edu` / `password123` | Proctor: `proctor@apex.edu` / `password123` | Admit Codes: `ADM-CBT101-5271`, `ADM-CBT101-5272`, `ADM-CBT101-5273` (`AU-24-5271..5273`, login `candidate5271@apex.edu` / `password123`)
+- **Institution Admin:** `admin@apex.edu` / `password123` (`Apex Engineering University`, Join Code `APEX2026`, `institutional_pro`)
+- **Platform Super Admin:** `superadmin@quizzup.io` / `supersecret123` (`/super-admin`)
+
+### Running the Web Platform & Automated Tests
 
 ```bash
+# Start Uvicorn server
 uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+
+# Run full automated regression suite (130 tests across 14 modules)
+pytest tests/ -v
+
+# Generate JUnit XML report
+pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```
 
-- **Web Application:** Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
+- **Web Application:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Interactive Swagger API Docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **ReDoc API Reference:** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-
-### Running Automated Tests
-
-```bash
-pytest tests/ -v
-```
 
 ---
 
@@ -133,172 +143,138 @@ pytest tests/ -v
 ```
 ├── .env.example                     # Environment template (DATABASE_URL, SECRET_KEY)
 ├── alembic.ini                      # Alembic migration configuration
-├── alembic/                         # Database schema migration scripts (4 revisions)
-│   └── versions/
-│       ├── 5280994aae39_initial_schema_with_users.py
-│       ├── 2cb33e28f368_add_quiz_mode_and_game_state.py
-│       ├── fdc637787403_add_login_count_and_creator_id.py
-│       └── c4fb143acc99_add_nocase_collation_to_titles.py
+├── alembic/                         # Database schema migration scripts (10 revisions -> e9a1c4f2b805)
+│   └── versions/                    # #1 initial -> #4 nocase -> #5 3-modes -> #6 tenancy -> #7 billing -> #8 cbt -> #9 runner -> #10 proctor+pg
 ├── backend/
-│   ├── config.py                    # Centralized twelve-factor app configuration
-│   ├── database.py                  # SQLAlchemy 2.0 engine & session factory
-│   ├── db_models.py                 # Declarative ORM entities (User, Quiz, Question, Session, Participant, Submission)
-│   ├── main.py                      # FastAPI app entry point, Cache-Control middleware & /health probes
-│   ├── models.py                    # Pydantic data schemas & canonical validators (Q06 Tier 2)
-│   ├── seed.py                      # Demo database seeding script (`teacher@university.edu` / `TQM101`)
-│   ├── api/                         # REST API endpoints
-│   │   ├── auth.py                  # Instructor register, login, logout, me, profile, change-password
-│   │   ├── quizzes.py               # Quiz CRUD & dual-mode endpoints
-│   │   ├── questions.py             # Question CRUD endpoints
-│   │   └── sessions.py              # Live session administration, join, submit & Learning Mode game routes
-│   ├── middleware/
-│   │   └── auth.py                  # Signed cookie session middleware & dependencies
-│   ├── repositories/                # Persistence & ORM queries
-│   │   ├── quiz_repo.py
-│   │   ├── question_repo.py
-│   │   ├── user_repo.py
-│   │   └── session_repo.py
-│   └── services/                    # Business logic & Q06 defenses
-│       ├── auth_service.py
-│       ├── quiz_service.py
-│       ├── question_service.py
-│       ├── session_service.py
-│       ├── grading_service.py
-│       └── game_service.py          # Option shuffling, streaks, distinct powerups & Spaced Second Chance
+│   ├── config.py                    # Twelve-factor settings & prod SECRET_KEY (>=32 chars) enforcement
+│   ├── database.py                  # SQLAlchemy 2.0 engine & session factory (SQLite WAL / PostgreSQL)
+│   ├── db_models.py                 # 16 Declarative ORM entities (0 COLLATE NOCASE; func.lower() indexes)
+│   ├── main.py                      # FastAPI v3.0.0 entry, CSP3, rate limiter (429), no-store cache & /health
+│   ├── manage_admin.py              # CLI utility for out-of-band super_admin provisioning
+│   ├── models.py                    # Pydantic v2 schemas & Q06 Tier 2 canonical validators
+│   ├── seed.py                      # Idempotent seeder (--demo-v3 for full SaaS & CBT dataset)
+│   ├── api/                         # 7 REST API router modules (auth, institutions, super_admin, cbt, quizzes, questions, sessions)
+│   ├── middleware/                  # Signed session/workspace auth cookies & slowapi/sliding-window rate limiter
+│   ├── repositories/                # 7 Persistence repository modules
+│   ├── services/                    # 10 Service modules (Q06 checks, RBAC, quota, CBT runner, proctoring, stats SSOT)
+│   └── utils/                       # pdf_export.py (ReportLab CBT gradebook PDF generator)
 ├── frontend/
-│   ├── routes/                      # Server-rendered web route handlers
-│   │   ├── auth_routes.py           # Web login, register, logout pages
-│   │   ├── teacher_routes.py        # Web dashboard, quiz library, question editor, analytics & profile
-│   │   └── student_routes.py        # Web join, Assessment/Learning quiz runner, scorecard & AJAX bridge
+│   ├── routes/                      # 6 SSR route handlers (auth, teacher, student, institution, super_admin, controller)
 │   ├── static/
-│   │   ├── css/style.css            # Deep Purple/Cyan responsive EdTech stylesheet
+│   │   ├── css/style.css            # Deep Purple/Cyan responsive EdTech & NTA 5-state palette CSS
 │   │   ├── img/                     # QuizzUp vector logo & favicon SVGs
-│   │   └── js/app.js                # CSP Level 3 event-delegated JS, modals, telemetry & audio synthesizer
-│   └── templates/                   # Jinja2 HTML templates
-│       ├── base.html                # Base layout & QuizzUp navbar
-│       ├── index.html               # Dual-portal landing page
-│       ├── dashboard.html           # Tenant-scoped instructor dashboard
-│       ├── profile.html             # Instructor account profile, 2×2 stats & AJAX settings
-│       ├── auth/                    # Login & registration templates
-│       ├── quizzes/                 # Quiz library & question editor templates
-│       ├── sessions/                # Live polling results & analytics templates
-│       ├── student/                 # Student join, dual-mode quiz runner & scorecard templates
-│       └── partials/                # Reusable flash alerts & Poka-Yoke modal
+│   │   └── js/app.js                # CSP3 event-delegated JS, Poka-Yoke modals, 5-state CBT runner, proctor & audio
+│   └── templates/                   # 29 Jinja2 HTML templates (0 inline event handlers)
 ├── docs/
-│   ├── SRS.md                       # Software Requirements Specification (v3.0)
-│   ├── user-manual.md               # End-User Manual & Operating Guide (v2.0)
-│   ├── stakeholders.md              # 11-Column Stakeholder-to-Module & TQM Traceability Matrix (v2.0)
-│   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (v2.0 — 21 voices)
+│   ├── SRS.md                       # Software Requirements Specification (v3.0 — FR/NFR + §8 SaaS/CBT)
+│   ├── user-manual.md               # End-User Manual & Operating Guide (v3.0)
+│   ├── stakeholders.md              # 11-Column Stakeholder-to-Module Matrix (25 rows across M01–M13)
+│   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (VoS-01–VoS-33)
+│   ├── roadmap-v3.md                # Phased SaaS & Real CBT Delivery Architecture (Phases 0–6)
 │   ├── architecture.md              # System Architecture Specification (v3.0)
-│   ├── database-design.md           # Entity-Relationship & Schema Spec (v3.0)
+│   ├── database-design.md           # 16-Table ERD & Schema Spec (10 Alembic migrations)
 │   ├── api-design.md                # REST API Specification (v3.0)
-│   ├── manual-test-plan.md          # 26 Structured Manual Test Cases (v2.3)
-│   ├── testing.md                   # Final Verification & QA Report (99 Automated + 26 Manual)
-│   ├── defect-log.md                # Empirical Defect Register (20 closed defects: DEF-001–DEF-020)
-│   ├── scope.md                     # Review Phase Scope Boundaries (v3.0)
-│   └── decisions/                   # Architecture Decision Records (ADRs)
-│       ├── ADR-001-technology-stack.md
-│       ├── ADR-002-database-upgrade.md
-│       ├── ADR-003-web-pivot.md
-│       └── ADR-004-hybrid-auth.md
-├── screenshots/                     # 12 high-resolution UI evidence screenshots (1280×800)
-│   └── README.md                    # Visual evidence catalog & user journey mapping
-├── scripts/                         # Automation & testing utilities
-│   └── capture_screenshots.py       # Playwright UI screenshot automation
-├── tqm/                             # Stage 8+ TQM Quality Artefacts
-│   ├── README.md                    # Executive index & chart regeneration guide
-│   ├── fmea.md                      # AIAG/VDA FMEA Matrix (10 failure modes, 98.98% RPN reduction)
-│   ├── sipoc.md                     # ISO 9001 SIPOC Process Flowcharts
-│   ├── pareto.md                    # Juran Pareto Analysis (20 empirical defects)
-│   ├── pareto_chart.png             # 300 DPI Publication-Grade Pareto Chart
-│   ├── fishbone.md                  # 6M Ishikawa Cause-and-Effect Analysis
-│   ├── ishikawa_fishbone.png        # 300 DPI Publication-Grade Fishbone Diagram
-│   ├── pdca.md                      # Deming PDCA Continuous Improvement Cycle (4 Kaizen Cycles)
-│   ├── generate_pareto.py           # SQC Pareto Chart Generator Script
-│   └── generate_fishbone.py         # SQC Fishbone Generator Script
-├── requirements.txt                 # Python project dependencies
+│   ├── manual-test-plan.md          # 34 Structured Manual Browser Checks (TC-MAN-01–TC-MAN-34)
+│   ├── testing.md                   # Verification & QA Report (130 Automated + 34 Manual = 164 Checks)
+│   ├── defect-log.md                # Empirical Defect Register (DEF-001–DEF-020, 0 open)
+│   ├── scope.md                     # Review Scope & Q06 Boundaries (v3.0)
+│   └── decisions/                   # 4 Architecture Decision Records (ADR-001–ADR-004)
+├── screenshots/                     # 18 QuizzUp v3.0 UI captures (1280x800) + legacy-web/ baseline archive
+│   ├── legacy-web/                  # Archived v2.0 Nov 27 baseline captures preserved for Kaizen comparison
+│   └── README.md                    # Visual evidence catalog & gallery mapping
+├── scripts/
+│   └── capture_screenshots.py       # Playwright Edge automated 18-screen capture script
+├── tqm/                             # Review 3 & 4 TQM / SQC Deliverables & Generators
+│   ├── README.md                    # TQM artefact index & regeneration guide
+│   ├── BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx     # 4-Sheet Stakeholder Traceability Excel
+│   ├── BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx  # Module- & Process-Mapped FMEA Excel
+│   ├── BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx     # Live SUMPRODUCT/RANK HOQ Excel
+│   ├── hoq.md & hoq_diagram.png     # House of Quality (QFD) report & 300 DPI diagram
+│   ├── fmea.md                      # 18-Mode Module FMEA (5,830 -> 56 RPN, 99.04% reduction)
+│   ├── sipoc.md                     # 3-Lifecycle SIPOC Flowcharts
+│   ├── pareto.md & pareto_chart.png # Pre-Release QA Defect Pareto (DEF-001–DEF-020; dev/QA only)
+│   ├── fishbone.md & ishikawa_fishbone.png # Pre-Release QA & Design 6M Ishikawa Analysis
+│   ├── pdca.md                      # 5-Cycle Deming PDCA Continuous Improvement Log
+│   └── generate_*.py / excel_styles.py # Reproducible Excel & SQC visual generators
+├── requirements.txt                 # Core FastAPI/SQLAlchemy/Alembic/pytest/ReportLab dependencies
 ├── test-results/
-│   └── automated-results.xml        # JUnit XML Test Execution Artifact
-└── tests/                           # Automated test suites (99 tests, 100% passing)
-    ├── conftest.py                  # Shared isolated SQLite test client fixtures
-    ├── test_api.py                  # REST API contract & CRUD endpoints (14 tests)
-    ├── test_auth.py                 # Registration, login, profile & password auth (14 tests)
-    ├── test_database.py             # Schema & cascading integrity (5 tests)
-    ├── test_game_modes.py           # Dual modes, powerup drops & spaced retrieval (9 tests)
-    ├── test_game_service.py         # Option shuffling, streak rewards, distinct drops & cooldown engine (10 tests)
-    ├── test_grading.py              # Evaluation & grading logic (4 tests)
-    ├── test_pages.py                # Web SSR page workflows, cache headers, isolation & student flow (24 tests)
-    ├── test_services.py             # Pre-add validation & search-before-add (7 tests)
-    └── test_sessions.py             # Live session lifecycle & auto-grading (12 tests)
+│   └── automated-results.xml        # JUnit XML Test Execution Artifact (130/130 passing)
+└── tests/                           # 14 Automated test suites (130 tests, 100% passing)
 ```
 
 ---
 
-## 7. Application Screenshots & Visual Evidence
+## 7. Application Screenshots & Visual Evidence (`18` Live `v3.0` Screens)
 
-The system's user workflows, mistake-proofing mechanisms (Poka-Yoke), and Q06 anti-duplicate controls are captured below from the live application running in production configuration. Detailed technical walkthroughs are available in [docs/user-manual.md](docs/user-manual.md).
+All live workflows are captured at `1280×800` via Playwright in [`scripts/capture_screenshots.py`](scripts/capture_screenshots.py). Earlier pre-`v3.0` baseline screenshots remain archived under [`screenshots/legacy-web/`](screenshots/legacy-web/) for Kaizen comparison.
 
 ### 7.1 Dual-Portal Landing & Authentication
-
 | Landing Portal (`/`) | Instructor Authentication (`/auth/login`) |
 |:---:|:---:|
 | ![Landing Page](screenshots/01-landing-page.png) | ![Instructor Login](screenshots/02-instructor-login.png) |
-| *Zero-friction public portal with clear path separation for instructors and students* | *Secure salted credential authentication issuing tamper-proof signed session cookies* |
 
 ### 7.2 Instructor Authoring & Management Hub
-
-| Instructor Dashboard (`/dashboard`) | Quiz Library Management (`/quizzes`) |
+| Instructor Dashboard (`/dashboard`) | Quiz Library (`/quizzes`) |
 |:---:|:---:|
 | ![Dashboard](screenshots/03-dashboard.png) | ![Quiz Library](screenshots/04-quiz-library.png) |
-| *Real-time KPI metrics (Quizzes, Questions, Sessions, Participants) and session launchers* | *Assessment catalog protected by Search-Before-Add duplicate title detection* |
 
 | Question Authoring Suite (`/quizzes/{id}/questions`) |
 |:---:|
 | ![Question Editor](screenshots/05-question-editor.png) |
-| *Multi-format authoring (MCQ, True/False, Short Answer) with live option validation* |
 
-### 7.3 Session Operations & Student Participation Flow
-
+### 7.3 Classroom Operations & Student Participation Flow
 | Active Assessment Launch (`/sessions/{id}/results`) | Student Session Join (`/join`) |
 |:---:|:---:|
 | ![Session Launch](screenshots/06-session-launch.png) | ![Student Join](screenshots/07-student-join.png) |
-| *Session room monitor displaying 6-character PIN and participant tracking* | *Zero-login join portal enforcing composite unique participant enrollment* |
 
 | Live Assessment Interface (`/session/{code}/take`) |
 |:---:|
 | ![Take Quiz](screenshots/08-take-quiz.png) |
-| *Responsive test execution with clear option inputs and progress tracking* |
 
-### 7.4 Poka-Yoke Mistake-Proofing & Analytics
-
-| Poka-Yoke Submission Confirmation Modal | Q06 Duplicate Rejection (HTTP 409) |
+### 7.4 Poka-Yoke Mistake-Proofing & Classroom Analytics
+| Poka-Yoke Submission Modal | Q06 Duplicate Rejection (`HTTP 409`) |
 |:---:|:---:|
 | ![Poka-Yoke Modal](screenshots/09-poka-yoke-modal.png) | ![Duplicate Rejection Alert](screenshots/12-duplicate-rejection.png) |
-| *Tier 4 Poka-Yoke modal preventing accidental or premature submission* | *Tier 3 Search-Before-Add alert blocking duplicate submissions or duplicate joins* |
 
 | Student Performance Scorecard (`/session/{code}/results`) | Instructor Session Analytics (`/sessions/{id}/results`) |
 |:---:|:---:|
 | ![Scorecard](screenshots/10-scorecard.png) | ![Leaderboard Analytics](screenshots/11-leaderboard.png) |
-| *Instant student score breakdown, percentage, and question-level review* | *Ranked student leaderboard, completion timestamps, and item-wise accuracy* |
+
+### 7.5 Multi-Tenant SaaS & Proctored Real CBT (`v3.0` Additions)
+| Multi-Tenant Registration & Solo Flow (`/auth/register`) | Super Admin KYB & Plan Governance (`/super-admin`) |
+|:---:|:---:|
+| ![Onboarding Tabs](screenshots/13-onboarding-tabs.png) | ![Super Admin Console](screenshots/14-super-admin-console.png) |
+
+| Controller CBT Schedule, CSV Dry-Run & Publish (`/controller/sessions/{id}`) | Live Browser-Telemetry Proctor Console (`/proctor/sessions/{id}`) |
+|:---:|:---:|
+| ![Controller CBT Portal](screenshots/15-cbt-controller-roster.png) | ![Proctor Console](screenshots/17-proctor-telemetry.png) |
+
+| NTA 5-State CBT Exam Runner (`/cbt/{code}/take`) | Official Published CBT Scorecard (`/cbt/{code}/result`) |
+|:---:|:---:|
+| ![NTA 5-State CBT Runner](screenshots/16-cbt-5state-runner.png) | ![CBT Official Result](screenshots/18-cbt-published-scorecard.png) |
 
 ---
 
 ## 8. Quality Assurance & Testing Summary
 
-All **99 automated unit and integration tests** execute successfully with a **100% pass rate** (~37s quiet / ~86s verbose JUnit):
-- **`tests/test_auth.py` (14 tests):** Validates teacher registration, duplicate email rejection (409), password hashing, login, authentication cookies, logout, profile name update, Tier 2 blank name rejection, password changes, unauthenticated profile update rejection (401), and short password rejection (422).
-- **`tests/test_sessions.py` (12 tests):** Validates session code generation, participant enrollment, duplicate join rejection, student answer isolation, submission auto-grading, duplicate submission blocking, session termination enforcement (DEF-016), optional question submission (DEF-017), and analytics.
-- **`tests/test_pages.py` (24 tests):** Validates server-rendered HTML pages, `no-store` anti-bfcache HTML & `/static/` cache headers (DEF-009, DEF-020), unauthenticated redirect protection, teacher dashboard, quiz creation & duplicate detection, question authoring across MCQ/True-False/Short-Answer, student assessment flow, sticky join recovery (DEF-014), live session analytics telemetry (DEF-015), profile page & stats SSOT parity (DEF-012), multi-tenancy isolation (DEF-011), and whitespace canonicalization (DEF-013).
-- **`tests/test_api.py` (14 tests):** Validates REST API endpoints for quizzes and questions, duplicate rejection responses (`409 Conflict`), and update constraints.
-- **`tests/test_game_modes.py` (9 tests):** Validates Dual Assessment Modes (Learning Mode vs Assessment Mode), real-time streak scoring, powerup drops (threshold = 3), Assessment Mode 403 blocks, 50:50 distractor elimination, Double Surge multiplier, Spaced Retrieval Second Chance 3-question cooldown gap, and student AJAX bridge routes.
-- **`tests/test_game_service.py` (10 tests):** Validates deterministic option shuffling across participants and attempts, streak increments, hard cap of 3 powerups (Upper Specification Limit), streak resets, distinct powerup distribution without replacement across consecutive streaks (DEF-019), cooldown mathematics, and strict single-submission database updates (Q06 compliance).
-- **`tests/test_services.py` (7 tests):** Validates whitespace stripping, pre-add validation, MCQ structural consistency, and Search-Before-Add duplicate detection.
-- **`tests/test_database.py` (5 tests):** Validates table creation, foreign key cascading deletion, unique session code constraints, composite unique participant constraints (`uq_session_participant`), and user profile/password persistence.
-- **`tests/test_grading.py` (4 tests):** Validates case-insensitive short answer evaluation, whitespace trimming, and true/false verification.
+All **130 automated tests** across **`14` test modules** execute with a **100% pass rate**, paired with **34 live manual browser checks (`TC-MAN-01`–`TC-MAN-34`)** for **`164` total verified quality checks**:
 
-In addition, **26 structured manual test cases (`TC-MAN-01` to `TC-MAN-26`)** in `docs/manual-test-plan.md` have been verified passing in live browser sessions, yielding **125 total verified checks**.
+- `tests/test_api.py` (`14`): REST API quiz/question CRUD, Q06 Search-Before-Add `409`, and updates.
+- `tests/test_auth.py` (`14`): Instructor registration, duplicate email `409`, bcrypt hashing, login, logout, profile updates (`422` blank guard), and password change (`401`/`422`).
+- `tests/test_database.py` (`6`): ORM schema initialization, `ON DELETE CASCADE`, unique session code, `uq_session_participant`, and `func.lower()` case-insensitive index verification.
+- `tests/test_game_modes.py` (`10`): `learning` vs. `class_test` vs. `cbt` mode rules, streak points, powerup `403` blocks in non-learning modes, 50:50, Double Surge, Spaced Second Chance cooldown, and controller `/controller/cbt` gating.
+- `tests/test_game_service.py` (`12`): Deterministic option shuffling, streak combos, `MAX_POWERUPS = 3` USL, distinct draws without replacement, 3-Q cooldown math, and single-submission SQL `UPDATE`.
+- `tests/test_grading.py` (`4`): Case-insensitive short answer grading, whitespace trimming, and True/False normalization.
+- `tests/test_pages.py` (`26`): SSR workflows, strict CSP Level 3 headers (`0` inline handlers across `29` templates), `no-store` anti-bfcache headers, sticky `/join` recovery, 4s live polling telemetry, dashboard/profile SSOT parity, and whitespace canonicalization.
+- `tests/test_phase2_tenancy.py` (`6`): Institution registration, Solo Educator 1-seat tenants, canonical org dedupe (`409`), domain invites, workspace switching, and cross-tenant isolation.
+- `tests/test_phase3_billing_superadmin.py` (`5`): Plan quotas (`402`/`403`), Super Admin KYB verification, tenant suspension, and billing webhook `idempotency_key` deduplication.
+- `tests/test_phase4_cbt_roster.py` (`6`): Controller CBT scheduling, `paper_locked` mutation guard (`409`), CSV dry-run Q06 collision preview & atomic commit, Admit Cards, and controller role checks.
+- `tests/test_phase5_cbt_runner.py` (`5`): Authoritative server UTC timer + `5s` grace cutoff auto-finalization, NTA 5-state palette autosave (`cbt_responses` UPSERT), and single-`Participant` reconnect resume.
+- `tests/test_phase6_proctor_publish_hardening.py` (`3`): Live proctor warnings/time extensions/force-submit + `AuditLog`, delayed CBT scorecard concealment (`403` pre-publish), CSV/PDF exports, rate limiting (`429`), prod `SECRET_KEY`, and PostgreSQL `alembic upgrade head --sql` parity (`0 NOCASE`).
+- `tests/test_services.py` (`7`): Pydantic whitespace normalization, MCQ option/answer checks (`422`), and Search-Before-Add.
+- `tests/test_sessions.py` (`12`): PIN generation, join duplicate rejection, answer key omission, grading, double-submit block, closed-room write block (`DEF-016`), skipped questions (`DEF-017`), and analytics.
 
 ---
 
 ## 9. Academic Integrity & TQM Compliance
-Developed by **Saksham Singh Saloni (Roll No. AU-24-5271)** for **BBAT104 Fundamentals of Total Quality Management**. All architectural decisions, Voice of Stakeholder traceability, and empirical defect tracking are mapped directly to course rubrics.
+Developed by **Saksham Singh Saloni (Roll No. `AU-24-5271`)** for **BBAT104 — Fundamentals of Total Quality Management**. Every requirement (`SH-01`–`SH-12`, `VoS-01`–`VoS-33`), House of Quality ranking (`EC-01`–`EC-10`), Module-Mapped FMEA (`FM-01`–`FM-18`), empirical defect (`DEF-001`–`DEF-020`), and verification check traces directly to the live codebase.

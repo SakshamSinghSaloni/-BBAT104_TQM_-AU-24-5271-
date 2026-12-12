@@ -11,7 +11,7 @@
 
 ## 1. Defect Management Overview
 
-In accordance with Total Quality Management (TQM) principles and the Deming PDCA (Plan-Do-Check-Act) cycle, defect logging is not merely an audit of bugs; it provides the **empirical data foundation** for root-cause analysis (Ishikawa Fishbone) and continuous process improvement (Pareto Analysis).
+In accordance with Total Quality Management (TQM) principles and the Deming PDCA (Plan-Do-Check-Act) cycle, defect logging tracks software issues found during development and QA so engineering can run an **internal pre-release defect analysis** (6M Fishbone root-cause classification & 80/20 QA Pareto) prior to real-world campus deployment.
 
 ### 1.1 Defect Classification Scheme
 - **Critical (P1):** System crash, authentication bypass, data loss, or complete blocker of primary user journey.
@@ -770,7 +770,7 @@ Status: CLOSED (Verified)
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 20 defects provide the empirical input data for the continuous quality improvement process and **Pareto Analysis**:
+These 20 closed internal QA defects feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md)) and 6M Fishbone classification (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |

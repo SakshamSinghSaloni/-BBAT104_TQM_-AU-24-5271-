@@ -1,10 +1,10 @@
 # Database Design
 
 **Project:** Online Quiz System — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (Synchronized with Dual Modes, Creator Isolation, Login Onboarding & NOCASE Collations)  
+**Version:** 3.0 (16 ORM Tables, 10 Alembic Migrations, Multi-Tenant SaaS, Real CBT & PostgreSQL `func.lower()` Parity)  
 **Date:** 2026-12-02  
 **Persistence Engine:** SQLAlchemy 2.0 ORM (PostgreSQL Production / SQLite Development & Test)  
-**Migrations:** Alembic (`alembic/versions/` — 4 revisions applied)  
+**Migrations:** Alembic (`alembic/versions/` — 10 revisions applied; head `e9a1c4f2b805`, zero `COLLATE NOCASE`)  
 
 ---
 
@@ -24,7 +24,7 @@ erDiagram
 
     QUIZ {
         integer id PK "Auto-increment"
-        string title "NOT NULL, UNIQUE, COLLATE NOCASE"
+        string title "NOT NULL, func.lower() UNIQUE per institution"
         string description "Nullable"
         string mode "NOT NULL, default 'assessment'"
         integer creator_id FK "Nullable -> User.id (ON DELETE SET NULL)"
@@ -35,7 +35,7 @@ erDiagram
     QUESTION {
         integer id PK "Auto-increment"
         integer quiz_id FK "NOT NULL -> Quiz.id"
-        string question_text "NOT NULL, COLLATE NOCASE"
+        string question_text "NOT NULL, func.lower() UNIQUE per quiz"
         string question_type "NOT NULL, default 'mcq'"
         string options_json "JSON array for MCQ/T-F options"
         string correct_answer "NOT NULL"
@@ -105,7 +105,7 @@ erDiagram
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | `id` | INTEGER | PRIMARY KEY AUTOINCREMENT | Unique quiz identifier |
-| `title` | VARCHAR(200) | NOT NULL, UNIQUE, INDEX, `COLLATE NOCASE` | Globally unique case-insensitive quiz title preventing duplicate quiz entries (Q06 / `DEF-013`) |
+| `title` | VARCHAR(200) | NOT NULL, INDEX, tenant `func.lower()` UNIQUE | Globally/tenant-scoped case-insensitive quiz title preventing duplicate quiz entries (Q06 / `DEF-013` / PG Parity) |
 | `description` | TEXT | NULLABLE | Optional quiz instructions/description |
 | `mode` | VARCHAR(20) | NOT NULL, DEFAULT `'assessment'` | Operational delivery mode: `'assessment'` (summative) or `'learning'` (gamified interactive) |
 | `creator_id` | INTEGER | NULLABLE, FK $\rightarrow$ `users(id)` `ON DELETE SET NULL`, INDEX | Owning instructor account for multi-instructor data isolation (`DEF-011`) |
@@ -122,7 +122,7 @@ erDiagram
 |--------|------|-------------|-------|
 | `id` | INTEGER | PRIMARY KEY AUTOINCREMENT | Unique question identifier |
 | `quiz_id` | INTEGER | NOT NULL, FK $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE`, INDEX | Parent quiz reference |
-| `question_text` | TEXT | NOT NULL, `COLLATE NOCASE` | Prompt of the assessment item (case-insensitive collation `DEF-013`) |
+| `question_text` | TEXT | NOT NULL, `func.lower()` UNIQUE per quiz | Prompt of the assessment item (case-insensitive functional unique index `uq_quiz_question_text_ci`) |
 | `question_type` | VARCHAR(50) | NOT NULL, DEFAULT `'mcq'` | `'mcq'`, `'true_false'`, or `'short_answer'` |
 | `options_json` | TEXT | NULLABLE | JSON array string, e.g. `["Option A", "Option B"]` |
 | `correct_answer` | VARCHAR(500) | NOT NULL | Canonical answer string evaluated by `GradingService` |
@@ -204,7 +204,7 @@ erDiagram
 
 | Tier | Quality Defense Layer | Database / Persist Implementation |
 |------|-----------------------|-----------------------------------|
-| **Tier 1 (Storage)** | Primary, Unique & Collation Keys | `ix_quizzes_title` (`COLLATE NOCASE`), `ix_users_email`, `ix_sessions_session_code`, `uq_quiz_question_text` (`COLLATE NOCASE`), `uq_session_participant`, `uq_participant_question`. |
+| **Tier 1 (Storage)** | Primary, Unique & Functional Keys | `ix_users_email`, `uq_institution_quiz_title_ci`, `uq_unscoped_quiz_title_ci`, `ix_sessions_session_code`, `uq_quiz_question_text_ci`, `uq_session_participant`, `uq_participant_question`, `uq_user_institution_membership`, `uq_institution_invite_email`, `ix_audit_logs_idempotency_key`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`. |
 | **Tier 2 (Schema/Validation)** | Pydantic Models | Multi-whitespace collapsing (`" ".join(v.split())`), trimmed non-empty strings, bounds validation, MCQ option inclusion checks in `backend/models.py`. |
 | **Tier 3 (Service Layer)** | Search-Before-Add | Explicit canonical pre-insert queries (`find_by_title`, `find_duplicate_in_quiz`, `get_by_email`, `get_participant_by_session_and_identifier`) raising HTTP `409 Conflict` prior to `INSERT`. |
 | **Tier 4 (Presentation)** | Poka-Yoke Dialogs & Locks | Modal confirmation dialogs (`_confirm_modal.html`) and double-submit button disabling in `frontend/static/js/app.js`. |
@@ -220,7 +220,18 @@ Database schema evolution is tracked under `alembic/versions/` across **4 sequen
 | `5280994aae39` | `5280994aae39_initial_schema_with_users.py` | Initial creation of `users`, `quizzes`, `questions`, `sessions`, `participants`, `submissions` and core Q06 unique constraints. |
 | `2cb33e28f368` | `2cb33e28f368_add_quiz_mode_and_game_state.py` | Added `quizzes.mode` (`VARCHAR(20)`, default `'assessment'`) and `participants.game_state_json` (`TEXT`). |
 | `fdc637787403` | `fdc637787403_add_login_count_and_creator_id.py` | Added `users.login_count` (`INTEGER`, default `0`) and `quizzes.creator_id` FK (`ON DELETE SET NULL`) + index (`DEF-010`, `DEF-011`). |
-| `c4fb143acc99` | `c4fb143acc99_add_nocase_collation_to_titles.py` | Applied `COLLATE NOCASE` to `quizzes.title` and `questions.question_text` (`DEF-013`). |
+| `c4fb143acc99` | `c4fb143acc99_add_nocase_collation_to_titles.py` | Applied initial case-insensitive uniqueness (`DEF-013`; later generalized for PG in `#10`). |
+| `e7a19c4d8b10` | `e7a19c4d8b10_split_assessment_into_three_quiz_modes.py` | Split `assessment` into `class_test` alongside `learning` & `cbt`. |
+| `f3b8c9e21a04` | `f3b8c9e21a04_add_multi_institutional_tenancy_and_rbac.py` | Added `institutions`, `institution_memberships`, `institution_invites` & `quizzes.institution_id`. |
+| `a9d4e2f7c801` | `a9d4e2f7c801_add_subscriptions_quotas_and_audit_logs.py` | Added `subscription_plans`, `subscriptions`, `audit_logs` & `users.platform_role`. |
+| `c1f8a3d5b209` | `c1f8a3d5b209_add_cbt_exam_configs_and_registrations.py` | Added `cbt_exam_configs` (`paper_locked`, UTC windows) & `cbt_registrations` (Admit Codes). |
+| `d4e7f1b8c302` | `d4e7f1b8c302_add_cbt_runner_and_responses.py` | Added `cbt_responses` (`uq_cbt_participant_question`) & extended `participants` timer/status fields. |
+| `e9a1c4f2b805` | `e9a1c4f2b805_add_proctor_events_and_pg_parity.py` | Added `proctor_events`, `results_published`, replaced `COLLATE NOCASE` with `func.lower()` PG/SQLite parity indexes. |
+
+### 5.1 `v3.0` SaaS & CBT Tables Summary (Tables `7`–`16`)
+- **`institutions`, `institution_memberships`, `institution_invites`:** Canonical org dedupe (`canonical_name`, `join_code`), KYB `verification_status`, token-rotating invites, and multi-org RBAC (`institution_admin`, `instructor`, `exam_controller`, `proctor`).
+- **`subscription_plans`, `subscriptions`, `audit_logs`:** Commercial quotas (`max_instructors`, `max_quizzes`, `max_concurrent_candidates`, `allow_cbt_mode`, `allow_proctoring`), webhook idempotency (`ix_audit_logs_idempotency_key`), and tamper-evident Super Admin / Proctor audit logs.
+- **`cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, `proctor_events`:** Real CBT UTC schedules, negative marking, paper lock, delayed publish, verified Admit Codes, idempotent 5-state autosave drafts, and live telemetry events.
 
 - **Configuration:** `alembic.ini` / `alembic/env.py` configured with `render_as_batch=True` to support SQLite constraint and column alterations cleanly.
 - **Execution Command:** `alembic upgrade head`

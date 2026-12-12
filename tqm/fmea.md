@@ -1,86 +1,77 @@
-# Failure Mode and Effects Analysis (FMEA)
+# Failure Mode and Effects Analysis (FMEA) — `QuizzUp v3.0`
 
-**Project:** Online Quiz System (**QuizzUp**) — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
-**Course:** BBAT104 — Fundamentals of Total Quality Management  
-**Baseline:** Baseline No. 9 (Quality Goal Implementation)  
-**Milestone:** Stage 8+ — Expanded TQM Quality & Security Governance  
-**Standard:** AIAG & VDA FMEA Handbook (Design & Process FMEA)  
-**Last Updated:** 2026-12-02  
+**Quality Goal:** `Q06` — Reduce Duplicate Entries (with Zero-Defect Proctored CBT & Multi-Tenant Isolation)  
+**Standard:** AIAG & VDA Process / Software FMEA (`RPN = Severity (S) × Occurrence (O) × Detection (D)`, each `1–10`)  
+**Interactive Excel Deliverable:** [`BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx`](BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx) (live `=S*O*D`, `SUMIF`/`COUNTIF`/`AVERAGEIF` module roll-up chart, and S/O/D rubric)  
+**Generator Script:** [`generate_fmea_excel.py`](generate_fmea_excel.py)
 
 ---
 
-## 1. FMEA Methodology & Scoring Criteria
+## 1. Executive Risk Reduction Summary
 
-Failure Mode and Effects Analysis (FMEA) is a systematic, proactive quality technique used to identify potential failure modes, evaluate their causes and effects, and prioritize risk mitigations.
+Across **`FM-01`–`FM-18`**, every high-severity failure mode in **Authoring (`Lifecycle 1`)**, **Live Classroom & Learning Mode (`Lifecycle 2`)**, **Multi-Tenant SaaS & Real CBT (`Lifecycle 3`)**, and **Cross-Cutting Platform Security/Operations** has been mapped directly to its owning module (`M01`–`M13`) and mitigated via database invariants, Pydantic validation, Search-Before-Add HTTP `409` checks, and browser Poka-Yoke controls:
 
-### 1.1 Risk Priority Number (RPN) Formula
-The critical metric is the **Risk Priority Number (RPN)**:
-$$\text{RPN} = \text{Severity } (S) \times \text{Occurrence } (O) \times \text{Detection } (D)$$
-
-### 1.2 Evaluation Scales (1 to 10)
-
-| Rating | Severity ($S$) | Occurrence ($O$) | Detection ($D$) |
-| :---: | :--- | :--- | :--- |
-| **1** | **None:** No effect on user experience. | **Extremely Rare:** $< 1$ in $100,000$ operations. | **Almost Certain:** Automated unit tests catch $100\%$. |
-| **2–3** | **Minor:** Slight customer annoyance; simple retry. | **Low:** Rare intermittent occurrence ($1$ in $10,000$). | **High:** Unit & integration test suites detect early. |
-| **4–6** | **Moderate:** Operation fails; requires manual restart. | **Medium:** Occasional occurrence ($1$ in $1,000$). | **Moderate:** Detected during integration or QA phase. |
-| **7–8** | **High:** Primary feature blocked; data corruption. | **High:** Frequent occurrence under normal usage. | **Low:** Difficult to catch; requires manual user report. |
-| **9–10** | **Catastrophic:** System crash, integrity breach, exam failure. | **Very High:** Almost inevitable without controls. | **Undetectable:** Silently reaches production unlogged. |
+| Metric | Pre-Control Baseline | Post-Control (`QuizzUp v3.0`) | Improvement |
+| :--- | :---: | :---: | :---: |
+| **Evaluated Failure Modes (`M01`–`M13`)** | `18` | `18` | **100% Module Coverage** |
+| **Total Cumulative RPN** | **5,830** | **56** | **-99.04% Reduction** |
+| **Average RPN per Failure Mode** | **323.9** | **3.1** | **-99.04% Reduction** |
+| **Highest Single RPN** | `504` (`FM-06`, `M04`) | `6` (`FM-03`, `FM-04`, `FM-08`) | **>=98.4% Peak Drop** |
 
 ---
 
-## 2. Comprehensive FMEA Matrix (14 Failure Modes)
+## 2. Module- & Process-Mapped FMEA Register (`FM-01` to `FM-18`)
 
-The following table evaluates **14 critical failure modes** across quiz authoring, assessment delivery, Learning Mode powerups, multi-tenant SaaS isolation, commercial quotas, and Real CBT proctoring **before mitigation (Baseline)** and **after implementing the Multi-Tier Anti-Duplicate & Hardening Architecture (Post-Mitigation)**:
+> **Legend:** **S** = Severity (`1–10`) | **O** = Occurrence (`1–10`) | **D** = Detection (`1–10`) | **RPN** = `S × O × D`.  
+> Every module `M01`–`M13` has at least one tracked failure mode verified by the automated `pytest` (`130` tests) and manual browser QA (`34` scenarios) suites.
 
-| ID | Process Function | Potential Failure Mode | Potential Effect of Failure | Potential Cause of Failure | Pre $S$ | Pre $O$ | Pre $D$ | **Pre RPN** | Implemented Quality Controls (4-Tier Defense) | Post $S$ | Post $O$ | Post $D$ | **Post RPN** | **$\Delta$ RPN Reduction** |
-| :---: | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
-| **FM-01** | Quiz Authoring | Duplicate Quiz Title created (including spacing/case variants) | Redundant quizzes; instructors launch wrong test version; student confusion. | Lack of canonical uniqueness check or binary collation (`DEF-013`). | 6 | 7 | 6 | **252** | **Tier 1:** `COLLATE NOCASE` `UNIQUE(title)`.<br>**Tier 2:** `" ".join(v.split())` whitespace collapse.<br>**Tier 3:** Canonical search-before-add (`409`). | 3 | 1 | 1 | **3** | **$-98.8\%$** |
-| **FM-02** | Question Authoring | Duplicate Question Prompt in same quiz | Skewed exam scoring; duplicate questions waste student exam time. | Rapid clicking; copy-paste with extra spacing or casing differences (`DEF-013`). | 6 | 6 | 6 | **216** | **Tier 1:** `UNIQUE(quiz_id, question_text)` (`COLLATE NOCASE`).<br>**Tier 2:** Whitespace collapse.<br>**Tier 3:** Search-before-add in parent quiz. | 3 | 1 | 1 | **3** | **$-98.6\%$** |
-| **FM-03** | Session Registration | Duplicate Student Enrollment (Same Roll No.) | One student joins twice from multiple browsers; grade conflicts. | Impatient join retries; multiple active browser tabs (`DEF-014`). | 8 | 8 | 5 | **320** | **Tier 1:** Composite `UNIQUE(session_id, student_identifier)`.<br>**Tier 3:** Pre-join check (`409`).<br>**Tier 4:** Sticky form name recovery. | 4 | 1 | 1 | **4** | **$-98.8\%$** |
-| **FM-04** | Assessment Submission | Duplicate Answer Submission | Skewed leaderboard; race condition in score aggregation. | Double-clicking submit during network latency or Back-button replay. | 7 | 8 | 6 | **336** | **Tier 1:** `uq_participant_question` unique constraint.<br>**Tier 3:** Pre-submit guard (`409`).<br>**Tier 4:** Client double-submit lock + confirm modal. | 4 | 1 | 1 | **4** | **$-98.8\%$** |
-| **FM-05** | Question Management | Inconsistent MCQ Options / Missing Answer Key | Exam cannot be graded correctly; auto-grader assigns wrong score. | Instructor defines answer not listed among choices; hidden `required` bug (`DEF-004`). | 8 | 6 | 7 | **336** | **Tier 2:** Pydantic validator enforces `correct_answer in options` (`422`); dynamic JS field toggling (`app.js`). | 3 | 1 | 1 | **3** | **$-99.1\%$** |
-| **FM-06** | Assessment Delivery | Academic Compromise via Payload Inspection / Adjacent Copying | Students inspect browser network tab for answers or copy adjacent options. | Endpoint leaks `correct_answer`; static option sequence across desks. | 9 | 7 | 8 | **504** | **Data Isolation Tier:** `SessionService.get_questions_for_student` strips `correct_answer` & applies deterministic shuffling (`get_shuffled_options`). | 2 | 1 | 1 | **2** | **$-99.6\%$** |
-| **FM-07** | Automated Grading | False Negative on Valid Short Answer / Skipped Item Block | Unfair zero grades from casing/spaces (`python` vs `Python`) or blocked skips (`DEF-017`). | Exact-match string compare; rigid HTML5 `required` on optional answers. | 7 | 8 | 7 | **392** | **Poka-Yoke Grading:** `.strip().casefold()` normalization; HTML5 `required` removed on exam items (blank cleanly yields `0` pts). | 2 | 1 | 1 | **2** | **$-99.5\%$** |
-| **FM-08** | System Admin | Accidental Deletion of Live Quiz / Questions | Total loss of active session data and completed student submissions. | Accidental single-click on delete button without warning. | 9 | 6 | 5 | **270** | **Tier 4 (Poka-Yoke):** Confirmation modal (`data-confirm`) requires secondary confirmation; SQL cascades prevent orphans. | 3 | 1 | 2 | **6** | **$-97.8\%$** |
-| **FM-09** | Multi-Tenancy & Auth Cache | Cross-Instructor Quiz Leak, Stat Drift, or Logout bfcache Leak | Wrong instructor edits/deletes peer quizzes (`DEF-011`); stats diverge (`DEF-012`); Back button shows prior user (`DEF-020`). | Global unbounded queries; fragmented stats logic; missing `Cache-Control: no-store`. | 8 | 7 | 6 | **336** | **Tenant & Cache Guards:** `Quiz.creator_id` FK & `403` ownership checks; `get_instructor_stats()` SSOT; HTTP `no-store` anti-bfcache middleware; CSP Level 3 JS. | 3 | 1 | 1 | **3** | **$-99.1\%$** |
-| **FM-10** | Session Lifecycle & Learning Engine | Late Submission After Close or Learning Mode Score Inflation | Students submit after deadline (`DEF-016`); duplicate powerup/retry spam breaks `uq_participant_question` (`DEF-019`). | Missing `status == 'active'` gate; uncapped retries or draw-with-replacement drops. | 8 | 6 | 6 | **288** | **State & USL Guards:** Server `session.status != 'active'` rejection + `/join?ended=` eviction; `MAX_POWERUPS = 3` cap; draw-without-replacement; 3-Q cooldown; in-place SQL `UPDATE`. | 3 | 1 | 1 | **3** | **$-99.0\%$** |
-| **FM-11** | SaaS Multi-Tenancy & Invites | Cross-Organization Data Access & Duplicate Institute / Invite Rows | Staff views peer org exams; duplicate institute records split rosters; resend invite inserts dup rows. | Global `quizzes.title` index; unbounded invite inserts; unvalidated org switcher. | 8 | 7 | 6 | **336** | **Q06 SaaS Isolation:** Canonical `institutions` deduplication (excluding consumer domains), `UNIQUE(institution_id, email)` token rotation, `UNIQUE(institution_id, title)` via `func.lower()`, HMAC-bound workspace switcher & RBAC (`403`). | 3 | 1 | 1 | **3** | **$-99.1\%$** |
-| **FM-12** | CBT Roster & Exam Paper Integrity | Paper Tampering Mid-Exam or Duplicate CSV Candidate Imports | Scheduled CBT questions change between examinees; duplicate roll numbers corrupt hall tickets. | Missing lock check on `QuestionService`/`QuizService`; direct CSV commit without pre-validation. | 9 | 6 | 6 | **324** | **Paper Lock & CSV Q06:** Automatic `paper_locked=True` rejecting edits (`409`); pre-commit CSV dry-run validator + composite `uq_cbt_session_user` / `uq_cbt_session_roll` + unique Admit Codes. | 3 | 1 | 1 | **3** | **$-99.1\%$** |
-| **FM-13** | CBT Runner Timer, Resume & Results | Client Clock Spoofing, Disconnect Answer Loss, or Premature Score Leak | Candidate gets extra time on reload; lost drafts on reconnect; answer keys leak before verification. | Client-only JS timer; missing draft buffer; auto-redirecting CBT to instant scorecard. | 9 | 7 | 7 | **441** | **UTC Timer & Delayed Release:** Server `min(server_deadline_utc, scheduled_end_utc)` + `5s` grace cutoff; `cbt_responses` Q06 `UPSERT` (`uq_cbt_participant_question`); concealed submission receipt until `results_published=True` (`403` prior). | 3 | 1 | 1 | **3** | **$-99.3\%$** |
-| **FM-14** | Billing Webhooks, Proctoring & DB Portability | Webhook Replay Plan Escalation or PostgreSQL `NOCASE` Migration Failure | Payment replay re-triggers billing; unverified tenant runs CBT; PostgreSQL rejects SQLite `NOCASE`. | Missing webhook idempotency key; two-key KYB gap; SQLite-specific column collation. | 8 | 6 | 7 | **336** | **Two-Key & PG Parity:** Unique `audit_logs.idempotency_key`; KYB + `allow_cbt_mode` two-key gate; rate limiting (`429`); strict CSP + `SECRET_KEY` startup guard; dialect-safe `func.lower()` indexes. | 3 | 1 | 1 | **3** | **$-99.1\%$** |
+| FM ID | Module | SIPOC Process | Failure Mode & Cause | Pre (S/O/D) | Pre RPN | Engineered 4-Tier Q06 & Poka-Yoke Controls | Post (S/O/D) | Post RPN | RPN Drop |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :---: | :---: | :---: |
+| **`FM-01`** | `M02` Quiz & Question Bank | Lifecycle 1: Quiz Authoring | Duplicate quiz title via spacing/casing variations (`DEF-013`) | `6 / 7 / 6` | **252** | Tier 1: `func.lower(title)` tenant unique index; Tier 2: `' '.join(v.split())` collapse; Tier 3: Search-Before-Add HTTP `409` | `3 / 1 / 1` | **3** | **98.8%** |
+| **`FM-02`** | `M02` Quiz & Question Bank | Lifecycle 1: Question Authoring | Duplicate question prompt inserted inside the same quiz (`DEF-013`) | `6 / 6 / 6` | **216** | Tier 1: `(quiz_id, lower(question_text))` unique index; Tier 2: Whitespace collapse; Tier 3: Scoped Search-Before-Add (`409`) | `3 / 1 / 1` | **3** | **98.6%** |
+| **`FM-03`** | `M03` Session & Access Control | Lifecycle 2: Ephemeral Student Join | Duplicate Roll No. enrollment or Roll No. typo lock-out (`DEF-014`) | `8 / 8 / 5` | **320** | Tier 1: `uq_session_participant(session_id, student_identifier)`; Tier 3: Pre-join `409`; Tier 4: Poka-Yoke Roll No. modal & sticky form | `4 / 1 / 1` | **4** | **98.8%** |
+| **`FM-04`** | `M04` Proctored Assessment | Lifecycle 2: Batch Assessment Submit | Duplicate answer rows during network jitter / Back-button replay | `7 / 8 / 6` | **336** | Tier 1: `uq_participant_question`; Tier 3: Pre-submit guard (`409`); Tier 4: Double-submit JS lock & confirmation modal | `4 / 1 / 1` | **4** | **98.8%** |
+| **`FM-05`** | `M02` Quiz & Question Bank | Lifecycle 1: Question Configuration | Inconsistent MCQ options or missing answer key; HTML5 form freeze (`DEF-004`) | `8 / 6 / 7` | **336** | Tier 2: Pydantic validator enforces `2–6` options & key membership (`422`); Dynamic JS field toggling in `app.js` | `3 / 1 / 1` | **3** | **99.1%** |
+| **`FM-06`** | `M04` Proctored Assessment | Lifecycle 2: Secure Delivery | Academic compromise via network payload inspection or copying | `9 / 7 / 8` | **504** | Student question fetch strips `correct_answer`; deterministic seeded option shuffle per `(participant_id, question_id, attempt)` | `2 / 1 / 1` | **2** | **99.6%** |
+| **`FM-07`** | `M04` Proctored Assessment | Lifecycle 2: Automated Grading | False negatives on casing/whitespace or blocked skipped items (`DEF-017`) | `7 / 8 / 7` | **392** | `.strip().casefold()` normalization; removed static HTML5 `required` so skipped items score cleanly as `0` pts | `2 / 1 / 1` | **2** | **99.5%** |
+| **`FM-08`** | `M02` Quiz & Question Bank | Lifecycle 1: Quiz / Question Deletion | Accidental permanent deletion of live quiz or question bank | `9 / 6 / 5` | **270** | Tier 4 Poka-Yoke: Custom secondary confirmation modal (`data-confirm`); SQL `ON DELETE CASCADE` child cleanup | `3 / 1 / 2` | **6** | **97.8%** |
+| **`FM-09`** | `M01` Instructor Auth | Lifecycle 1: Signup, Auth & Logout | Duplicate instructor signup, passlib auth crash (`DEF-002`), or logout bfcache leak (`DEF-020`) | `8 / 7 / 6` | **336** | `ix_users_email` + `409`; native `bcrypt`; HTTP-only signed cookie; `Cache-Control: no-store` anti-bfcache middleware | `3 / 1 / 1` | **3** | **99.1%** |
+| **`FM-10`** | `M05` Learning Mode & Streaks | Lifecycle 2: Stepper & Retries | Duplicate powerup drops, Class Test abuse (`DEF-016`), or closed-room retries (`DEF-019`) | `8 / 6 / 6` | **288** | `MAX_POWERUPS=3`; draw-without-replacement bag; `403` `mode==learning` gate; 3-Q spaced cooldown; SQL `UPDATE`; active gate | `3 / 1 / 1` | **3** | **99.0%** |
+| **`FM-11`** | `M09` Multi-Tenant & RBAC | Lifecycle 3: SaaS Onboarding & Invites | Cross-organization data leaks, duplicate institutions, or stacked invite rows | `8 / 7 / 6` | **336** | Canonical org dedupe (`409`); consumer domain exclusion; token-rotating invites; `UNIQUE(institution_id, lower(title))`; RBAC | `3 / 1 / 1` | **3** | **99.1%** |
+| **`FM-12`** | `M11` CBT Roster & Paper Lock | Lifecycle 3: Scheduling & CSV Import | Mid-exam paper edits or duplicate candidate roll numbers in CSV imports | `9 / 6 / 6` | **324** | Auto `paper_locked=True` blocks mutations (`409`); pre-commit CSV dry-run validator + `uq_cbt_session_user`/`roll` + unique Admit Codes | `3 / 1 / 1` | **3** | **99.1%** |
+| **`FM-13`** | `M12` Real CBT Runner | Lifecycle 3: CBT Execution & Resume | Client clock manipulation or lost candidate answers on browser reload/disconnect | `9 / 7 / 7` | **441** | Server `min(server_deadline_utc, scheduled_end_utc)` + `5 s` grace; `cbt_responses` UPSERT (`uq_cbt_participant_question`); single resume | `3 / 1 / 1` | **3** | **99.3%** |
+| **`FM-14`** | `M10` Plans, Quotas & Super Admin | Lifecycle 3: Webhooks & KYB Gate | Webhook replay plan escalation, quota bypass, or unverified CBT launch | `8 / 6 / 7` | **336** | `UNIQUE(audit_logs.idempotency_key)`; `PlanQuotaService` hard caps (`402`/`403`); KYB `verified` + `allow_cbt_mode`; CLI-only `super_admin` | `3 / 1 / 1` | **3** | **99.1%** |
+| **`FM-15`** | `M06` Analytics & MIS Reports | Lifecycle 1/2: Live Monitor & KPIs | Dashboard vs. Profile drift (`DEF-012`) or stale static session results (`DEF-015`) | `6 / 7 / 6` | **252** | SSOT `SessionService.get_instructor_stats()` scoped to creator/org; visibility-aware `4 s` REST polling monitor | `2 / 1 / 1` | **2** | **99.2%** |
+| **`FM-16`** | `M07` Security & Q06 Defense | Cross-Cutting: CSP & Rate Limiting | Inline XSS/CSP violations, stale JS cache (`DEF-009`), rate abuse, or weak secret | `8 / 6 / 6` | **288** | Strict CSP Level 3 (`0` inline handlers across `29` templates); static `no-cache`; `429` rate limits; prod `SECRET_KEY >= 32` | `3 / 1 / 1` | **3** | **99.0%** |
+| **`FM-17`** | `M08` QA, TQM & Platform Ops | Cross-Cutting: DB & Migrations | SQLite concurrent write lock (`DEF-001`) or PostgreSQL `COLLATE NOCASE` migration fail | `8 / 6 / 6` | **288** | SQLite WAL + `check_same_thread=False`; dialect-safe `func.lower()` indexes across `10` Alembic revisions (`PG --sql` verified) | `3 / 1 / 1` | **3** | **99.0%** |
+| **`FM-18`** | `M13` Proctor & Official Publish | Lifecycle 3: Proctoring & Release | Unaudited proctor time/force-submit interventions or premature CBT key exposure | `9 / 5 / 7` | **315** | Concealed `/submitted` view until `results_published=True` (`403` prior); Poka-Yoke confirm + mandatory `AuditLog` + CSV/PDF export | `3 / 1 / 1` | **3** | **99.0%** |
+| **TOTAL** | **`M01`–`M13` (18 Modes)** | **All 3 Lifecycles + Cross-Cutting** | **Full End-to-End Platform Risk Profile** | **Avg `323.9`** | **5,830** | **Engineered 4-Tier Q06 Defense + Poka-Yoke + RBAC + Cross-DB Parity** | **Avg `3.1`** | **56** | **99.04%** |
 
 ---
 
-## 3. Quantitative Risk Reduction Analysis
+## 3. Module Risk Roll-Up Summary (`M01`–`M13`)
 
-### 3.1 RPN Summary Comparison
+| Module ID | Module Name | Mapped Failure Modes | Mode Count | Pre RPN | Post RPN | Reduction |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: |
+| `M01` | Instructor Authentication & Account Management | `FM-09` | 1 | `336` | `3` | `99.1%` |
+| `M02` | Quiz & Question Bank Management | `FM-01`, `FM-02`, `FM-05`, `FM-08` | 4 | `1,074` | `15` | `98.6%` |
+| `M03` | Live Session & Participant Access Control | `FM-03` | 1 | `320` | `4` | `98.8%` |
+| `M04` | Proctored Assessment & Auto-Grading Engine | `FM-04`, `FM-06`, `FM-07` | 3 | `1,232` | `8` | `99.4%` |
+| `M05` | Learning Mode, Streaks & Spaced Powerup Engine | `FM-10` | 1 | `288` | `3` | `99.0%` |
+| `M06` | Analytics, Leaderboards & Reports (MIS) | `FM-15` | 1 | `252` | `2` | `99.2%` |
+| `M07` | Data Integrity, Security & Q06 Defense Architecture | `FM-16` | 1 | `288` | `3` | `99.0%` |
+| `M08` | Quality Assurance, TQM Governance & Platform Ops | `FM-17` | 1 | `288` | `3` | `99.0%` |
+| `M09` | Multi-Institutional Onboarding, Solo & RBAC | `FM-11` | 1 | `336` | `3` | `99.1%` |
+| `M10` | Subscription Plans, Quotas & Super Admin | `FM-14` | 1 | `336` | `3` | `99.1%` |
+| `M11` | CBT Roster, Scheduling, Admit Cards & Paper Lock | `FM-12` | 1 | `324` | `3` | `99.1%` |
+| `M12` | Real CBT Runner (Timer, 5-State Palette, Autosave) | `FM-13` | 1 | `441` | `3` | `99.3%` |
+| `M13` | Proctor Console & Controller Official Publish | `FM-18` | 1 | `315` | `3` | `99.0%` |
+| **Total** | **All 13 Project Modules** | **`FM-01`–`FM-18`** | **18** | **5,830** | **56** | **99.04%** |
 
-```
-Baseline Total RPN (14 Failure Modes):  4,687
-Post-Mitigation Total RPN:                 45
-=====================================================
-Overall Risk Reduction:                 99.04%
-Average Pre-RPN:                        334.8
-Average Post-RPN:                         3.2
-```
+---
 
-```mermaid
-xychart-beta
-    title "Failure Mode Risk Priority Number (RPN) Comparison"
-    x-axis ["FM-01", "FM-02", "FM-03", "FM-04", "FM-05", "FM-06", "FM-07", "FM-08", "FM-09", "FM-10", "FM-11", "FM-12", "FM-13", "FM-14"]
-    y-axis "Risk Priority Number (RPN)" 0 --> 550
-    bar [252, 216, 320, 336, 336, 504, 392, 270, 336, 288, 336, 324, 441, 336]
-    bar [3, 3, 4, 4, 3, 2, 2, 6, 3, 3, 3, 3, 3, 3]
-```
+## 4. Verification Cross-Reference
 
-### 3.2 Key Quality Engineering Findings
-
-1. **Highest Initial Risk Mode (`FM-06` — Answer Key Leakage & Copying):**
-   - **Pre-RPN = 504:** Severe academic integrity impact ($S=9$) combined with high stealth ($D=8$).
-   - **Post-RPN = 2:** Mitigated via strict answer omission and deterministic option shuffling in `SessionService.get_questions_for_student()`, verified by `test_get_session_questions_omits_answers` and `test_deterministic_option_shuffling`.
-2. **Highest Concurrency & Privacy Risk Modes (`FM-04`, `FM-09` — Pre-RPN = 336 each):**
-   - Duplicate submissions (`FM-04`) reduced **$-98.8\%$** (`336` $\rightarrow$ `4`) via 4-tier submission locks.
-   - Multi-instructor isolation and post-logout bfcache leakage (`FM-09`) reduced **$-99.1\%$** (`336` $\rightarrow$ `3`) via `creator_id` tenant scoping, `get_instructor_stats()` SSOT, and `Cache-Control: no-store` middleware (`DEF-011`, `DEF-012`, `DEF-020`).
-3. **Session & Powerup Governance (`FM-10` — Pre-RPN = 288):**
-   - Mitigated **$-99.0\%$** (`288` $\rightarrow$ `3`) through closed-session eviction (`DEF-016`), distinct powerup bag drops (`DEF-019`), `MAX_POWERUPS = 3` cap, 3-question cooldowns, and in-place SQL updates preserving zero duplicate rows.
+- **Automated Verification:** `130/130` tests passing across `14` test modules ([`docs/testing.md`](../docs/testing.md)).
+- **Manual Browser Verification:** `34/34` end-to-end QA scenarios passing ([`docs/manual-test-plan.md`](../docs/manual-test-plan.md)).
+- **Cross-DB DDL Parity:** Zero SQLite-only `COLLATE NOCASE` clauses across all `10` Alembic migrations; `100%` PostgreSQL offline DDL compatibility.

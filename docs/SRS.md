@@ -4,7 +4,7 @@
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Academic Session:** 2026–27  
-**Version:** 3.0 (Synchronized with Auth Security, Tenant Isolation, Dual Modes & 99-Test QA Baseline)  
+**Version:** 3.0 (Multi-Tenant SaaS, 3 Modes, Proctored Real CBT, PG/SQLite Parity & 130-Test QA Suite)  
 **Date:** 2026-12-02  
 
 ---
@@ -19,21 +19,21 @@ In strict compliance with the TQM engineering pipeline, this specification is **
 ### 1.2 Scope
 The Online Quiz System encompasses:
 - A **backend server** (FastAPI + Uvicorn) owning application routing, relational persistence, tenant ownership checks, multi-tier Q06 validation, auto-grading, and gamified Learning Mode mechanics.
-- A **relational persistence layer** (SQLAlchemy 2.0 ORM + Alembic over PostgreSQL/SQLite WAL) enforcing primary keys, `COLLATE NOCASE` unique constraints, and foreign key cascading rules.
+- A **relational persistence layer** (SQLAlchemy 2.0 ORM + `10` Alembic migrations over PostgreSQL/SQLite WAL) enforcing primary keys, dialect-safe `func.lower()` unique indexes (`0 NOCASE`), and foreign key cascading rules.
 - A **web-based SSR & interactive interface** (**QuizzUp** via Jinja2 templates, Deep Purple/Cyan CSS3, and CSP Level 3 compliant Vanilla JS) supporting zero-install desktop and mobile participation.
-- An **automated and manual QA verification harness** (**99 automated pytest tests + 26 manual browser scenarios = 125 verified checks**).
+- An **automated and manual QA verification harness** (**130 automated pytest tests across `14` modules + `34` manual browser scenarios = `164` verified checks**).
 
 ### 1.3 Stakeholder Foundation & Voice Traceability
-In alignment with Stages 1 and 2 of the TQM pipeline, requirements in Sections 3–7 (`v2.0` Verified) originate from 6 registered stakeholder groups (`SH-01`–`SH-06`) and **21 analyzed stakeholder voices (`VoS-01` through `VoS-21`)**. Planned `v3.0` multi-institutional SaaS, Solo Educator, and Real CBT extensions (`SH-07`–`SH-12`, `VoS-22`–`VoS-33`) are specified separately in **Section 8**:
-- **Reference Document 1:** [Stakeholder Register & Module Matrix (docs/stakeholders.md)](stakeholders.md) (`SH-01`–`SH-06` Verified; `SH-07`–`SH-12` Planned)
-- **Reference Document 2:** [Voice of the Stakeholder & CTQ Translation (docs/voice-of-stakeholder.md)](voice-of-stakeholder.md) (`VoS-01`–`VoS-21` Verified; `VoS-22`–`VoS-33` Planned)
+In alignment with Stages 1 and 2 of the TQM pipeline, all requirements trace from **12 registered stakeholder groups (`SH-01`–`SH-12`)** and **33 verified stakeholder voices (`VoS-01`–`VoS-33`)** across **13 implemented modules (`M01`–`M13`)** (`§8` specifies Phases 1–6 multi-tenant SaaS & Real CBT extensions delivered in `v3.0`):
+- **Reference Document 1:** [Stakeholder Register & Module Matrix (docs/stakeholders.md)](stakeholders.md) (`SH-01`–`SH-12`, `M01`–`M13` Verified `v3.0`)
+- **Reference Document 2:** [Voice of the Stakeholder & CTQ Translation (docs/voice-of-stakeholder.md)](voice-of-stakeholder.md) (`VoS-01`–`VoS-33` Verified `v3.0`)
 - **Reference Document 3:** [QuizzUp v3.0 Phased Implementation Roadmap (docs/roadmap-v3.md)](roadmap-v3.md) (Phases 0–6)
 
 | Stakeholder ID | Role | Key TQM Interest | Originating Voices |
 | :--- | :--- | :--- | :--- |
 | **SH-01** | Teacher / Instructor | Auth & profile security; duplicate quiz/question prevention; deletion safety nets; live analytics | `VoS-01`, `VoS-02`, `VoS-03`, `VoS-04`, `VoS-18`, `VoS-19`, `VoS-21` |
 | **SH-02** | Student / Participant | Fair normalized grading; idempotent joins & submissions; Dual Mode learning & spaced recovery | `VoS-05`, `VoS-06`, `VoS-07`, `VoS-19`, `VoS-20` |
-| **SH-03** | Quality Manager / QA Lead | Quality governance; empirical defect logging (`DEF-001`–`DEF-020`); FMEA/Pareto/QA release gates | `VoS-08`, `VoS-09`, `VoS-10` |
+| **SH-03** | Quality Manager / QA Lead | Quality governance; QA defect logging (`DEF-001`–`DEF-020`); HOQ, FMEA, pre-release QA defect analysis & QA release gates | `VoS-08`, `VoS-09`, `VoS-10` |
 | **SH-04** | Institution / Assessment Governance | Relational integrity; ISO 8601 audit timestamps; answer-key omission & option shuffling | `VoS-11`, `VoS-12` |
 | **SH-05** | Software Engineering Team | Three-tier decoupling; canonical pre-add validation; CSP Level 3 & bfcache safety | `VoS-13`, `VoS-14` |
 | **SH-06** | System Administrator / Platform Ops | Concurrency support; 4 reproducible Alembic migrations; `/health` probes | `VoS-15`, `VoS-16`, `VoS-17` |
@@ -72,7 +72,7 @@ flowchart TD
         REPO["Repository Layer\n(SQLAlchemy 2.0 ORM)"]
     end
 
-    DB[("Relational Database\n(PostgreSQL Prod / SQLite WAL Dev\nPK, FK CASCADE, COLLATE NOCASE UNIQUE)")]
+    DB[("Relational Database\n(PostgreSQL Prod / SQLite WAL Dev\nPK, FK CASCADE, func.lower() UNIQUE)")]
 
     TC -->|HTTP Cookie| MW
     SC -->|Ephemeral PIN / AJAX| MW
@@ -88,7 +88,7 @@ flowchart TD
 1. **Separation of Concerns:** UI presentation (`templates/`, CSP Level 3 `app.js`) is isolated from domain services (`services/`) and ORM repositories (`repositories/`).
 2. **Server-Side Authority:** Client inputs are untrusted. Duplicate detection, `creator_id` authorization, session lifecycle enforcement, option shuffling, and grading execute server-side.
 3. **Defense-in-Depth (Q06):** Duplicate reduction is enforced across four tiers:
-   - *Tier 1 (Database):* `PRIMARY KEY`, composite `UNIQUE` keys, and `COLLATE NOCASE` indices.
+   - *Tier 1 (Database):* `PRIMARY KEY`, composite `UNIQUE` keys, and dialect-safe `func.lower()` functional unique indices.
    - *Tier 2 (Boundary):* Pydantic schemas collapsing internal whitespace (`" ".join(v.split())`), enforcing bounds, and checking MCQ options.
    - *Tier 3 (Service):* Canonical Search-Before-Add checks returning `HTTP 409 Conflict` early.
    - *Tier 4 (Client Poka-Yoke):* Modal confirmations (`data-confirm`), double-submit button lock, sticky join error recovery, and 3-question cooldowns.
@@ -142,7 +142,7 @@ flowchart TD
 
 | ID | Quality Feature | Requirement Specification | Source Voice | Priority |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-Q1** | **Unique ID Constraints** | Database enforces uniqueness: `users.email` UNIQUE, `quizzes.title` UNIQUE (`COLLATE NOCASE`), `sessions.session_code` UNIQUE, `UNIQUE(quiz_id, question_text)` (`COLLATE NOCASE`), `UNIQUE(session_id, student_identifier)`, `UNIQUE(participant_id, question_id)`. | `VoS-01`, `VoS-06`, `VoS-11`, `VoS-21` | Must |
+| **FR-Q1** | **Unique ID Constraints** | Database enforces uniqueness: `users.email` UNIQUE, tenant-scoped `UNIQUE(institution_id, lower(title))`, `sessions.session_code` UNIQUE, `UNIQUE(quiz_id, lower(question_text))`, `UNIQUE(session_id, student_identifier)`, `UNIQUE(participant_id, question_id)`. | `VoS-01`, `VoS-06`, `VoS-11`, `VoS-21` | Must |
 | **FR-Q2** | **Pre-add Validation** | Pydantic v2 schemas intercept mutations at the boundary, collapsing multi-whitespace on titles/questions, rejecting empty strings, enforcing bounds ($1 \le \text{points} \le 100$, $2 \le \text{options} \le 6$), and verifying MCQ answer presence. | `VoS-14` (SH-05) | Must |
 | **FR-Q3** | **Search Before Add** | Service/repository queries audit emails, canonicalized quiz titles, scoped question prompts, and active session roll numbers prior to inserts/updates, returning `HTTP 409 Conflict` early. | `VoS-01`, `VoS-02`, `VoS-21` | Must |
 | **FR-Q4** | **Confirmation Dialogs** | Destructive operations (deleting quizzes/questions, ending sessions) and batch exam submissions present client-side Poka-Yoke modals (`_confirm_modal.html`) plus double-submit button locks. | `VoS-03`, `VoS-06` | Must |
@@ -160,7 +160,7 @@ flowchart TD
 | **NFR-05** | **Concurrency & Scalability** | Supports concurrent multi-user sessions via PostgreSQL connection pooling or SQLite WAL mode + `check_same_thread=False`. Write lock failures $= 0$. | `VoS-15` (SH-06) | Must |
 | **NFR-06** | **Schema Versioning** | Database DDL changes are strictly tracked via Alembic migrations (**4 versioned revisions** under `alembic/versions/`). | `VoS-16` (SH-06) | Must |
 | **NFR-07** | **Observability & Cache Control** | `GET /health` and `GET /api/health` return `200 OK` JSON readiness payloads in $< 50\text{ ms}$; static assets serve `no-cache, must-revalidate` while dynamic HTML serves `no-store`. | `VoS-17` (SH-06) | Must |
-| **NFR-08** | **Testability & QA Coverage** | Comprehensive test harness maintains **$100\%$ pass rate** across **99 automated pytest tests** (9 modules) and **26 manual test cases** (**125 total verified checks**). | `VoS-10` (SH-03) | Must |
+| **NFR-08** | **Testability & QA Coverage** | Comprehensive test harness maintains **$100\%$ pass rate** across **130 automated pytest tests** (`14` modules) and **34 manual test cases** (**164 total verified checks**). | `VoS-10` (SH-03) | Must |
 
 ---
 
@@ -182,8 +182,8 @@ flowchart TD
 | Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 1) | Key Columns & Modifiers |
 | :--- | :--- | :--- | :--- | :--- |
 | `users` | `id` (INTEGER PK) | None | `ix_users_email` (`email` UNIQUE) | `password_hash`, `name`, `role` (`'teacher'`), `login_count` (`INTEGER DEFAULT 0`), `created_at` |
-| `quizzes` | `id` (INTEGER PK) | `creator_id` $\rightarrow$ `users(id)` `ON DELETE SET NULL` | `ix_quizzes_title` (`title` `COLLATE NOCASE` UNIQUE) | `description`, `mode` (`VARCHAR(20) DEFAULT 'assessment'`), `created_at`, `updated_at` |
-| `questions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `uq_quiz_question_text` (`quiz_id`, `question_text` `COLLATE NOCASE` UNIQUE) | `question_type`, `options_json`, `correct_answer`, `points`, `order_index` |
+| `quizzes` | `id` (INTEGER PK) | `creator_id` $\rightarrow$ `users(id)` `ON DELETE SET NULL`, `institution_id` $\rightarrow$ `institutions(id)` | `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci` | `description`, `mode` (`learning`\|`class_test`\|`cbt`), `created_at`, `updated_at` |
+| `questions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `uq_quiz_question_text_ci` (`quiz_id`, `func.lower(question_text)`) | `question_type`, `options_json`, `correct_answer`, `points`, `order_index` |
 | `sessions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `ix_sessions_session_code` (`session_code` UNIQUE) | `status` (`'active'`/`'ended'`), `started_at`, `ended_at` |
 | `participants`| `id` (INTEGER PK) | `session_id` $\rightarrow$ `sessions(id)` `ON DELETE CASCADE` | `uq_session_participant` (`session_id`, `student_identifier` UNIQUE) | `student_name`, `joined_at`, `game_state_json` (`TEXT NULL`) |
 | `submissions` | `id` (INTEGER PK) | `participant_id` $\rightarrow$ `participants(id)` `ON DELETE CASCADE`<br>`question_id` $\rightarrow$ `questions(id)` `ON DELETE CASCADE` | `uq_participant_question` (`participant_id`, `question_id` UNIQUE) | `answer_text`, `is_correct`, `points_awarded`, `submitted_at` |
@@ -202,10 +202,10 @@ flowchart TD
 | **VoS-06** | SH-02 (Student) | `FR-10`, `FR-11`, `FR-Q1` | `backend/services/session_service.py`, `student_routes.py` | `test_q06_unique_participant_per_session_constraint`, `test_duplicate_submission_rejected`, `test_join_form_duplicate_preserves_student_name_and_clears_id` | ✅ Verified |
 | **VoS-07** | SH-02 (Student) | `FR-13` | `frontend/templates/student/results.html` | `test_student_web_flow`, `test_session_results_analytics`, `TC-MAN-24` | ✅ Verified |
 | **VoS-08** | SH-03 (QA Lead) | `SRS §1.3`, `SRS §7` | `docs/` (`stakeholders.md` $\rightarrow$ `SRS.md`) | Bidirectional document consistency & traceability audit | ✅ Verified |
-| **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 20 closed defects (`DEF-001`–`DEF-020`), FMEA/Pareto/Fishbone/PDCA | ✅ Verified |
-| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (99 automated tests across 9 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**99/99 passed**, **26/26 manual**) | ✅ Verified |
+| **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 20 closed QA defects (`DEF-001`–`DEF-020`), HOQ, FMEA, pre-release QA Pareto/Fishbone, PDCA | ✅ Verified |
+| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (130 automated tests across 14 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**130/130 passed**, **34/34 manual**) | ✅ Verified |
 | **VoS-11** | SH-04 (Institution) | `NFR-01`, `FR-16` | `backend/db_models.py`, `backend/services/session_service.py` | `test_foreign_key_cascade_deletion`, `test_get_session_questions_omits_answers`, `test_deterministic_option_shuffling` | ✅ Verified |
-| **VoS-12** | SH-04 (Institution) | `NFR-02` | `backend/db_models.py`, `backend/repositories/` | `test_tables_created_successfully` (schema inspection across 6 tables) | ✅ Verified |
+| **VoS-12** | SH-04 (Institution) | `NFR-02` | `backend/db_models.py`, `backend/repositories/` | `test_tables_created_successfully` (schema inspection across all `16` ORM tables) | ✅ Verified |
 | **VoS-13** | SH-05 (Engineering) | `NFR-04` | `backend/` & `frontend/static/js/app.js` | Architectural audit + `TC-MAN-25` (CSP Level 3 zero violations) | ✅ Verified |
 | **VoS-14** | SH-05 (Engineering) | `FR-Q2` | `backend/models.py` | `test_services.py` (all 7 tests), `test_api_q06_pre_add_validation_rejects_empty_title` | ✅ Verified |
 | **VoS-15** | SH-06 (Platform Ops) | `NFR-05` | `backend/database.py` | SQLite WAL + `check_same_thread=False` + PostgreSQL pooling (`ADR-002`) | ✅ Verified |
@@ -223,7 +223,7 @@ flowchart TD
 > [!NOTE]
 > **Status — Implemented (`v3.0` Roadmap Phases 1–6):** Sections 8.1–8.5 specify the commercial SaaS, Solo Tutor, 3-Mode, Real CBT runner, live Proctoring, and Controller Result Publishing features now implemented across Alembic Migrations `#5`–`#10` and verified by the automated suite.
 
-### 8.1 Target Three-Mode Architecture & Onboarding Paths
+### 8.1 Implemented Three-Mode Architecture & Onboarding Paths
 
 | Dimension | `learning` (Learning Mode) | `class_test` (Class / Unit Test) | `cbt` (Real CBT Assessment) |
 | :--- | :--- | :--- | :--- |
@@ -233,9 +233,9 @@ flowchart TD
 | **Timing & Persistence** | Live session bounded | Live session bounded | Server-authoritative timer + `cbt_responses` autosave/resume |
 | **Result Visibility** | Immediate feedback + scorecard | Post-submit scorecard | Delayed until Exam Controller sets `results_published=True` |
 
-### 8.2 Planned Functional Requirements (`v3.0`)
+### 8.2 Implemented `v3.0` Functional Requirements (Phases 1–6)
 
-| ID | Requirement Specification | Source Voice | Planned Phase |
+| ID | Requirement Specification | Source Voice | Delivery Phase |
 | :--- | :--- | :--- | :---: |
 | **FR-MODE-01** | **Three-Mode Taxonomy & `/join` Confirmation:** Expand `QuizMode` to `learning`, `class_test` (with `"assessment"` normalized as legacy API alias), and `cbt`. `/join` presents a Poka-Yoke Roll No. confirmation modal prior to submission while remaining account-free for `learning` and `class_test`. | `VoS-22` (SH-02) | Phase 1 |
 | **FR-INST-01** | **Institution & Solo Educator Onboarding:** `/auth/register` offers atomic **Register an Institution** (`Institution` + Trial `Subscription` + `Institution Admin`) and **Solo Educator** (1-seat `inst_type="solo"` tenant) flows. | `VoS-23` (SH-08, SH-01) | Phase 2 |
@@ -259,20 +259,20 @@ flowchart TD
 | **FR-Q6** | **Webhook Idempotency & Role Escalation Prevention:** Enforce unique billing webhook `idempotency_key`; strip/reject untrusted `role` and `platform_role` form fields. | `VoS-25`, `VoS-26` | Phase 3 |
 | **FR-Q7** | **Roster & Draft Response Deduplication:** Reject duplicate CSV `roll_number`/`email` entries prior to commit; enforce `UNIQUE(participant_id, question_id)` on live `cbt_responses` upserts. | `VoS-27`, `VoS-30` | Phases 4–5 |
 
-### 8.3 Planned Non-Functional Requirements (`v3.0`)
+### 8.3 Implemented `v3.0` Non-Functional Requirements
 
-| ID | Category | Planned Target | Target Phase |
+| ID | Category | Implemented Target | Delivery Phase |
 | :--- | :--- | :--- | :---: |
 | **NFR-09** | **Multi-Tenant Isolation** | $100\%$ of tenant APIs and SSR queries filter by validated active `institution_id`; cross-org reads/writes return `403/404`. | Phase 2 |
-| **NFR-10** | **Cross-DB Uniqueness Parity** | Replace SQLite-specific `collation="NOCASE"` with dialect-safe `func.lower()` / `CITEXT` indexing verified across SQLite and PostgreSQL `alembic upgrade head`. | Phase 6 |
+| **NFR-10** | **Cross-DB Uniqueness Parity** | Replaced SQLite-specific `collation="NOCASE"` with dialect-safe `func.lower()` functional indexing verified across SQLite and PostgreSQL `alembic upgrade head --sql`. | Phase 6 (`Verified v3.0`) |
 | **NFR-11** | **CBT Resilience & Recovery** | Zero lost answered items across simulated network disconnect/refresh cycles; server timer governs expiration reliably. | Phase 5 |
 | **NFR-12** | **Production Hardening** | Rate-limit auth/join/autosave routes, reject default `SECRET_KEY` in production mode, and attach strict HTTP `Content-Security-Policy` headers. | Phase 6 |
 
-### 8.4 Planned Data Model Extensions (`v3.0`, Alembic Migrations `#5`–`#10`)
+### 8.4 Delivered Data Model Extensions (`v3.0`, Alembic Migrations `#5`–`#10`)
 
-*Planned tables (not present in `v2.0` database):* `institutions`, `institution_memberships`, `institution_invites`, `subscription_plans`, `subscriptions`, `audit_logs`, `cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, and `proctor_events`, plus `quizzes.institution_id`, `users.platform_role`, and extended `participants` timer/status fields. See [`docs/roadmap-v3.md`](roadmap-v3.md) §4 for exact column and constraint layouts per phase.
+*Live `10` new ORM tables in `backend/db_models.py` (making **`16` ORM tables total**):* `institutions`, `institution_memberships`, `institution_invites`, `subscription_plans`, `subscriptions`, `audit_logs`, `cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, and `proctor_events`, plus `quizzes.institution_id`, `users.platform_role`, and extended `participants` timer/status fields. See [`docs/roadmap-v3.md`](roadmap-v3.md) §4 and [`docs/database-design.md`](database-design.md).
 
-### 8.5 Planned Traceability Matrix (`VoS-22` – `VoS-33`)
+### 8.5 Verified `v3.0` Traceability Matrix (`VoS-22` – `VoS-33`)
 
 | Voice ID | Stakeholder | Requirement ID | Target Phase | Status |
 | :--- | :--- | :--- | :---: | :---: |

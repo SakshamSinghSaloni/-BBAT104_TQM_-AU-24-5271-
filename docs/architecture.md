@@ -80,7 +80,8 @@ flowchart TD
 - **`GameService`:** Powers **Dual Assessment Modes** — deterministic per-participant option shuffling (`get_shuffled_options`), Learning Mode 3-streak powerup rewards (`MAX_POWERUPS = 3`, draw-without-replacement across `fifty_fifty`, `double_surge`, `second_chance` per `DEF-019`), Spaced Retrieval 3-question cooldown + Final Redemption Round, HTTP `403` enforcement against powerups in Assessment Mode, and in-place SQL `UPDATE` on existing `Submission` rows (`uq_participant_question`).
 
 ### 2.4 Data Access & Persistence Layer (`backend/repositories/` & `backend/database.py`)
-- **SQLAlchemy 2.0 ORM:** Six declarative entities (`User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission`) in `backend/db_models.py` with `COLLATE NOCASE` unique titles/prompts (`DEF-013`) and foreign key cascading (`ON DELETE CASCADE` / `SET NULL`).
+- **SQLAlchemy 2.0 ORM:** **16 declarative entities** in `backend/db_models.py` (`User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission`, `Institution`, `InstitutionMembership`, `InstitutionInvite`, `SubscriptionPlan`, `Subscription`, `AuditLog`, `CBTExamConfig`, `CBTRegistration`, `CBTResponse`, `ProctorEvent`) with dialect-safe `func.lower()` functional unique indexes (PostgreSQL + SQLite parity, `0` `COLLATE NOCASE`) and strict foreign key cascading (`ON DELETE CASCADE` / `SET NULL`).
+- **7 Repositories + 10 Domain Services + CSP3 / Rate-Limit Middleware:** Cleanly separated API routers (`7` REST modules), SSR web routes (`6` route modules across `29` templates), rate-limiting (`429`), anti-bfcache headers, and SSOT statistics (`SessionService.get_instructor_stats()`).
 - **Engine Interoperability:** Configured for PostgreSQL in production (`DATABASE_URL`) or SQLite in local dev/test with `PRAGMA foreign_keys = ON`, WAL journaling, and thread-check compatibility (`DEF-001`).
 - **Alembic Migrations:** Four versioned DDL scripts tracked under `alembic/versions/`.
 - **Health Observability:** `GET /health` and `GET /api/health` return JSON readiness status.
@@ -112,7 +113,7 @@ sequenceDiagram
     else Title Unique
         D-->>Rep: None
         S->>Rep: create(title, description, mode, creator_id)
-        Rep->>D: INSERT INTO quizzes (COLLATE NOCASE UNIQUE)
+        Rep->>D: INSERT INTO quizzes (func.lower(title) tenant UNIQUE)
         D-->>Rep: Success
         Rep-->>S: Quiz entity
         S-->>R: 201 Created / 303 Redirect
@@ -159,7 +160,7 @@ sequenceDiagram
 
 | Tier | Quality Defense Layer | Architectural Implementation |
 |------|-----------------------|------------------------------|
-| **Tier 1 (Storage)** | Relational Integrity | Unique & composite constraints `ix_quizzes_title` (`COLLATE NOCASE`), `ix_users_email`, `ix_sessions_session_code`, `uq_quiz_question_text` (`COLLATE NOCASE`), `uq_session_participant`, `uq_participant_question`. Second Chance updates `Submission` in place (zero duplicate rows). |
+| **Tier 1 (Storage)** | Relational Integrity | Dialect-safe functional & composite constraints: `ix_users_email`, `uq_institution_quiz_title_ci`, `uq_unscoped_quiz_title_ci`, `ix_sessions_session_code`, `uq_quiz_question_text_ci`, `uq_session_participant`, `uq_participant_question`, `uq_user_institution_membership`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`, `ix_audit_logs_idempotency_key`. Learning Spaced Retries and CBT Autosave execute `UPDATE`/upsert in place (`0` duplicate rows). |
 | **Tier 2 (Pre-Add)** | Input Sanitization | Pydantic validators (`backend/models.py`) collapse internal multi-whitespace (`" ".join(v.split())`), trim bounds, and enforce MCQ answer consistency. |
 | **Tier 3 (Service)** | Search-Before-Add | Canonical pre-insert checks in `AuthService`, `QuizService`, `QuestionService`, and `SessionService` returning HTTP `409` early, plus `Session.status == 'active'` guards (`DEF-016`). |
 | **Tier 4 (Poka-Yoke)** | User Interface Guard | Confirmation modals (`_confirm_modal.html`), double-submit button lock, sticky join error recovery (`DEF-014`), and 3-question cognitive cooldown on Learning Mode retries. |

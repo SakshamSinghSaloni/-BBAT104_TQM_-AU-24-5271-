@@ -118,16 +118,22 @@ def generate_pareto():
         bbox=dict(boxstyle="round,pad=0.45", facecolor="#fee2e2", edgecolor="#ef4444", alpha=0.92),
     )
 
-    # Title
-    plt.title(
-        "Pareto Analysis of All 20 Empirical Defects (DEF-001 to DEF-020 — Baseline No. 9)",
+    # Title & Pre-Release QA Scope Subtitle
+    fig.suptitle(
+        "Pre-Release Internal QA Defect Pareto (DEF-001 to DEF-020 — Baseline No. 9)",
         fontsize=13.5,
         fontweight="bold",
-        pad=16,
         color="#0f172a",
+        y=0.985,
+    )
+    ax1.set_title(
+        "Scope: Internal Development & Browser QA Defects Only (Pre-Deployment — Not Post-Launch Field Telemetry)",
+        fontsize=10.0,
+        color="#475569",
+        pad=12,
     )
 
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0, 1, 0.94])
     plt.savefig(OUTPUT_FILE, dpi=300)
     print(f"Pareto chart successfully generated: {OUTPUT_FILE}")
 
