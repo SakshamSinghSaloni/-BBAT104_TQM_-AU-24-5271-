@@ -1,33 +1,48 @@
 # Application Screenshots & Visual Evidence Catalog
 
-This directory contains high-resolution (1280×800) UI screenshots captured from live runs of the Online Quiz Assessment System. They serve as empirical visual evidence for **Quality Goal Q06 (Reduce Duplicate Entries)**, course evaluation rubrics, and the user manual.
+This directory contains high-resolution (`1280×800`) UI screenshots captured from live runs of **QuizzUp (`v3.0`)**. They serve as empirical visual evidence for **Quality Goal Q06 (Reduce Duplicate Entries)**, Review 1–4 evaluation rubrics, and the user manual.
+
+> [!NOTE]
+> **Kaizen Visual Archive (`legacy-web/`):** Earlier pre-theme `QuizSystem` screenshots captured on 2026-11-27 are preserved inside [`screenshots/legacy-web/`](legacy-web/) for Before/After PDCA comparison (showing contrast improvements, modal jargon removal, and sticky `/join` error recovery).
 
 ---
 
-## Screenshot Inventory
+## Core Platform Gallery (`01` – `12`)
 
 | # | Filename | Dimensions | Workflow / Component | Description & Verification Evidence |
 |---|---|---|---|---|
-| 01 | `01-landing-page.png` | 1280×800 | Dual-Portal Landing (`/`) | Public landing page displaying dual entry routes: Instructor Portal (secure login) and Student Portal (PIN join). Highlights Q06 4-tier defense architecture. |
-| 02 | `02-instructor-login.png` | 1280×800 | Authentication (`/auth/login`) | Instructor login interface with email/password validation, CSRF/session security, and error handling. |
-| 03 | `03-dashboard.png` | 1280×800 | Instructor Dashboard (`/dashboard`) | Instructor management hub featuring real-time metric cards (Total Quizzes, Questions, Active Sessions, Total Participants) and quick-action toolbars. |
-| 04 | `04-quiz-library.png` | 1280×800 | Quiz Management (`/quizzes`) | Quiz library view displaying created assessments, question counts, active session controls, and Search-Before-Add title collision safeguards. |
-| 05 | `05-question-editor.png` | 1280×800 | Question Authoring (`/quizzes/{id}/questions`) | Full question authoring interface supporting Multiple Choice (MCQ), True/False, and Short Answer question types with dynamic option builders and validation. |
-| 06 | `06-session-launch.png` | 1280×800 | Session Launch & Admin (`/sessions/{id}/results`) | Active test session dashboard displaying the generated 6-character room PIN, real-time participant monitor, and live session status indicators. |
-| 07 | `07-student-join.png` | 1280×800 | Student Join (`/join`) | Zero-friction student join portal requiring only PIN, Name, and Roll Number. Pre-validates session status and enforces unique enrollment. |
-| 08 | `08-take-quiz.png` | 1280×800 | Assessment Engine (`/session/{code}/take`) | Student assessment interface presenting sequential questions, clear response radios/inputs, and progress tracking. |
-| 09 | `09-poka-yoke-modal.png` | 1280×800 | Mistake-Proofing (`/session/{code}/take`) | Tier 4 Poka-Yoke confirmation modal preventing accidental or unconfirmed final submission. |
-| 10 | `10-scorecard.png` | 1280×800 | Student Scorecard (`/session/{code}/results`) | Instant post-submission results showing final score, percentage, question-by-question review, and correct answer breakdowns. |
-| 11 | `11-leaderboard.png` | 1280×800 | Session Analytics (`/sessions/{id}/results`) | Instructor analytics suite displaying live participant leaderboards, submission timestamps, and item-wise accuracy metrics. |
-| 12 | `12-duplicate-rejection.png` | 1280×800 | Q06 Collision Defense | Visual evidence of Tier 2 & Tier 3 duplicate rejection (HTTP 409 Conflict alert banner) when attempting a duplicate submission or duplicate participant join. |
+| 01 | `01-landing-page.png` | 1280×800 | Dual-Portal Landing (`/`) | `QuizzUp` Deep Purple/Cyan landing portal with Student, Teacher, and CBT Check-In navigation. |
+| 02 | `02-instructor-login.png` | 1280×800 | Authentication (`/auth/login`) | Instructor login interface with email/password validation and signed HTTP-only cookie issuance. |
+| 03 | `03-dashboard.png` | 1280×800 | Instructor Dashboard (`/dashboard`) | Tenant-scoped KPI summary cards, mode badges (`Class Test`, `Learning`, `Real CBT`), and active session controls. |
+| 04 | `04-quiz-library.png` | 1280×800 | Quiz Management (`/quizzes`) | 3-mode quiz creation form (`class_test`, `learning`, `cbt`) with Q06 canonical duplicate title guards. |
+| 05 | `05-question-editor.png` | 1280×800 | Question Authoring (`/quizzes/{id}/questions`) | MCQ, True/False, and Short Answer authoring suite with option validation and delete confirmation guards. |
+| 06 | `06-session-launch.png` | 1280×800 | Session Launch & Admin (`/sessions/{id}/results`) | Live session dashboard with hero 6-character PIN badge and auto-polling participant monitor. |
+| 07 | `07-student-join.png` | 1280×800 | Student Join (`/join`) | Zero-login PIN portal with Roll Number confirmation prompt and Q06 unique enrollment checks. |
+| 08 | `08-take-quiz.png` | 1280×800 | Assessment Engine (`/session/{code}/take`) | Student assessment screen with deterministically shuffled options and skip-tolerant submission. |
+| 09 | `09-poka-yoke-modal.png` | 1280×800 | Mistake-Proofing (`/session/{code}/take`) | Clean submission confirmation modal preventing accidental premature assessment submission. |
+| 10 | `10-scorecard.png` | 1280×800 | Student Scorecard (`/session/{code}/results`) | Post-submission results displaying score, percentage accuracy, and itemized answer breakdown. |
+| 11 | `11-leaderboard.png` | 1280×800 | Session Analytics (`/sessions/{id}/results`) | Instructor live leaderboard and item-wise accuracy bars. |
+| 12 | `12-duplicate-rejection.png` | 1280×800 | Q06 Collision Defense (`/join`) | HTTP 409 duplicate enrollment alert banner paired with sticky form recovery preserving `student_name` while focusing Roll No. (`DEF-014`). |
+
+---
+
+## `v3.0` Multi-Tenant SaaS & Real CBT Gallery (`13` – `18`)
+
+| # | Filename | Dimensions | Workflow / Component | Description & Verification Evidence |
+|---|---|---|---|---|
+| 13 | `13-onboarding-tabs.png` | 1280×800 | Multi-Path Registration (`/auth/register`) | CSP-compliant 3-tab onboarding (`Solo Educator`, `Register Institution`, `Join Institution`). |
+| 14 | `14-super-admin-console.png` | 1280×800 | Super Admin Control Plane (`/super-admin`) | Platform governance table showing KYB verification status, subscription plans, and Real CBT eligibility gating. |
+| 15 | `15-cbt-controller-roster.png` | 1280×800 | Exam Controller CBT Roster (`/controller/sessions/{id}`) | Paper-locked CBT session (`CBT101`), Q06 CSV dry-run import, and verified candidate Admit Codes (`ADM-CBT101-*`). |
+| 16 | `16-cbt-5state-runner.png` | 1280×800 | NTA 5-State CBT Console (`/cbt/{code}/take`) | Live UTC server countdown, `Synced with server` autosave indicator, and 5-state NTA question palette (`Answered`, `Answered & Marked`, `Not Answered`, `Not Visited`). |
+| 17 | `17-proctor-telemetry.png` | 1280×800 | Live Proctoring Console (`/proctor/sessions/{id}`) | Real-time candidate connection states (`ONLINE`, `SUBMITTED`, `NOT_STARTED`), anomaly flags (`copy_attempt`), and moderation actions. |
+| 18 | `18-cbt-published-scorecard.png` | 1280×800 | Official Published Scorecard (`/cbt/{code}/result`) | Unlocked official CBT scorecard released by Exam Controller showing net marks with negative-marking deductions (`-0.25x`). |
 
 ---
 
 ## Automated Capture Script
 
-All screenshots were programmatically captured at standardized viewport dimensions (`1280×800`) using Playwright against an active local server instance.
+All 18 screenshots are programmatically captured at `1280×800` against an isolated temporary SQLite database without altering `backend/quiz_system.db`:
 
-```bash
-# To regenerate all screenshots:
-python scripts/capture_screenshots.py
+```powershell
+.\venv\Scripts\python.exe scripts/capture_screenshots.py
 ```

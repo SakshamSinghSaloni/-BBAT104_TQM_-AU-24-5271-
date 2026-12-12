@@ -748,7 +748,7 @@ def test_join_page_renders_roll_no_confirmation_modal_hooks(client):
 
 
 def test_quiz_library_renders_three_modes_and_gates_cbt_launch(auth_client):
-    """Phase 1: Verify all 3 modes appear on /quizzes and CBT live PIN launch is blocked until Phases 4-5."""
+    """Verify all 3 modes appear on /quizzes, link CBT to Controller scheduling, and block ad-hoc PIN launch."""
     lib_resp = auth_client.get("/quizzes")
     assert lib_resp.status_code == 200
     assert 'value="class_test"' in lib_resp.text
@@ -774,11 +774,12 @@ def test_quiz_library_renders_three_modes_and_gates_cbt_launch(auth_client):
     assert lib_after.status_code == 200
     assert "Class Test" in lib_after.text
     assert "Real CBT" in lib_after.text
-    assert "CBT Pending" in lib_after.text
+    assert "Schedule CBT" in lib_after.text
+    assert "/controller/cbt" in lib_after.text
 
     # Find CBT quiz ID and confirm direct launch returns 403 flash banner cleanly
     quizzes = auth_client.get("/api/quizzes").json()
     cbt_quiz = next(q for q in quizzes if q["title"] == "Entrance Mock CBT")
     launch_resp = auth_client.post(f"/quizzes/{cbt_quiz['id']}/sessions")
     assert launch_resp.status_code == 403
-    assert "Phases 4-5" in launch_resp.text
+    assert "/controller/cbt" in launch_resp.text

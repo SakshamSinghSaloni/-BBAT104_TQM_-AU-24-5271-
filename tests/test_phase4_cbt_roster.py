@@ -234,10 +234,10 @@ def test_cbt_scheduling_rbac_kyb_entitlement_and_empty_quiz_guards(tmp_path):
             assert s_data["paper_locked"] is True
             assert s_data["negative_marking_ratio"] == 0.25
 
-            # Ad-hoc PIN launch for CBT quiz stays blocked (Phase 1 parity check)
+            # Ad-hoc PIN launch for CBT quiz stays blocked (requires Controller scheduling)
             adhoc = admin_client.post("/api/sessions", json={"quiz_id": cbt_quiz_id})
             assert adhoc.status_code == 403
-            assert "Phases 4-5" in adhoc.json()["detail"]
+            assert "/controller/cbt" in adhoc.json()["detail"]
 
             # Controller directory & detail endpoints
             listed = controller_client.get("/api/controller/cbt/sessions")

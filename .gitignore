@@ -19,10 +19,11 @@ build/
 *.swo
 *~
 
-# OS
+# OS & Office lock files
 Thumbs.db
 Desktop.ini
 .DS_Store
+~$*
 
 # Local database files
 *.db

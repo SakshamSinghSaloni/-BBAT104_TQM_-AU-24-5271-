@@ -145,7 +145,11 @@
             <div class="table-actions-stack" style="display: inline-flex; flex-direction: column; align-items: flex-end; gap: 8px;">
               <a href="/quizzes/{{ q.id }}/questions" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Edit Questions</a>
               {% if q.mode == 'cbt' %}
-                <button type="button" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;" disabled title="Real CBT scheduling &amp; rosters launch in Phases 4-5">CBT (Phase 5)</button>
+                {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+                <a href="/controller/cbt" class="btn btn-primary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Schedule CBT</a>
+                {% else %}
+                <button type="button" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;" disabled title="Only an Exam Controller or Institution Admin can schedule Real CBT sessions">Controller Only</button>
+                {% endif %}
               {% else %}
               <form action="/quizzes/{{ q.id }}/sessions" method="post" style="margin: 0; display: block;">
                 <button type="submit" class="btn btn-success btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Launch Session</button>

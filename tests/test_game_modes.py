@@ -123,8 +123,8 @@ def test_quiz_creation_with_modes(auth_client: TestClient):
     assert resp5.status_code == 422
 
 
-def test_cbt_mode_live_session_blocked_until_phases_4_5(auth_client: TestClient):
-    """Real CBT quizzes cannot launch ad-hoc live PIN sessions until Phases 4-5 scheduling & rosters."""
+def test_cbt_mode_adhoc_pin_launch_requires_controller_scheduling(auth_client: TestClient):
+    """Real CBT quizzes cannot launch ad-hoc live PIN sessions; they require Exam Controller scheduling."""
     quiz_resp = auth_client.post(
         "/api/quizzes",
         json={"title": "Proctored Semester Final CBT", "mode": "cbt"},
@@ -134,11 +134,11 @@ def test_cbt_mode_live_session_blocked_until_phases_4_5(auth_client: TestClient)
 
     api_launch = auth_client.post("/api/sessions", json={"quiz_id": quiz_id})
     assert api_launch.status_code == 403
-    assert "Phases 4-5" in api_launch.json()["detail"]
+    assert "/controller/cbt" in api_launch.json()["detail"]
 
     web_launch = auth_client.post(f"/quizzes/{quiz_id}/sessions")
     assert web_launch.status_code == 403
-    assert "Phases 4-5" in web_launch.text
+    assert "/controller/cbt" in web_launch.text
 
 
 def test_teacher_form_creates_learning_quiz(auth_client: TestClient):

@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Online Quiz System — Web Platform",
     description="Unified Web Application for Online Quiz Assessment",
-    version="2.0.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 

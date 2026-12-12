@@ -14,7 +14,11 @@
   </div>
   <div>
     {% if quiz.mode == 'cbt' %}
-      <button type="button" class="btn btn-secondary" disabled title="Real CBT launch requires Phases 4-5 Exam Controller scheduling">Real CBT Scheduling (Phases 4–5)</button>
+      {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+      <a href="/controller/cbt" class="btn btn-primary">Schedule via CBT Controller &rarr;</a>
+      {% else %}
+      <span class="badge badge-secondary">Real CBT (Controller Scheduled)</span>
+      {% endif %}
     {% else %}
     <form action="/quizzes/{{ quiz.id }}/sessions" method="post" style="display:inline;">
       <button type="submit" class="btn btn-success">Launch Live Session &rarr;</button>

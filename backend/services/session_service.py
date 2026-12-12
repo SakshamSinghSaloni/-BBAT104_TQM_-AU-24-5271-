@@ -54,9 +54,10 @@ class SessionService:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=(
-                    "Real CBT Assessment sessions require Exam Controller scheduling and verified "
-                    "candidate rosters (planned in Roadmap Phases 4-5). Switch the quiz to "
-                    "Class / Unit Test or Learning Mode to host a live PIN session."
+                    "Real CBT Assessment sessions cannot launch via ad-hoc PINs; "
+                    "schedule them via Exam Controller (/controller/cbt) with a verified "
+                    "candidate roster. Switch the quiz to Class / Unit Test or Learning Mode "
+                    "to host an open PIN session."
                 ),
             )
 
