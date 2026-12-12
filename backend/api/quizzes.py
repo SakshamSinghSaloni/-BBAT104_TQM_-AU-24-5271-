@@ -13,9 +13,10 @@ from backend.middleware.auth import (
     EDUCATOR_ROLES,
     TenantContext,
     assert_active_role,
+    assert_plan_entitled,
     get_tenant_context_optional,
 )
-from backend.models import QuizCreate, QuizResponse, QuizUpdate
+from backend.models import QuizCreate, QuizResponse, QuizUpdate, normalize_quiz_mode
 from backend.services.quiz_service import QuizService
 from backend.services.quota_service import PlanQuotaService
 
@@ -33,6 +34,8 @@ def create_quiz(
     institution_id = quiz_in.institution_id
     if ctx is not None:
         assert_active_role(ctx, EDUCATOR_ROLES)
+        if normalize_quiz_mode(quiz_in.mode) == "cbt":
+            assert_plan_entitled(ctx, "cbt")
         creator_id = ctx.user.id
         institution_id = ctx.institution_id
 
@@ -103,6 +106,8 @@ def update_quiz(
             detail=f"Quiz with ID {quiz_id} not found.",
         )
     QuizService.assert_quiz_access(existing, ctx)
+    if ctx is not None and quiz_in.mode is not None and normalize_quiz_mode(quiz_in.mode) == "cbt":
+        assert_plan_entitled(ctx, "cbt")
 
     try:
         updated = service.update_quiz(

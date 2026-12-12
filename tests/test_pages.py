@@ -748,12 +748,47 @@ def test_join_page_renders_roll_no_confirmation_modal_hooks(client):
 
 
 def test_quiz_library_renders_three_modes_and_gates_cbt_launch(auth_client):
-    """Verify all 3 modes appear on /quizzes, link CBT to Controller scheduling, and block ad-hoc PIN launch."""
+    """Verify Solo hides CBT UI & blocks CBT creation/consoles (402), while Institutional Pro unlocks all 3 modes."""
+    from backend.database import get_db
+    from backend.main import app
+    from backend.services.quota_service import PlanQuotaService
+
     lib_resp = auth_client.get("/quizzes")
     assert lib_resp.status_code == 200
     assert 'value="class_test"' in lib_resp.text
     assert 'value="learning"' in lib_resp.text
-    assert 'value="cbt"' in lib_resp.text
+    assert 'value="cbt"' not in lib_resp.text
+    assert 'href="/controller/cbt"' not in lib_resp.text
+    assert 'href="/proctor"' not in lib_resp.text
+
+    # Direct access to CBT creation & Controller/Proctor routes blocked cleanly with 402
+    assert auth_client.post(
+        "/quizzes",
+        data={"title": "Solo Blocked CBT", "description": "Blocked", "mode": "cbt"},
+        follow_redirects=False,
+    ).status_code == 402
+    assert auth_client.get("/controller/cbt").status_code == 402
+    assert auth_client.get("/proctor").status_code == 402
+
+    # Upgrade to Institutional Pro -> all 3 modes + CBT Controller + Proctor Console appear
+    inst_id = auth_client.get("/api/institutions/current").json()["id"]
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        PlanQuotaService(db).upgrade_institution_plan(
+            institution_id=inst_id,
+            plan_code="institutional_pro",
+            actor_user_id=None,
+            status_override="active",
+        )
+    finally:
+        db.close()
+
+    pro_lib_resp = auth_client.get("/quizzes")
+    assert pro_lib_resp.status_code == 200
+    assert 'value="cbt"' in pro_lib_resp.text
+    assert 'href="/controller/cbt"' in pro_lib_resp.text
+    assert 'href="/proctor"' in pro_lib_resp.text
 
     # Create Class / Unit Test quiz and Real CBT quiz via web form
     r_class = auth_client.post(

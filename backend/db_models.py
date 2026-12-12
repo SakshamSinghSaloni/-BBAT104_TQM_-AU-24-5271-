@@ -12,6 +12,8 @@ import json
 from datetime import datetime, timezone
 from typing import List, Optional
 
+from backend.utils.money import format_currency
+
 from sqlalchemy import (
     Boolean,
     Column,
@@ -517,12 +519,23 @@ class SubscriptionPlan(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
     price_monthly_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_instructors: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     max_quizzes: Mapped[int] = mapped_column(Integer, nullable=False, default=25)
     max_concurrent_candidates: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     allow_cbt_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     allow_proctoring: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    @property
+    def price_monthly_minor(self) -> int:
+        """Return monthly plan price in integer minor units (e.g., paise for INR)."""
+        return int(self.price_monthly_cents)
+
+    @property
+    def formatted_price(self) -> str:
+        """Return localized monthly price string using ISO 4217 currency formatting."""
+        return format_currency(self.price_monthly_cents, self.currency)
     created_at: Mapped[str] = mapped_column(
         String(50),
         nullable=False,

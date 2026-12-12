@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Upgrade Required — QuizzUp{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 680px; margin: 2rem auto; border-top: 4px solid #f59e0b;">
+  <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem;">
+    <span class="badge badge-secondary" style="background: #fef3c7; color: #92400e;">PLAN UPGRADE REQUIRED</span>
+    <span class="badge badge-primary">{{ tenant_ctx.plan_name if tenant_ctx else 'Current Plan' }}</span>
+  </div>
+  <h1 class="page-title" style="font-size: 1.5rem; margin-bottom: 0.5rem;">{{ feature_title or 'Institutional Pro Feature Locked' }}</h1>
+  <p style="color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.6;">
+    {{ upgrade_message }}
+  </p>
+  <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+    {% if tenant_ctx and tenant_ctx.role == 'institution_admin' %}
+    <a href="/institution/billing" class="btn btn-primary">View Plans &amp; Upgrade &rarr;</a>
+    {% endif %}
+    <a href="/quizzes" class="btn btn-secondary">Back to Quiz Library</a>
+    <a href="/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

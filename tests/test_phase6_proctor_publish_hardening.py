@@ -225,9 +225,18 @@ def test_full_e2e_cbt_dress_rehearsal_proctor_publish_and_exports(tmp_path):
                 json={"question_id": q1_id, "selected_answer": "Hash Table", "palette_state": "answered"},
             ).status_code == 200
 
-            # 5. Proctor RBAC & Cross-Tenant Guards
+            # 5. Proctor RBAC, Plan Entitlement & Cross-Tenant Guards
             assert instructor_client.get(f"/api/proctor/sessions/{s_id}").status_code == 403
             assert instructor_client.get(f"/proctor/sessions/{s_id}").status_code == 403
+            # Org B is still on free_trial -> blocked at plan entitlement gate (402) before cross-tenant check
+            assert org_b_client.get(f"/api/proctor/sessions/{s_id}").status_code == 402
+            assert org_b_client.get(f"/proctor/sessions/{s_id}").status_code == 402
+            org_b_id = org_b.json()["institution"]["id"]
+            assert sa_client.post(
+                f"/api/super-admin/institutions/{org_b_id}/allocate-plan",
+                json={"plan_code": "institutional_pro", "status": "active", "duration_days": 30},
+            ).status_code == 200
+            # Even after upgrading Org B to Institutional Pro, cross-tenant session access stays blocked (403)
             assert org_b_client.get(f"/api/proctor/sessions/{s_id}").status_code == 403
 
             # Proctor Console loads live telemetry & counts

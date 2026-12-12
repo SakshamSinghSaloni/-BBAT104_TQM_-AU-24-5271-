@@ -73,7 +73,7 @@
             <strong>{{ p.name }}</strong>
             <div><code style="font-size: 0.78rem; color: var(--text-muted);">{{ p.code }}</code></div>
           </td>
-          <td>${{ "%.0f"|format(p.price_monthly_cents / 100) }}/mo</td>
+          <td style="white-space: nowrap;"><strong>{{ p.formatted_price }}</strong>/mo</td>
           <td>{{ p.max_instructors }}</td>
           <td>{{ p.max_quizzes }}</td>
           <td>{{ p.max_concurrent_candidates }}</td>

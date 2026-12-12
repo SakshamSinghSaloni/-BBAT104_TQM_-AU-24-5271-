@@ -14,7 +14,9 @@
     </p>
   </div>
   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    {% if tenant_ctx and tenant_ctx.allow_proctoring %}
     <a href="/proctor/sessions/{{ session.id }}" class="btn btn-secondary">Live Proctor Console</a>
+    {% endif %}
     <a href="/controller/sessions/{{ session.id }}/export?format=csv" class="btn btn-secondary">Export CSV</a>
     <a href="/controller/sessions/{{ session.id }}/export?format=pdf" class="btn btn-secondary">Export PDF</a>
     <a href="/controller/cbt" class="btn btn-secondary">&larr; Controller Console</a>

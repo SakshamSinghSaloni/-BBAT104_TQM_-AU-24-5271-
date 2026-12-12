@@ -12,6 +12,7 @@ from backend.database import get_db
 from backend.middleware.auth import (
     TenantContext,
     get_tenant_context_optional,
+    require_entitled_roles,
     require_roles,
     resolve_admit_code_from_request,
     set_cbt_session_cookie,
@@ -61,7 +62,7 @@ def schedule_cbt_exam(
 
 @router.get("/api/controller/cbt/sessions", response_model=List[Dict[str, Any]])
 def list_controller_cbt_sessions(
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """List scheduled and active Real CBT sessions for the current institution."""
@@ -89,7 +90,7 @@ def list_controller_cbt_sessions(
 @router.get("/api/controller/cbt/sessions/{session_id}", response_model=Dict[str, Any])
 def get_controller_cbt_session(
     session_id: int,
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Retrieve full CBT configuration and candidate roster for an institution session."""
@@ -131,7 +132,7 @@ def get_controller_cbt_session(
 def import_cbt_csv_roster(
     session_id: int,
     payload: CBTCSVImportRequest,
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Run Q06 duplicate-checked CSV dry-run preview or commit candidate roster."""
@@ -148,7 +149,7 @@ def review_cbt_registration(
     session_id: int,
     registration_id: int,
     payload: CBTRegistrationReviewRequest,
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Approve, reject, or disqualify an enrolled/pending CBT candidate."""
@@ -386,7 +387,7 @@ def get_cbt_published_candidate_result(
 @router.get("/api/proctor/sessions/{session_id}", response_model=Dict[str, Any])
 def get_proctor_console_api(
     session_id: int,
-    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("proctoring", "proctor", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Live telemetry dashboard data (connection state, heartbeat age, flagged anomalies)."""
@@ -410,7 +411,7 @@ def proctor_warn_candidate_api(
     session_id: int,
     participant_id: int,
     payload: ProctorWarningRequest,
-    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("proctoring", "proctor", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Issue a live audited Proctor warning to a CBT candidate."""
@@ -422,7 +423,7 @@ def proctor_extend_time_api(
     session_id: int,
     participant_id: int,
     payload: ProctorExtendTimeRequest,
-    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("proctoring", "proctor", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Grant audited individual extra minutes to an active CBT candidate."""
@@ -436,7 +437,7 @@ def proctor_force_submit_api(
     session_id: int,
     participant_id: int,
     payload: ProctorForceSubmitRequest,
-    ctx: TenantContext = Depends(require_roles("proctor", "exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("proctoring", "proctor", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Force-submit (and optionally disqualify) a CBT candidate with mandatory audit trail."""
@@ -451,7 +452,7 @@ def proctor_force_submit_api(
 @router.get("/api/controller/cbt/sessions/{session_id}/analytics", response_model=Dict[str, Any])
 def get_controller_cbt_analytics_api(
     session_id: int,
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Inspect CBT completion counts, gradebook, anomaly totals, and item difficulty stats."""
@@ -461,7 +462,7 @@ def get_controller_cbt_analytics_api(
 @router.post("/api/controller/cbt/sessions/{session_id}/publish", response_model=Dict[str, Any])
 def publish_cbt_results_api(
     session_id: int,
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Verify & publish official CBT exam results (unlocks candidate scorecards & official exports)."""
@@ -472,7 +473,7 @@ def publish_cbt_results_api(
 def export_cbt_gradesheet_api(
     session_id: int,
     format: str = "csv",
-    ctx: TenantContext = Depends(require_roles("exam_controller", "institution_admin")),
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
     db: Session = Depends(get_db),
 ):
     """Download official CBT grade sheet as CSV or printable PDF."""

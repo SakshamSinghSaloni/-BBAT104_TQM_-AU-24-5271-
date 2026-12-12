@@ -16,6 +16,7 @@ from backend.database import get_db
 from backend.middleware.auth import (
     TenantContext,
     assert_active_role,
+    assert_plan_entitled,
     get_tenant_context_optional,
     resolve_admit_code_from_request,
     set_cbt_session_cookie,
@@ -42,17 +43,62 @@ CONTROLLER_ROLES = frozenset({"exam_controller", "institution_admin"})
 PROCTOR_ROLES = frozenset({"proctor", "exam_controller", "institution_admin"})
 
 
-def _require_controller_ctx(ctx: Optional[TenantContext]):
+def _render_upgrade_required(
+    request: Request,
+    ctx: TenantContext,
+    *,
+    feature_title: str,
+    upgrade_message: str,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="institution/upgrade_required.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "feature_title": feature_title,
+            "upgrade_message": upgrade_message,
+        },
+        status_code=status.HTTP_402_PAYMENT_REQUIRED,
+    )
+
+
+def _require_controller_ctx(ctx: Optional[TenantContext], request: Optional[Request] = None):
     if ctx is None:
         return RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
     assert_active_role(ctx, CONTROLLER_ROLES)
+    if not ctx.allow_cbt_mode:
+        if request is not None:
+            return _render_upgrade_required(
+                request,
+                ctx,
+                feature_title="Real CBT Controller Requires Plan Upgrade",
+                upgrade_message=(
+                    f"Real CBT scheduling and candidate roster controls are not included in your current plan "
+                    f"('{ctx.plan_name}'). Upgrade to Institutional Pro or Enterprise to unlock CBT Controller."
+                ),
+            )
+        assert_plan_entitled(ctx, "cbt")
     return None
 
 
-def _require_proctor_ctx(ctx: Optional[TenantContext]):
+def _require_proctor_ctx(ctx: Optional[TenantContext], request: Optional[Request] = None):
     if ctx is None:
         return RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
     assert_active_role(ctx, PROCTOR_ROLES)
+    if not ctx.allow_proctoring:
+        if request is not None:
+            return _render_upgrade_required(
+                request,
+                ctx,
+                feature_title="Live Proctor Console Requires Plan Upgrade",
+                upgrade_message=(
+                    f"Live browser proctoring telemetry is not included in your current plan "
+                    f"('{ctx.plan_name}'). Upgrade to Institutional Pro or Enterprise to unlock the Proctor Console."
+                ),
+            )
+        assert_plan_entitled(ctx, "proctoring")
     return None
 
 
@@ -74,7 +120,7 @@ def controller_cbt_dashboard(
     db: Session = Depends(get_db),
 ):
     """Exam Controller workspace: CBT readiness check, schedule form, and CBT session directory."""
-    guard = _require_controller_ctx(ctx)
+    guard = _require_controller_ctx(ctx, request=request)
     if guard:
         return guard
     assert ctx is not None and ctx.institution_id is not None
@@ -165,7 +211,7 @@ def controller_cbt_session_detail(
     db: Session = Depends(get_db),
 ):
     """View scheduled CBT config, Paper Lock status, CSV roster uploader, and Admit Cards."""
-    guard = _require_controller_ctx(ctx)
+    guard = _require_controller_ctx(ctx, request=request)
     if guard:
         return guard
     assert ctx is not None
@@ -314,7 +360,7 @@ def get_proctor_directory(
     db: Session = Depends(get_db),
 ):
     """Proctor directory listing scheduled and active CBT exam rooms for live invigilation."""
-    guard = _require_proctor_ctx(ctx)
+    guard = _require_proctor_ctx(ctx, request=request)
     if guard:
         return guard
     assert ctx is not None and ctx.institution_id is not None
@@ -340,7 +386,7 @@ def get_proctor_session_console(
     db: Session = Depends(get_db),
 ):
     """Live Proctor console showing candidate heartbeats, flagged events, and moderation tools."""
-    guard = _require_proctor_ctx(ctx)
+    guard = _require_proctor_ctx(ctx, request=request)
     if guard:
         return guard
     assert ctx is not None

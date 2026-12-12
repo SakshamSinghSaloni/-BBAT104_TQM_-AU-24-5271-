@@ -147,7 +147,13 @@ def test_cbt_scheduling_rbac_kyb_entitlement_and_empty_quiz_guards(tmp_path):
             assert reg.status_code == 201
             inst_id = reg.json()["institution"]["id"]
 
-            cbt_quiz_id, _ = _create_cbt_quiz_with_question(admin_client, "NEB Entrance 2026")
+            # Free Trial plan blocks Real CBT authoring and Controller/Proctor workspaces (402)
+            assert admin_client.post(
+                "/api/quizzes", json={"title": "Blocked Free Trial CBT", "mode": "cbt"}
+            ).status_code == 402
+            assert admin_client.get("/controller/cbt").status_code == 402
+            assert admin_client.get("/proctor").status_code == 402
+
             class_quiz = admin_client.post("/api/quizzes", json={"title": "Weekly Class Quiz", "mode": "class_test"}).json()
             assert admin_client.post(
                 f"/api/quizzes/{class_quiz['id']}/questions",
@@ -163,7 +169,7 @@ def test_cbt_scheduling_rbac_kyb_entitlement_and_empty_quiz_guards(tmp_path):
             start_iso = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
             end_iso = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
             schedule_body = {
-                "quiz_id": cbt_quiz_id,
+                "quiz_id": class_quiz["id"],
                 "scheduled_start_utc": start_iso,
                 "scheduled_end_utc": end_iso,
                 "duration_minutes": 90,
@@ -189,6 +195,9 @@ def test_cbt_scheduling_rbac_kyb_entitlement_and_empty_quiz_guards(tmp_path):
                 f"/api/super-admin/institutions/{inst_id}/allocate-plan",
                 json={"plan_code": "institutional_pro", "status": "active", "duration_days": 30},
             ).status_code == 200
+
+            cbt_quiz_id, _ = _create_cbt_quiz_with_question(admin_client, "NEB Entrance 2026")
+            schedule_body["quiz_id"] = cbt_quiz_id
 
             # Invite instructor + exam_controller
             tok_inst = admin_client.post(

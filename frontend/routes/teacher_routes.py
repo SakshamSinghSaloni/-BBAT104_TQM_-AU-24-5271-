@@ -17,9 +17,10 @@ from backend.middleware.auth import (
     EDUCATOR_ROLES,
     TenantContext,
     assert_active_role,
+    assert_plan_entitled,
     get_tenant_context_optional,
 )
-from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserProfileUpdate
+from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserProfileUpdate, normalize_quiz_mode
 from backend.services.auth_service import AuthService
 from backend.services.question_service import QuestionService
 from backend.services.quiz_service import QuizService
@@ -181,8 +182,6 @@ def create_quiz_form(
 
     quiz_service = QuizService(db)
     try:
-        if ctx.institution_id is not None:
-            PlanQuotaService(db).assert_can_create_quiz(ctx.institution_id)
         quiz_in = QuizCreate(
             title=title,
             description=description,
@@ -190,6 +189,10 @@ def create_quiz_form(
             creator_id=ctx.user.id,
             institution_id=ctx.institution_id,
         )
+        if normalize_quiz_mode(quiz_in.mode) == "cbt":
+            assert_plan_entitled(ctx, "cbt")
+        if ctx.institution_id is not None:
+            PlanQuotaService(db).assert_can_create_quiz(ctx.institution_id)
         quiz_service.create_quiz(
             title=quiz_in.title,
             description=quiz_in.description,
@@ -208,6 +211,7 @@ def create_quiz_form(
             institution_id=ctx.institution_id,
             role=ctx.role,
         )
+        err_status = e.status_code if isinstance(e, HTTPException) else status.HTTP_400_BAD_REQUEST
         return templates.TemplateResponse(
             request=request,
             name="quizzes/list.html",
@@ -219,7 +223,7 @@ def create_quiz_form(
                 "flash_message": err_msg,
                 "flash_type": "danger",
             },
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=err_status,
         )
 
 

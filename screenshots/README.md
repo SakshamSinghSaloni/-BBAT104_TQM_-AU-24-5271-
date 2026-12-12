@@ -14,7 +14,7 @@ This directory contains high-resolution (`1280×800`) UI screenshots captured fr
 | 01 | `01-landing-page.png` | 1280×800 | Dual-Portal Landing (`/`) | `QuizzUp` Deep Purple/Cyan landing portal with Student, Teacher, and CBT Check-In navigation. |
 | 02 | `02-instructor-login.png` | 1280×800 | Authentication (`/auth/login`) | Instructor login interface with email/password validation and signed HTTP-only cookie issuance. |
 | 03 | `03-dashboard.png` | 1280×800 | Instructor Dashboard (`/dashboard`) | Tenant-scoped KPI summary cards, mode badges (`Class Test`, `Learning`, `Real CBT`), and active session controls. |
-| 04 | `04-quiz-library.png` | 1280×800 | Quiz Management (`/quizzes`) | 3-mode quiz creation form (`class_test`, `learning`, `cbt`) with Q06 canonical duplicate title guards. |
+| 04 | `04-quiz-library.png` | 1280×800 | Quiz Management (`/quizzes`) | Plan-entitled Solo Educator view (`class_test`, `learning`; Real CBT hidden unless `allow_cbt_mode=True`) with Q06 canonical duplicate title guards. |
 | 05 | `05-question-editor.png` | 1280×800 | Question Authoring (`/quizzes/{id}/questions`) | MCQ, True/False, and Short Answer authoring suite with option validation and delete confirmation guards. |
 | 06 | `06-session-launch.png` | 1280×800 | Session Launch & Admin (`/sessions/{id}/results`) | Live session dashboard with hero 6-character PIN badge and auto-polling participant monitor. |
 | 07 | `07-student-join.png` | 1280×800 | Student Join (`/join`) | Zero-login PIN portal with Roll Number confirmation prompt and Q06 unique enrollment checks. |

@@ -14,6 +14,8 @@ import re
 from typing import Any, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.utils.money import format_currency
+
 
 # Supported question types & quiz delivery modes
 QuestionType = Literal["mcq", "true_false", "short_answer"]
@@ -590,12 +592,23 @@ class SubscriptionPlanResponse(BaseModel):
     id: int
     code: str
     name: str
+    currency: str = "INR"
     price_monthly_cents: int
+    price_monthly_minor: Optional[int] = None
+    formatted_price: Optional[str] = None
     max_instructors: int
     max_quizzes: int
     max_concurrent_candidates: int
     allow_cbt_mode: bool
     allow_proctoring: bool
+
+    @model_validator(mode="after")
+    def _populate_money_fields(self) -> "SubscriptionPlanResponse":
+        if self.price_monthly_minor is None:
+            self.price_monthly_minor = int(self.price_monthly_cents)
+        if self.formatted_price is None:
+            self.formatted_price = format_currency(self.price_monthly_cents, self.currency)
+        return self
 
 
 class UsageQuotaSummary(BaseModel):

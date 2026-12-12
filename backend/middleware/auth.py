@@ -33,6 +33,30 @@ class TenantContext:
     active_membership: Optional[InstitutionMembership] = None
     institution: Optional[Institution] = None
     memberships: List[InstitutionMembership] = field(default_factory=list)
+    active_plan: Optional[Any] = None
+    allow_cbt_mode: bool = False
+    allow_proctoring: bool = False
+
+    def __post_init__(self) -> None:
+        if self.active_plan is not None:
+            self.allow_cbt_mode = bool(self.active_plan.allow_cbt_mode)
+            self.allow_proctoring = bool(self.active_plan.allow_proctoring)
+
+    @property
+    def is_solo(self) -> bool:
+        return bool(self.institution and self.institution.inst_type == "solo")
+
+    @property
+    def plan_code(self) -> str:
+        if self.active_plan is not None:
+            return str(self.active_plan.code)
+        return "solo" if self.is_solo else "free_trial"
+
+    @property
+    def plan_name(self) -> str:
+        if self.active_plan is not None:
+            return str(self.active_plan.name)
+        return "Solo Educator" if self.is_solo else "Free Trial"
 
     @property
     def institution_id(self) -> Optional[int]:
@@ -146,11 +170,23 @@ def get_tenant_context_optional(
         active_mem = memberships[0]
 
     inst = active_mem.institution if active_mem else None
+    active_plan = None
+    if inst is not None:
+        from backend.repositories.subscription_repo import SubscriptionRepository
+
+        sub_repo = SubscriptionRepository(db)
+        sub = sub_repo.get_subscription_by_institution(inst.id)
+        if sub is not None and sub.plan is not None:
+            active_plan = sub.plan
+        else:
+            fallback_code = "solo" if inst.inst_type == "solo" else "free_trial"
+            active_plan = sub_repo.get_plan_by_code(fallback_code)
     return TenantContext(
         user=user,
         active_membership=active_mem,
         institution=inst,
         memberships=memberships,
+        active_plan=active_plan,
     )
 
 
@@ -248,6 +284,42 @@ def verify_cbt_session_token(token: str) -> Optional[dict]:
         return None
     except (BadSignature, SignatureExpired, Exception):
         return None
+
+
+def assert_plan_entitled(ctx: TenantContext, feature: str) -> None:
+    """Enforce commercial plan feature entitlement (HTTP 402 Payment Required) for CBT/proctoring."""
+    normalized = (feature or "").strip().lower()
+    if normalized == "cbt":
+        if not ctx.allow_cbt_mode:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Real CBT mode is not included in your current plan ('{ctx.plan_name}'). "
+                    "Upgrade to Institutional Pro or Enterprise to unlock Real CBT assessments."
+                ),
+            )
+    elif normalized in ("proctor", "proctoring"):
+        if not ctx.allow_proctoring:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Live Proctoring is not included in your current plan ('{ctx.plan_name}'). "
+                    "Upgrade to Institutional Pro or Enterprise to unlock the Proctor Console."
+                ),
+            )
+    else:
+        raise ValueError(f"Unsupported entitlement feature: {feature}")
+
+
+def require_entitled_roles(feature: str, *allowed_roles: str):
+    """FastAPI dependency enforcing auth, active role membership (403), and plan entitlement (402)."""
+    role_dep = require_roles(*allowed_roles)
+
+    def _dependency(ctx: TenantContext = Depends(role_dep)) -> TenantContext:
+        assert_plan_entitled(ctx, feature)
+        return ctx
+
+    return _dependency
 
 
 def set_cbt_session_cookie(

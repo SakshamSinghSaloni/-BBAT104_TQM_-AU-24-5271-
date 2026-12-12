@@ -145,8 +145,10 @@
             <div class="table-actions-stack" style="display: inline-flex; flex-direction: column; align-items: flex-end; gap: 8px;">
               <a href="/quizzes/{{ q.id }}/questions" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Edit Questions</a>
               {% if q.mode == 'cbt' %}
-                {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+                {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_cbt_mode and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
                 <a href="/controller/cbt" class="btn btn-primary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Schedule CBT</a>
+                {% elif tenant_ctx and tenant_ctx.is_active_member and not tenant_ctx.allow_cbt_mode and tenant_ctx.role == 'institution_admin' %}
+                <a href="/institution/billing" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Upgrade for CBT</a>
                 {% else %}
                 <button type="button" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;" disabled title="Only an Exam Controller or Institution Admin can schedule Real CBT sessions">Controller Only</button>
                 {% endif %}

@@ -99,7 +99,26 @@ def test_quiz_creation_with_modes(auth_client: TestClient):
     assert resp2.status_code == 201
     assert resp2.json()["mode"] == "class_test"
 
-    # Explicit Real CBT Mode
+    # Solo Educator plan cannot create Real CBT assessments -> 402 Payment Required
+    blocked_cbt = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Solo Blocked CBT", "mode": "cbt"},
+    )
+    assert blocked_cbt.status_code == 402
+    assert "plan" in blocked_cbt.json()["detail"].lower()
+
+    # Upgrade Solo workspace to Institutional Pro for CBT creation test
+    from backend.services.quota_service import PlanQuotaService
+
+    inst_id = auth_client.get("/api/institutions/current").json()["id"]
+    PlanQuotaService(get_test_db()).upgrade_institution_plan(
+        institution_id=inst_id,
+        plan_code="institutional_pro",
+        actor_user_id=None,
+        status_override="active",
+    )
+
+    # Explicit Real CBT Mode on Institutional Pro
     resp3 = auth_client.post(
         "/api/quizzes",
         json={"title": "National Entrance CBT", "mode": "cbt"},
@@ -125,6 +144,16 @@ def test_quiz_creation_with_modes(auth_client: TestClient):
 
 def test_cbt_mode_adhoc_pin_launch_requires_controller_scheduling(auth_client: TestClient):
     """Real CBT quizzes cannot launch ad-hoc live PIN sessions; they require Exam Controller scheduling."""
+    from backend.services.quota_service import PlanQuotaService
+
+    inst_id = auth_client.get("/api/institutions/current").json()["id"]
+    PlanQuotaService(get_test_db()).upgrade_institution_plan(
+        institution_id=inst_id,
+        plan_code="institutional_pro",
+        actor_user_id=None,
+        status_override="active",
+    )
+
     quiz_resp = auth_client.post(
         "/api/quizzes",
         json={"title": "Proctored Semester Final CBT", "mode": "cbt"},

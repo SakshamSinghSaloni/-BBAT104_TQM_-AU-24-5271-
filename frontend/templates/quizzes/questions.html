@@ -14,8 +14,10 @@
   </div>
   <div>
     {% if quiz.mode == 'cbt' %}
-      {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+      {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_cbt_mode and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
       <a href="/controller/cbt" class="btn btn-primary">Schedule via CBT Controller &rarr;</a>
+      {% elif tenant_ctx and tenant_ctx.is_active_member and not tenant_ctx.allow_cbt_mode and tenant_ctx.role == 'institution_admin' %}
+      <a href="/institution/billing" class="btn btn-secondary">Upgrade Plan for Real CBT &rarr;</a>
       {% else %}
       <span class="badge badge-secondary">Real CBT (Controller Scheduled)</span>
       {% endif %}

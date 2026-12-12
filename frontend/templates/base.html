@@ -28,10 +28,10 @@
           {% if not tenant_ctx or (tenant_ctx.is_active_member and tenant_ctx.role in ['institution_admin', 'instructor', 'exam_controller']) %}
           <li><a href="/quizzes">Quizzes</a></li>
           {% endif %}
-          {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+          {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_cbt_mode and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
           <li><a href="/controller/cbt">CBT Controller</a></li>
           {% endif %}
-          {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['proctor', 'exam_controller', 'institution_admin'] %}
+          {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_proctoring and tenant_ctx.role in ['proctor', 'exam_controller', 'institution_admin'] %}
           <li><a href="/proctor">Proctor Console</a></li>
           {% endif %}
           {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}

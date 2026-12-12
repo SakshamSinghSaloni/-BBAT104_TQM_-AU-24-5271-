@@ -44,6 +44,7 @@
               <div style="font-size:0.8rem; color:var(--text-muted);">Interactive runner with streak tracking (🔥), powerup drops every 3 correct answers, and spaced retrieval second chance.</div>
             </div>
           </label>
+          {% if tenant_ctx and tenant_ctx.allow_cbt_mode %}
           <label style="display:flex; align-items:flex-start; gap:0.5rem; cursor:pointer; font-size:0.9rem;">
             <input type="radio" name="mode" value="cbt" style="margin-top:0.2rem;">
             <div>
@@ -51,6 +52,7 @@
               <div style="font-size:0.8rem; color:var(--text-muted);">Formal timed exams with verified candidate rosters, 5-state NTA palette, live browser proctoring &amp; Exam Controller scheduling.</div>
             </div>
           </label>
+          {% endif %}
         </div>
       </div>
 
@@ -114,10 +116,12 @@
           <td style="text-align: right;">
             <div style="display: inline-flex; gap: 0.4rem;">
               {% if q.mode == 'cbt' %}
-                {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
+                {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_cbt_mode and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
                 <a href="/controller/cbt" class="btn btn-primary btn-sm" title="Schedule Real CBT exam window, lock paper, and import roster">Schedule CBT</a>
+                {% elif tenant_ctx and tenant_ctx.is_active_member and not tenant_ctx.allow_cbt_mode and tenant_ctx.role == 'institution_admin' %}
+                <a href="/institution/billing" class="btn btn-secondary btn-sm" title="Upgrade plan to schedule Real CBT exams">Upgrade for CBT</a>
                 {% else %}
-                <span class="badge badge-secondary" title="Only an Exam Controller or Institution Admin can schedule Real CBT sessions">Controller Managed</span>
+                <span class="badge badge-secondary" title="Only an Exam Controller or Institution Admin on an Institutional Pro+ plan can schedule Real CBT sessions">Controller Managed</span>
                 {% endif %}
               {% else %}
               <form action="/quizzes/{{ q.id }}/sessions" method="post" style="display:inline;">

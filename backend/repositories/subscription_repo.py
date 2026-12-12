@@ -28,6 +28,7 @@ DEFAULT_PLAN_CATALOG: List[Dict[str, Any]] = [
     {
         "code": "free_trial",
         "name": "Free Trial",
+        "currency": "INR",
         "price_monthly_cents": 0,
         "max_instructors": 3,
         "max_quizzes": 25,
@@ -38,7 +39,8 @@ DEFAULT_PLAN_CATALOG: List[Dict[str, Any]] = [
     {
         "code": "solo",
         "name": "Solo Educator",
-        "price_monthly_cents": 1900,
+        "currency": "INR",
+        "price_monthly_cents": 49900,
         "max_instructors": 1,
         "max_quizzes": 25,
         "max_concurrent_candidates": 50,
@@ -48,7 +50,8 @@ DEFAULT_PLAN_CATALOG: List[Dict[str, Any]] = [
     {
         "code": "starter",
         "name": "Starter Institution",
-        "price_monthly_cents": 4900,
+        "currency": "INR",
+        "price_monthly_cents": 199900,
         "max_instructors": 10,
         "max_quizzes": 100,
         "max_concurrent_candidates": 200,
@@ -58,7 +61,8 @@ DEFAULT_PLAN_CATALOG: List[Dict[str, Any]] = [
     {
         "code": "institutional_pro",
         "name": "Institutional Pro",
-        "price_monthly_cents": 14900,
+        "currency": "INR",
+        "price_monthly_cents": 599900,
         "max_instructors": 50,
         "max_quizzes": 500,
         "max_concurrent_candidates": 1000,
@@ -68,7 +72,8 @@ DEFAULT_PLAN_CATALOG: List[Dict[str, Any]] = [
     {
         "code": "enterprise",
         "name": "Enterprise Exam Board",
-        "price_monthly_cents": 49900,
+        "currency": "INR",
+        "price_monthly_cents": 1999900,
         "max_instructors": 500,
         "max_quizzes": 5000,
         "max_concurrent_candidates": 10000,
