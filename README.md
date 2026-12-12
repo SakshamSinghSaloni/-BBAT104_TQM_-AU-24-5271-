@@ -54,12 +54,12 @@ flowchart TD
 | Layer | Technology | Purpose |
 |-------|------------|---------|
 | **Web Framework** | **FastAPI** + **Uvicorn** | Asynchronous SSR web & REST backend (`v3.0.0`) |
-| **Frontend & SSR** | **Jinja2 (`29` templates)** + Vanilla JS/CSS | Zero-install responsive EdTech UI, NTA 5-state CBT runner & strict CSP Level 3 (`0` inline handlers) |
+| **Frontend & SSR** | **Jinja2 (`30` templates)** + Vanilla JS/CSS | Zero-install responsive EdTech UI, NTA 5-state CBT runner & strict CSP Level 3 (`0` inline handlers) |
 | **Persistence / ORM** | **SQLAlchemy 2.0** (`16` models) | Typed declarative ORM with SQLite WAL / PostgreSQL connection pooling |
-| **Database Migrations** | **Alembic** (`10` revisions) | Automated, cross-DB schema migrations (head: `e9a1c4f2b805`) |
+| **Database Migrations** | **Alembic** (`11` revisions) | Automated, cross-DB schema migrations (head: `b7f2d1e4c903`) |
 | **Security & Auth** | **bcrypt** + **itsdangerous** + **slowapi** | Salted password hashes, HMAC workspace cookies, anti-bfcache `no-store` & `429` rate limits |
 | **Gradebook Exports** | **ReportLab** + RFC-4180 CSV | Official Controller PDF & CSV CBT gradebook generation |
-| **Testing** | **pytest** + **pytest-asyncio** + **httpx** | `130` automated unit, integration, SaaS RBAC, CBT & PG-parity tests (`14` suites) |
+| **Testing** | **pytest** + **pytest-asyncio** + **httpx** | `134` automated unit, integration, SaaS RBAC, CBT & PG-parity tests (`15` suites) |
 | **TQM & SQC Tooling** | **OpenPyXL** + **Matplotlib** + **NumPy** | Interactive Excel sheets (Stakeholder, FMEA, HOQ) & 300 DPI SQC visualizations |
 
 ---
@@ -115,7 +115,7 @@ python -m backend.seed --demo-v3    # Full v3.0: adds Apex Univ, LRN101, CBT101 
 ### Seeded Local Demo Credentials (`--demo-v3`)
 - **Instructor / Baseline:** `teacher@university.edu` / `password123` (Active PIN: `TQM101`)
 - **Learning Mode PIN:** `LRN101` (Active)
-- **Scheduled Real CBT:** PIN `CBT101` | Controller: `controller@apex.edu` / `password123` | Proctor: `proctor@apex.edu` / `password123` | Admit Codes: `ADM-CBT101-5271`, `ADM-CBT101-5272`, `ADM-CBT101-5273` (`AU-24-5271..5273`, login `candidate5271@apex.edu` / `password123`)
+- **Scheduled Real CBT:** PIN `CBT101` | Controller: `controller@apex.edu` / `password123` | Proctor: `proctor@apex.edu` / `password123` | Admit Codes: `ADM-CBT101-5271`, `ADM-CBT101-5272`, `ADM-CBT101-5273` (`AU-24-5271..5273`, logins `saksham@apex.edu`, `riya@apex.edu`, `arjun@apex.edu` / `password123`)
 - **Institution Admin:** `admin@apex.edu` / `password123` (`Apex Engineering University`, Join Code `APEX2026`, `institutional_pro`)
 - **Platform Super Admin:** `superadmin@quizzup.io` / `supersecret123` (`/super-admin`)
 
@@ -125,7 +125,7 @@ python -m backend.seed --demo-v3    # Full v3.0: adds Apex Univ, LRN101, CBT101 
 # Start Uvicorn server
 uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 
-# Run full automated regression suite (130 tests across 14 modules)
+# Run full automated regression suite (134 tests across 15 modules)
 pytest tests/ -v
 
 # Generate JUnit XML report
@@ -143,8 +143,8 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```
 ├── .env.example                     # Environment template (DATABASE_URL, SECRET_KEY)
 ├── alembic.ini                      # Alembic migration configuration
-├── alembic/                         # Database schema migration scripts (10 revisions -> e9a1c4f2b805)
-│   └── versions/                    # #1 initial -> #4 nocase -> #5 3-modes -> #6 tenancy -> #7 billing -> #8 cbt -> #9 runner -> #10 proctor+pg
+├── alembic/                         # Database schema migration scripts (11 revisions -> b7f2d1e4c903)
+│   └── versions/                    # #1 initial -> #5 3-modes -> #7 billing -> #10 proctor+pg -> #11 INR pricing
 ├── backend/
 │   ├── config.py                    # Twelve-factor settings & prod SECRET_KEY (>=32 chars) enforcement
 │   ├── database.py                  # SQLAlchemy 2.0 engine & session factory (SQLite WAL / PostgreSQL)
@@ -157,14 +157,14 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   ├── middleware/                  # Signed session/workspace auth cookies & slowapi/sliding-window rate limiter
 │   ├── repositories/                # 7 Persistence repository modules
 │   ├── services/                    # 10 Service modules (Q06 checks, RBAC, quota, CBT runner, proctoring, stats SSOT)
-│   └── utils/                       # pdf_export.py (ReportLab CBT gradebook PDF generator)
+│   └── utils/                       # pdf_export.py (ReportLab PDF) & money.py (INR en-IN currency formatter)
 ├── frontend/
 │   ├── routes/                      # 6 SSR route handlers (auth, teacher, student, institution, super_admin, controller)
 │   ├── static/
 │   │   ├── css/style.css            # Deep Purple/Cyan responsive EdTech & NTA 5-state palette CSS
 │   │   ├── img/                     # QuizzUp vector logo & favicon SVGs
 │   │   └── js/app.js                # CSP3 event-delegated JS, Poka-Yoke modals, 5-state CBT runner, proctor & audio
-│   └── templates/                   # 29 Jinja2 HTML templates (0 inline event handlers)
+│   └── templates/                   # 30 Jinja2 HTML templates (0 inline event handlers)
 ├── docs/
 │   ├── SRS.md                       # Software Requirements Specification (v3.0 — FR/NFR + §8 SaaS/CBT)
 │   ├── user-manual.md               # End-User Manual & Operating Guide (v3.0)
@@ -172,11 +172,11 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (VoS-01–VoS-33)
 │   ├── roadmap-v3.md                # Phased SaaS & Real CBT Delivery Architecture (Phases 0–6)
 │   ├── architecture.md              # System Architecture Specification (v3.0)
-│   ├── database-design.md           # 16-Table ERD & Schema Spec (10 Alembic migrations)
+│   ├── database-design.md           # 16-Table ERD & Schema Spec (11 Alembic migrations)
 │   ├── api-design.md                # REST API Specification (v3.0)
 │   ├── manual-test-plan.md          # 34 Structured Manual Browser Checks (TC-MAN-01–TC-MAN-34)
-│   ├── testing.md                   # Verification & QA Report (130 Automated + 34 Manual = 164 Checks)
-│   ├── defect-log.md                # Empirical Defect Register (DEF-001–DEF-020, 0 open)
+│   ├── testing.md                   # Verification & QA Report (134 Automated + 34 Manual = 168 Checks)
+│   ├── defect-log.md                # Empirical Defect Register (DEF-001–DEF-022, 0 open)
 │   ├── scope.md                     # Review Scope & Q06 Boundaries (v3.0)
 │   └── decisions/                   # 4 Architecture Decision Records (ADR-001–ADR-004)
 ├── screenshots/                     # 18 QuizzUp v3.0 UI captures (1280x800) + legacy-web/ baseline archive
@@ -192,14 +192,14 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   ├── hoq.md & hoq_diagram.png     # House of Quality (QFD) report & 300 DPI diagram
 │   ├── fmea.md                      # 18-Mode Module FMEA (5,830 -> 56 RPN, 99.04% reduction)
 │   ├── sipoc.md                     # 3-Lifecycle SIPOC Flowcharts
-│   ├── pareto.md & pareto_chart.png # Pre-Release QA Defect Pareto (DEF-001–DEF-020; dev/QA only)
+│   ├── pareto.md & pareto_chart.png # Pre-Release QA Defect Pareto (DEF-001–DEF-022; dev/QA only)
 │   ├── fishbone.md & ishikawa_fishbone.png # Pre-Release QA & Design 6M Ishikawa Analysis
 │   ├── pdca.md                      # 5-Cycle Deming PDCA Continuous Improvement Log
 │   └── generate_*.py / excel_styles.py # Reproducible Excel & SQC visual generators
 ├── requirements.txt                 # Core FastAPI/SQLAlchemy/Alembic/pytest/ReportLab dependencies
 ├── test-results/
-│   └── automated-results.xml        # JUnit XML Test Execution Artifact (130/130 passing)
-└── tests/                           # 14 Automated test suites (130 tests, 100% passing)
+│   └── automated-results.xml        # JUnit XML Test Execution Artifact (134/134 passing)
+└── tests/                           # 15 Automated test suites (134 tests, 100% passing)
 ```
 
 ---
@@ -257,15 +257,16 @@ All live workflows are captured at `1280×800` via Playwright in [`scripts/captu
 
 ## 8. Quality Assurance & Testing Summary
 
-All **130 automated tests** across **`14` test modules** execute with a **100% pass rate**, paired with **34 live manual browser checks (`TC-MAN-01`–`TC-MAN-34`)** for **`164` total verified quality checks**:
+All **134 automated tests** across **`15` test modules** execute with a **100% pass rate**, paired with **34 live manual browser checks (`TC-MAN-01`–`TC-MAN-34`)** for **`168` total verified quality checks**:
 
 - `tests/test_api.py` (`14`): REST API quiz/question CRUD, Q06 Search-Before-Add `409`, and updates.
 - `tests/test_auth.py` (`14`): Instructor registration, duplicate email `409`, bcrypt hashing, login, logout, profile updates (`422` blank guard), and password change (`401`/`422`).
 - `tests/test_database.py` (`6`): ORM schema initialization, `ON DELETE CASCADE`, unique session code, `uq_session_participant`, and `func.lower()` case-insensitive index verification.
+- `tests/test_entitlements_and_inr_pricing.py` (`4`): Indian (`en-IN`) INR formatting (`₹0`–`₹19,999`), `/institution/billing` INR rendering, non-CBT tier (`free_trial`/`solo`/`starter`) UI hiding + `402` route blocking, and Alembic Migration `#11` upgrade/downgrade parity.
 - `tests/test_game_modes.py` (`10`): `learning` vs. `class_test` vs. `cbt` mode rules, streak points, powerup `403` blocks in non-learning modes, 50:50, Double Surge, Spaced Second Chance cooldown, and controller `/controller/cbt` gating.
 - `tests/test_game_service.py` (`12`): Deterministic option shuffling, streak combos, `MAX_POWERUPS = 3` USL, distinct draws without replacement, 3-Q cooldown math, and single-submission SQL `UPDATE`.
 - `tests/test_grading.py` (`4`): Case-insensitive short answer grading, whitespace trimming, and True/False normalization.
-- `tests/test_pages.py` (`26`): SSR workflows, strict CSP Level 3 headers (`0` inline handlers across `29` templates), `no-store` anti-bfcache headers, sticky `/join` recovery, 4s live polling telemetry, dashboard/profile SSOT parity, and whitespace canonicalization.
+- `tests/test_pages.py` (`26`): SSR workflows, strict CSP Level 3 headers (`0` inline handlers across `30` templates), `no-store` anti-bfcache headers, sticky `/join` recovery, 4s live polling telemetry, dashboard/profile SSOT parity, and whitespace canonicalization.
 - `tests/test_phase2_tenancy.py` (`6`): Institution registration, Solo Educator 1-seat tenants, canonical org dedupe (`409`), domain invites, workspace switching, and cross-tenant isolation.
 - `tests/test_phase3_billing_superadmin.py` (`5`): Plan quotas (`402`/`403`), Super Admin KYB verification, tenant suspension, and billing webhook `idempotency_key` deduplication.
 - `tests/test_phase4_cbt_roster.py` (`6`): Controller CBT scheduling, `paper_locked` mutation guard (`409`), CSV dry-run Q06 collision preview & atomic commit, Admit Cards, and controller role checks.
@@ -277,4 +278,4 @@ All **130 automated tests** across **`14` test modules** execute with a **100% p
 ---
 
 ## 9. Academic Integrity & TQM Compliance
-Developed by **Saksham Singh Saloni (Roll No. `AU-24-5271`)** for **BBAT104 — Fundamentals of Total Quality Management**. Every requirement (`SH-01`–`SH-12`, `VoS-01`–`VoS-33`), House of Quality ranking (`EC-01`–`EC-10`), Module-Mapped FMEA (`FM-01`–`FM-18`), empirical defect (`DEF-001`–`DEF-020`), and verification check traces directly to the live codebase.
+Developed by **Saksham Singh Saloni (Roll No. `AU-24-5271`)** for **BBAT104 — Fundamentals of Total Quality Management**. Every requirement (`SH-01`–`SH-12`, `VoS-01`–`VoS-33`), House of Quality ranking (`EC-01`–`EC-10`), Module-Mapped FMEA (`FM-01`–`FM-18`), empirical defect (`DEF-001`–`DEF-022`), and verification check traces directly to the live codebase.

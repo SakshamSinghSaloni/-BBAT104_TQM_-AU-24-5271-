@@ -28,7 +28,7 @@ flowchart TD
 
     subgraph Persistence["Persistence & Relational Integrity"]
         DB[("Database Engine\nPostgreSQL (Production)\nSQLite WAL (Dev/Test)")]
-        ALEMBIC["Alembic Migration Engine\n(4 Versioned DDL Revisions)"]
+        ALEMBIC["Alembic Migration Engine\n(11 Versioned DDL Revisions)"]
     end
 
     TC -->|"HTTP / HTTPS\n(Signed Session Cookie)"| MW
@@ -81,9 +81,9 @@ flowchart TD
 
 ### 2.4 Data Access & Persistence Layer (`backend/repositories/` & `backend/database.py`)
 - **SQLAlchemy 2.0 ORM:** **16 declarative entities** in `backend/db_models.py` (`User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission`, `Institution`, `InstitutionMembership`, `InstitutionInvite`, `SubscriptionPlan`, `Subscription`, `AuditLog`, `CBTExamConfig`, `CBTRegistration`, `CBTResponse`, `ProctorEvent`) with dialect-safe `func.lower()` functional unique indexes (PostgreSQL + SQLite parity, `0` `COLLATE NOCASE`) and strict foreign key cascading (`ON DELETE CASCADE` / `SET NULL`).
-- **7 Repositories + 10 Domain Services + CSP3 / Rate-Limit Middleware:** Cleanly separated API routers (`7` REST modules), SSR web routes (`6` route modules across `29` templates), rate-limiting (`429`), anti-bfcache headers, and SSOT statistics (`SessionService.get_instructor_stats()`).
+- **7 Repositories + 10 Domain Services + CSP3 / Rate-Limit Middleware:** Cleanly separated API routers (`7` REST modules), SSR web routes (`6` route modules across `30` templates), rate-limiting (`429`), anti-bfcache headers, and SSOT statistics (`SessionService.get_instructor_stats()`).
 - **Engine Interoperability:** Configured for PostgreSQL in production (`DATABASE_URL`) or SQLite in local dev/test with `PRAGMA foreign_keys = ON`, WAL journaling, and thread-check compatibility (`DEF-001`).
-- **Alembic Migrations:** Four versioned DDL scripts tracked under `alembic/versions/`.
+- **Alembic Migrations:** Eleven versioned DDL scripts tracked under `alembic/versions/` (head `b7f2d1e4c903`).
 - **Health Observability:** `GET /health` and `GET /api/health` return JSON readiness status.
 
 ---

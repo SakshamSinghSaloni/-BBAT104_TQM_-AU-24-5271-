@@ -12,7 +12,7 @@
 ## 1. Executive Summary & Test Strategy
 
 ### 1.1 Objectives
-While our automated testing harness (**130 automated tests** across 14 Unit, Service, Repository, Game Engine, Multi-Tenant SaaS, Real CBT, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for live browser verification of:
+While our automated testing harness (**134 automated tests** across 15 Unit, Service, Repository, Game Engine, Entitlement/Billing, Multi-Tenant SaaS, Real CBT, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for live browser verification of:
 1. **Interactive Client Experiences:** Real-time feedback banners, question-by-question stepper animations, and audio synthesizer cues.
 2. **Dual Assessment Mode Governance:** Structural divergence between **Assessment Mode** (strict, summative, randomized option order, zero retries) and **Learning Mode** (interactive, formative, streak rewards, powerups, and spaced recovery).
 3. **Spaced Retrieval Engine:** Cooldown constraints (3-question spacing gap), deterministic option reshuffling on retries, and in-place SQL updates preserving Q06 relational integrity.
@@ -38,7 +38,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Application Host** | `http://127.0.0.1:8000` | HTTP GET `/health` & `/api/health` ($< 50\text{ ms}$) |
 | **Supported Browsers** | Google Chrome 90+, Mozilla Firefox 88+, Microsoft Edge 90+, Apple Safari 14+ | Cross-browser interactive execution |
-| **Database Engine** | SQLite 3 (`quiz_system.db`) / PostgreSQL (`DATABASE_URL`) | Schema verified via 10 Alembic migrations (Head: `e9a1c4f2b805`) |
+| **Database Engine** | SQLite 3 (`quiz_system.db`) / PostgreSQL (`DATABASE_URL`) | Schema verified via 11 Alembic migrations (Head: `b7f2d1e4c903`) |
 | **Audio Engine** | Web Audio API (`AudioContext`) — Zero external MP3 downloads | Client audio synthesis verification |
 | **Demo Session PIN** | `TQM101` (Pre-seeded in test database) | Join view entry validation |
 

@@ -5,7 +5,7 @@
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
 **Milestone:** Stage 7 — Test Results Recording & Defect Logging (Extended through Stage 9)  
 **Standards Compliance:** IEEE 829 / ISO 9001 Defect Tracking Standard  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-12  
 
 ---
 
@@ -43,6 +43,8 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-018** | Low | Stage 9 / Manual QA | UI / Student Feedback Ergonomics | Internal engine terminology ("spaced retrieval recovery") leaking into incorrect feedback banner | **CLOSED** |
 | **DEF-019** | Medium | Stage 9 / Manual QA | Game Engine / Reward Distribution | Duplicate powerup drops across consecutive streaks (drawing with replacement) | **CLOSED** |
 | **DEF-020** | Medium | Stage 9 / Manual QA | Security / Client Caching | Stale HTML document caching in browser bfcache leaking authenticated state after logout | **CLOSED** |
+| **DEF-021** | Medium | Post-Stage 9 / Walkthrough QA | Multi-Tenancy & Entitlements | Non-CBT plan tiers exposed CBT Controller, Proctor Console, and `mode="cbt"` UI/routes instead of gating cleanly | **CLOSED** |
+| **DEF-022** | Low | Post-Stage 9 / Walkthrough QA | Billing Localization & UI Ergonomics | Hardcoded USD currency in billing tiers, `/mo` price line-wrap, and raw Markdown backticks in controller page | **CLOSED** |
 
 ---
 
@@ -766,25 +768,126 @@ Status: CLOSED (Verified)
 ================================================================================
 ```
 
+```
+================================================================================
+DEFECT RECORD DEF-021
+================================================================================
+Title:          Unentitled CBT & Proctoring Affordances Exposed on Non-CBT Plan Tiers
+Severity:       Medium (P3)
+Category:       Multi-Tenancy & Commercial Feature Entitlements
+Stage Found:    Post-Stage 9 (Walkthrough & Review Preparation QA)
+Stage Resolved: Post-Stage 9
+Traceability:   FR-SUB-02, SH-01, SH-08, NFR-04
+
+Description:
+Solo Educator (`solo`), Free Trial (`free_trial`), and Starter (`starter`) workspaces
+(where `allow_cbt_mode=False` and `allow_proctoring=False`) still saw top-navbar
+links (`CBT Controller`, `Proctor Console`) and the `Real CBT Assessment` mode radio
+on `/quizzes`, and could open `/controller/cbt` or `/proctor` (`HTTP 200`) and create
+`mode="cbt"` quizzes (`HTTP 201`) even though CBT scheduling was non-entitled (`HTTP 402`).
+
+Root Cause (5-Whys):
+1. Why did Solo Educator and Starter users see CBT and Proctor navigation links?
+   `frontend/templates/base.html` checked `tenant_ctx.role` only (`institution_admin` /
+   `exam_controller` / `proctor`) without checking active plan capabilities.
+2. Why was `TenantContext` missing plan flags? `get_tenant_context_optional` in
+   `backend/middleware/auth.py` loaded `Institution` and `InstitutionMembership`
+   but did not resolve the active `SubscriptionPlan`.
+3. Why were `/controller/cbt`, `/proctor`, and `POST/PUT /api/quizzes` (`mode="cbt"`)
+   reachable on non-CBT plans? Entitlement gating had only been attached to
+   `schedule_cbt_exam` in `CBTService` rather than centralized route dependencies.
+4. Root Cause: Role-based authorization (`RBAC`) was evaluated independently of
+   subscription feature entitlement (`allow_cbt_mode`, `allow_proctoring`), causing
+   dead-end UI affordances and incomplete perimeter enforcement.
+
+Corrective Action / Resolution:
+1. Centralized Plan Capabilities (`backend/middleware/auth.py`):
+   Extended `TenantContext` with `active_plan`, `allow_cbt_mode`, `allow_proctoring`,
+   `is_solo`, `plan_code`, and `plan_name` (fail-closed `False` defaults), plus
+   reusable `assert_plan_entitled()` and `require_entitled_roles()`.
+2. Full-Stack Enforcement (`backend/api/cbt.py`, `backend/api/quizzes.py`,
+   `frontend/routes/controller_routes.py`, `frontend/routes/teacher_routes.py`):
+   Enforced `HTTP 402 Payment Required` across CBT/Proctor APIs, SSR routes (rendering
+   `institution/upgrade_required.html` cleanly), and `mode="cbt"` quiz creation/updates.
+3. Entitlement-Aware Templates (`base.html`, `quizzes/list.html`, `questions.html`,
+   `dashboard.html`, `controller/session_detail.html`):
+   Hid CBT/Proctor links and `Real CBT Assessment` authoring options for all non-entitled
+   plans while preserving full controls for `Institutional Pro` and `Enterprise` tenants.
+
+Verification:
+Verified across 4 new integration/migration tests (`tests/test_entitlements_and_inr_pricing.py`),
+updated mode/page/CBT tests (`134/134` automated passing), and regenerated Playwright Edge
+screenshots (`screenshots/03-dashboard.png`, `04-quiz-library.png`).
+Status: CLOSED (Verified)
+================================================================================
+```
+
+```
+================================================================================
+DEFECT RECORD DEF-022
+================================================================================
+Title:          USD Pricing Hardcoding, Table Price Wrapping & Raw Markdown Backticks
+Severity:       Low (P4)
+Category:       Billing Localization & UI Ergonomics
+Stage Found:    Post-Stage 9 (Walkthrough & Review Preparation QA)
+Stage Resolved: Post-Stage 9
+Traceability:   FR-SUB-02, FR-SUB-03, SH-08, SH-12
+
+Description:
+For the India-first launch baseline, `/institution/billing` displayed USD cents (`$0`,
+`$19`, `$49`, `$149`, `$499`) hardcoded directly in `billing.html` without currency
+metadata, wrapped `$149/\nmo` across two lines on desktop tables, and `/controller/cbt`
+rendered literal Markdown backticks around `` `/join` `` inside the Safeguards panel.
+
+Root Cause (5-Whys):
+1. Why did pricing display `$` instead of `₹`? `SubscriptionPlan` lacked an ISO 4217
+   `currency` column, and `billing.html` formatted prices inline as `${{ ... }}/mo`.
+2. Why did `$149/\nmo` wrap? The monthly price `<td>` lacked `white-space: nowrap;`.
+3. Why did `/controller/cbt` show backticks around `` `/join` ``? The Jinja template
+   text copied prose Markdown backticks instead of semantic `<code>/join</code>` tags.
+4. Root Cause: Absence of a centralized currency formatting utility and minor inline
+   HTML formatting drift prior to India-first release sign-off.
+
+Corrective Action / Resolution:
+1. Centralized Currency Formatter (`backend/utils/money.py`):
+   Implemented `format_indian_number()` and `format_currency()` with integer minor-unit
+   (paise) precision and `en-IN` digit grouping (`₹0`, `₹499`, `₹1,999`, `₹5,999`, `₹19,999`).
+2. Schema, Catalog & Reversible Migration (`alembic/versions/b7f2d1e4c903_*.py`):
+   Added `subscription_plans.currency` (default `'INR'`), updated `DEFAULT_PLAN_CATALOG`
+   and Pydantic `SubscriptionPlanResponse` (`price_monthly_minor`, `formatted_price`),
+   and executed Alembic Migration `#11` (`PG --sql` parity verified).
+3. Template Polish (`billing.html`, `controller/dashboard.html`):
+   Switched `/institution/billing` to `{{ p.formatted_price }}/mo` with `white-space: nowrap;`,
+   and replaced `` `/join` `` with `<code>/join</code>`.
+
+Verification:
+Verified by `test_money_formatter_indian_grouping_and_minor_units`,
+`test_public_billing_plans_and_ssr_billing_render_inr`, and
+`test_alembic_migration_11_inr_currency_upgrade_and_downgrade` plus live Chromium screenshot
+verification of `/institution/billing` and `/controller/cbt`.
+Status: CLOSED (Verified)
+================================================================================
+```
+
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 20 closed internal QA defects feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md)) and 6M Fishbone classification (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
+These 22 closed internal QA defects feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md)) and 6M Fishbone classification (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`) | 5 | 25.0% | 25.0% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 15.0% | 40.0% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 15.0% | 55.0% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`) | 2 | 10.0% | 65.0% |
-| **HTTP Caching & Asset Pipeline** (`DEF-009`, `DEF-020`) | 2 | 10.0% | 75.0% |
-| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 5.0% | 80.0% |
-| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 5.0% | 85.0% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 5.0% | 90.0% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 5.0% | 95.0% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 5.0% | 100.0% |
-| **Total** | **20** | **100.0%** | — |
+| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`, `DEF-022`) | 6 | 27.3% | 27.3% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 13.6% | 40.9% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 13.6% | 54.5% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`, `DEF-021`) | 3 | 13.6% | 68.2% |
+| **HTTP Caching & Asset Pipeline** (`DEF-009`, `DEF-020`) | 2 | 9.1% | 77.3% |
+| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 4.5% | 81.8% |
+| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 4.5% | 86.4% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 4.5% | 90.9% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 4.5% | 95.5% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 4.5% | 100.0% |
+| **Total** | **22** | **100.0%** | — |
 
 ### Key TQM Insight
 Empirical defect analysis reveals that UI ergonomics, input validation, interface contracts, and client-side HTTP caching account for the vast majority of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, guaranteed novelty reward engines, active background telemetry, and robust HTTP `no-store` cache boundaries ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

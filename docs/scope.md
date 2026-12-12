@@ -1,8 +1,8 @@
 # Scope Definition
 
 **Project:** Online Quiz System (**QuizzUp**) — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (Multi-Tenant SaaS, Proctored Real CBT, 18-Mode Module FMEA, HOQ & 130-Test Suite)  
-**Date:** 2026-12-02  
+**Version:** 3.0 (Multi-Tenant SaaS, INR Billing, Proctored Real CBT, 18-Mode Module FMEA, HOQ & 134-Test Suite)  
+**Date:** 2026-12-12  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Architecture:** Unified Web Platform (FastAPI + Jinja2 + SQLAlchemy 2.0 ORM + Alembic)  
 
@@ -34,7 +34,7 @@
 **Implementation scope:**
 - Backend REST API endpoints (`/api/auth`, `/api/quizzes`, `/api/questions`, `/api/sessions`, `/health`, `/api/health`).
 - Decoupled Domain Service layer (`AuthService`, `QuizService`, `QuestionService`, `SessionService`, `GradingService`, `GameService`).
-- SQLAlchemy 2.0 Repository layer with **10 Alembic schema migrations** and full PostgreSQL / SQLite WAL parity.
+- SQLAlchemy 2.0 Repository layer with **11 Alembic schema migrations** and full PostgreSQL / SQLite WAL parity.
 - Unified Web Application (**QuizzUp** UI via FastAPI + Jinja2 SSR + Deep Purple/Cyan responsive CSS + CSP Level 3 Vanilla JS).
 
 ### 2.2 Q06 Quality Goal Features (4 features)
@@ -63,16 +63,16 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 | AIAG/VDA Module FMEA & HOQ | **18 module-mapped failure modes** (`FM-01`–`FM-18`, `M01`–`M13`); **99.04% aggregate RPN reduction** (`5,830` $\rightarrow$ `56`) + **10×10 HOQ** + 3 Excel workbooks | ✅ Complete |
 | SIPOC Process Flowcharts | High-level and detailed SIPOC workflows covering Authoring, Assessment, and Learning Mode lifecycles | ✅ Complete |
 | Voice of Stakeholder & CTQ Flowdown | Systematic translation of **21 stakeholder voices** (`VoS-01`–`VoS-21`) across 11-column module traceability matrix | ✅ Complete |
-| Empirical Defect Register | IEEE 829 / ISO 9001 tracking across **20 closed defects** (`DEF-001`–`DEF-020`) with 5-Why root cause analysis | ✅ Complete |
+| Empirical Defect Register | IEEE 829 / ISO 9001 tracking across **22 closed defects** (`DEF-001`–`DEF-022`) with 5-Why root cause analysis | ✅ Complete |
 
 ### Review 4: SQC & Continuous Improvement (15 marks)
 
 | Deliverable | Description | Status |
 |-------------|------------|:------:|
-| Pre-Release QA Pareto (`DEF-001`–`020`) | Internal dev & browser QA Pareto (`tqm/pareto.md` / `pareto_chart.png` — pre-release QA only) | ✅ Complete |
+| Pre-Release QA Pareto (`DEF-001`–`022`) | Internal dev & browser QA Pareto (`tqm/pareto.md` / `pareto_chart.png` — pre-release QA only) | ✅ Complete |
 | Pre-Release 6M Ishikawa Diagram | Proactive design & internal QA cause-and-effect map (`tqm/fishbone.md` / `ishikawa_fishbone.png`) | ✅ Complete |
 | Deming PDCA Improvement Cycle | **4 evolutionary Kaizen cycles** tracing progression from Cycle 1 schema to Cycle 4 governance & Stage 9 hardening | ✅ Complete |
-| Automated & Manual QA Suite | **130 automated pytest tests** (`14` modules) + **34 manual test cases** = **164 verified checks (100% passing)** | ✅ Complete |
+| Automated & Manual QA Suite | **134 automated pytest tests** (`15` modules) + **34 manual test cases** = **168 verified checks (100% passing)** | ✅ Complete |
 
 ### Final Demonstration & Viva (10 marks)
 
@@ -108,7 +108,7 @@ The following items remain explicitly **out of scope** for both the `v2.0` relea
 
 ### 4.2 Delivered in `QuizzUp v3.0` (Promoted from Roadmap Phases 1–6 to Production Scope)
 
-All capabilities from **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) are **implemented and verified in `v3.0`** across Alembic revisions `#5`–`#10`:
+All capabilities from **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) are **implemented and verified in `v3.0`** across Alembic revisions `#5`–`#11`:
 
 | Delivered Capability | Phase | Notes |
 |--------------------|:-----:|-------|

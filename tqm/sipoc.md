@@ -138,7 +138,7 @@ flowchart TD
 | **Assessment Delivery** | Answer-Key Security & Shuffling | $0\%$ Answer Exposure | `correct_answer` stripped + `get_shuffled_options` |
 | **Submission & Spaced Retry** | Single-Row Integrity & Powerup Cap | $1$ row / `(participant_id, question_id)`, $\le 3$ Powerups | `uq_participant_question` + in-place SQL `UPDATE` (`test_game_modes.py`) |
 | **Automated Grading** | Normalization & Skip Tolerance | $100\%$ Grading Accuracy | `strip().casefold()` + blank item `0` pt grading (`test_grading.py`) |
-| **System Verification** | Full QA Suite Pass Rate | **164 / 164 Checks Passing ($100\%$)** | **130 automated tests** (`pytest tests/ -v`) + **34 manual cases** |
+| **System Verification** | Full QA Suite Pass Rate | **168 / 168 Checks Passing ($100\%$)** | **134 automated tests** (`pytest tests/ -v`) + **34 manual cases** |
 
 ---
 

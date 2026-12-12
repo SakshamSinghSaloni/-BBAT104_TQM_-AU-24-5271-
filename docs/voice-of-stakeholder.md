@@ -96,8 +96,8 @@ flowchart TD
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **VoS-08** | SH-03 (QA Lead) | *"Maintain full end-to-end traceability from stakeholder voices through requirements, code modules, and test evidence."* | Process rigor and auditability across releases. | Quality governance & 11-column traceability matrix. | $100\%$ bidirectional traceability linking every Stakeholder & Voice to Module, Code, Test, and Defect Log. | `SRS §1.3`, `SRS §7` |
-| **VoS-09** | SH-03 (QA Lead) | *"Every discovered defect must be logged with empirical metrics and 5-Why root cause data to drive FMEA and pre-release QA defect analytics."* | Internal QA defect analytics for continuous improvement. | IEEE 829 Defect Register & Pre-Release QA Pareto/Fishbone. | Automated JUnit XML reports + Defect Register tracking severity, 5-Why RCA, and closure for $100\%$ of 20 internal QA defects (`DEF-001`–`DEF-020`). | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
-| **VoS-10** | SH-03 (QA Lead) | *"Verify objectively before release that every Q06 anti-duplicate defense, 3-mode flow, SaaS RBAC, and CBT check passes 100%."* | Repeatable automated and manual release gating. | CI automated regression suite + manual verification. | $100\%$ pass rate across **130 automated pytest tests** (`14` modules) and **34 manual test scenarios (`TC-MAN-01`–`34`)** = **164 verified checks**. | `FR-Q1`–`FR-Q7`, `NFR-08` |
+| **VoS-09** | SH-03 (QA Lead) | *"Every discovered defect must be logged with empirical metrics and 5-Why root cause data to drive FMEA and pre-release QA defect analytics."* | Internal QA defect analytics for continuous improvement. | IEEE 829 Defect Register & Pre-Release QA Pareto/Fishbone. | Automated JUnit XML reports + Defect Register tracking severity, 5-Why RCA, and closure for $100\%$ of 22 internal QA defects (`DEF-001`–`DEF-022`). | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | *"Verify objectively before release that every Q06 anti-duplicate defense, 3-mode flow, SaaS RBAC, and CBT check passes 100%."* | Repeatable automated and manual release gating. | CI automated regression suite + manual verification. | $100\%$ pass rate across **134 automated pytest tests** (`15` modules) and **34 manual test scenarios (`TC-MAN-01`–`34`)** = **168 verified checks**. | `FR-Q1`–`FR-Q7`, `NFR-08` |
 
 ---
 
@@ -124,7 +124,7 @@ flowchart TD
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Target SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **VoS-15** | SH-06 (Platform Ops) | *"The system must handle multiple concurrent student submissions during an exam without database file-lock errors."* | Concurrency and multi-user scalability. | Production RDBMS support & SQLite concurrency pragmas. | Engine supports concurrent writes via PostgreSQL pooling or SQLite WAL + `check_same_thread=False`. Write timeouts $= 0$. | `NFR-05`, `ADR-002` |
-| **VoS-16** | SH-06 (Platform Ops) | *"Database schema changes must be reproducible and automated across environments."* | Version-controlled schema management. | Alembic schema migration scripts. | All DDL managed through **10 tracked Alembic migrations** (`alembic upgrade head`, SQLite & PG parity). Manual SQL scripts on prod $= 0$. | `NFR-06`, `alembic/` |
+| **VoS-16** | SH-06 (Platform Ops) | *"Database schema changes must be reproducible and automated across environments."* | Version-controlled schema management. | Alembic schema migration scripts. | All DDL managed through **11 tracked Alembic migrations** (`alembic upgrade head`, SQLite & PG parity). Manual SQL scripts on prod $= 0$. | `NFR-06`, `alembic/` |
 | **VoS-17** | SH-06 (Platform Ops) | *"I need health-check endpoints to verify backend availability and uptime."* | Operational observability. | Readiness health probes. | `GET /health` and `GET /api/health` return `200 OK` JSON status with documentation link in $< 50\text{ ms}$. | `NFR-07`, `backend/main.py` |
 
 ---
@@ -132,7 +132,7 @@ flowchart TD
 ### 2.7 `v3.0` SaaS, Solo Onboarding & Proctored Real CBT Voices (`VoS-22` – `VoS-33`)
 
 > [!NOTE]
-> **Status — Implemented & Verified (`QuizzUp v3.0`):** Voices `VoS-22`–`VoS-33` are live in `QuizzUp v3.0` across Alembic migrations `#5`–`#10` and verified end-to-end across `tests/test_phase2..6` and `TC-MAN-27`–`34`.
+> **Status — Implemented & Verified (`QuizzUp v3.0`):** Voices `VoS-22`–`VoS-33` are live in `QuizzUp v3.0` across Alembic migrations `#5`–`#11` and verified end-to-end across `tests/test_phase2..6`, `tests/test_entitlements_and_inr_pricing.py`, and `TC-MAN-27`–`34`.
 
 | VoS ID | Stakeholder | Raw Voice Statement | Interpreted Need | Quality Driver | CTQ Metric / Specification | Implemented SRS ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -163,14 +163,14 @@ flowchart TD
 | **VoS-06** | SH-02 (Student) | Idempotent joins, double-submit protection & sticky form recovery | `FR-Q1`, `FR-10`, `FR-11` |
 | **VoS-07** | SH-02 (Student) | Instant result transparency & scorecard | `FR-13` |
 | **VoS-08** | SH-03 (QA Lead) | TQM pipeline compliance & 11-column traceability | `SRS §1.3`, `SRS §7` |
-| **VoS-09** | SH-03 (QA Lead) | Internal QA defect logging for FMEA & pre-release Pareto (`DEF-001`–`DEF-020`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
-| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (130 + 34 = 164 checks) | `FR-Q1`–`FR-Q7`, `NFR-08` |
+| **VoS-09** | SH-03 (QA Lead) | Internal QA defect logging for FMEA & pre-release Pareto (`DEF-001`–`DEF-022`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (134 + 34 = 168 checks) | `FR-Q1`–`FR-Q7`, `NFR-08` |
 | **VoS-11** | SH-04 (Institution) | Cascade integrity, answer-key omission & option shuffling | `NFR-01`, `FR-Q1`, `FR-16` |
 | **VoS-12** | SH-04 (Institution) | Chronological ISO 8601 audit timestamps | `NFR-02` |
 | **VoS-13** | SH-05 (Engineering) | 3-tier decoupling & strict CSP Level 3 frontend | `NFR-04` |
 | **VoS-14** | SH-05 (Engineering) | Pre-add Pydantic boundary validation | `FR-Q2` |
 | **VoS-15** | SH-06 (Platform Ops) | Concurrent multi-user persistence | `NFR-05`, `ADR-002` |
-| **VoS-16** | SH-06 (Platform Ops) | Reproducible Alembic migrations (10 revisions, PG/SQLite parity) | `NFR-06`, `NFR-10` |
+| **VoS-16** | SH-06 (Platform Ops) | Reproducible Alembic migrations (11 revisions, PG/SQLite parity) | `NFR-06`, `NFR-10` |
 | **VoS-17** | SH-06 (Platform Ops) | Uptime health check endpoints (`/health`, `/api/health`) | `NFR-07` |
 | **VoS-18** | SH-01 (Teacher) | Instructor profile dashboard, display name update & password change | `FR-15` |
 | **VoS-19** | SH-01, SH-02 | Dual Assessment Modes (`assessment` vs. `learning`) | `FR-16` |

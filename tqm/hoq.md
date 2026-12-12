@@ -43,7 +43,7 @@ Weighted using standard QFD matrix values (`●` Strong = `9`, `◎` Moderate = 
 | EC ID | Engineering Characteristic ("HOW") | Opt. Dir | Target Specification (Verified in `v3.0`) | Abs. Weight | Rel. % | Priority Rank |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
 | **`EC-01`** | DB `UNIQUE` & `func.lower()` Constraints | ▲ | 0 duplicate rows; PostgreSQL/SQLite parity | **172** | **14.9%** | **#1** |
-| **`EC-10`** | Automated Regression & Alembic CI Gate | ▲ | `130/130` pytest + `10` PG `--sql` migrations | **159** | **13.7%** | **#2** |
+| **`EC-10`** | Automated Regression & Alembic CI Gate | ▲ | `134/134` pytest + `11` PG `--sql` migrations | **159** | **13.7%** | **#2** |
 | **`EC-07`** | Tenant Scoping, CSP3 & `no-store` Headers | ▲ | 0 cross-tenant leaks / bfcache leaks | **138** | **11.9%** | **#3** |
 | **`EC-04`** | Poka-Yoke Modals & Submit Locks | ▲ | 100% destructive/submit actions confirmed | **133** | **11.5%** | **#4** |
 | **`EC-03`** | Search-Before-Add HTTP `409` Guards | ▲ | 100% pre-insert semantic collision block | **130** | **11.2%** | **#5** |

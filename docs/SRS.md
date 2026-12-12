@@ -4,8 +4,8 @@
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Academic Session:** 2026–27  
-**Version:** 3.0 (Multi-Tenant SaaS, 3 Modes, Proctored Real CBT, PG/SQLite Parity & 130-Test QA Suite)  
-**Date:** 2026-12-02  
+**Version:** 3.0 (Multi-Tenant SaaS, 3 Modes, INR Billing, Proctored Real CBT, PG/SQLite Parity & 134-Test QA Suite)  
+**Date:** 2026-12-12  
 
 ---
 
@@ -19,9 +19,9 @@ In strict compliance with the TQM engineering pipeline, this specification is **
 ### 1.2 Scope
 The Online Quiz System encompasses:
 - A **backend server** (FastAPI + Uvicorn) owning application routing, relational persistence, tenant ownership checks, multi-tier Q06 validation, auto-grading, and gamified Learning Mode mechanics.
-- A **relational persistence layer** (SQLAlchemy 2.0 ORM + `10` Alembic migrations over PostgreSQL/SQLite WAL) enforcing primary keys, dialect-safe `func.lower()` unique indexes (`0 NOCASE`), and foreign key cascading rules.
+- A **relational persistence layer** (SQLAlchemy 2.0 ORM + `11` Alembic migrations over PostgreSQL/SQLite WAL) enforcing primary keys, dialect-safe `func.lower()` unique indexes (`0 NOCASE`), and foreign key cascading rules.
 - A **web-based SSR & interactive interface** (**QuizzUp** via Jinja2 templates, Deep Purple/Cyan CSS3, and CSP Level 3 compliant Vanilla JS) supporting zero-install desktop and mobile participation.
-- An **automated and manual QA verification harness** (**130 automated pytest tests across `14` modules + `34` manual browser scenarios = `164` verified checks**).
+- An **automated and manual QA verification harness** (**134 automated pytest tests across `15` modules + `34` manual browser scenarios = `168` verified checks**).
 
 ### 1.3 Stakeholder Foundation & Voice Traceability
 In alignment with Stages 1 and 2 of the TQM pipeline, all requirements trace from **12 registered stakeholder groups (`SH-01`–`SH-12`)** and **33 verified stakeholder voices (`VoS-01`–`VoS-33`)** across **13 implemented modules (`M01`–`M13`)** (`§8` specifies Phases 1–6 multi-tenant SaaS & Real CBT extensions delivered in `v3.0`):
@@ -33,10 +33,10 @@ In alignment with Stages 1 and 2 of the TQM pipeline, all requirements trace fro
 | :--- | :--- | :--- | :--- |
 | **SH-01** | Teacher / Instructor | Auth & profile security; duplicate quiz/question prevention; deletion safety nets; live analytics | `VoS-01`, `VoS-02`, `VoS-03`, `VoS-04`, `VoS-18`, `VoS-19`, `VoS-21` |
 | **SH-02** | Student / Participant | Fair normalized grading; idempotent joins & submissions; Dual Mode learning & spaced recovery | `VoS-05`, `VoS-06`, `VoS-07`, `VoS-19`, `VoS-20` |
-| **SH-03** | Quality Manager / QA Lead | Quality governance; QA defect logging (`DEF-001`–`DEF-020`); HOQ, FMEA, pre-release QA defect analysis & QA release gates | `VoS-08`, `VoS-09`, `VoS-10` |
+| **SH-03** | Quality Manager / QA Lead | Quality governance; QA defect logging (`DEF-001`–`DEF-022`); HOQ, FMEA, pre-release QA defect analysis & QA release gates | `VoS-08`, `VoS-09`, `VoS-10` |
 | **SH-04** | Institution / Assessment Governance | Relational integrity; ISO 8601 audit timestamps; answer-key omission & option shuffling | `VoS-11`, `VoS-12` |
 | **SH-05** | Software Engineering Team | Three-tier decoupling; canonical pre-add validation; CSP Level 3 & bfcache safety | `VoS-13`, `VoS-14` |
-| **SH-06** | System Administrator / Platform Ops | Concurrency support; 4 reproducible Alembic migrations; `/health` probes | `VoS-15`, `VoS-16`, `VoS-17` |
+| **SH-06** | System Administrator / Platform Ops | Concurrency support; 11 reproducible Alembic migrations; `/health` probes | `VoS-15`, `VoS-16`, `VoS-17` |
 
 ### 1.4 Definitions and Abbreviations
 | Term | Definition |
@@ -158,9 +158,9 @@ flowchart TD
 | **NFR-03** | **Evaluation Fairness** | Automated grading normalizes whitespace and Unicode casing via `strip().casefold()`. False negative rate $= 0\%$; omitted answers cleanly yield $0$ pts. | `VoS-05` (SH-02) | Must |
 | **NFR-04** | **Architectural Decoupling & CSP** | Strict API $\rightarrow$ Service $\rightarrow$ Repository separation (`services/` has zero SQL; `repositories/` has zero HTTP/UI); frontend complies with CSP Level 3 (zero inline handlers or embedded scripts). | `VoS-13` (SH-05) | Must |
 | **NFR-05** | **Concurrency & Scalability** | Supports concurrent multi-user sessions via PostgreSQL connection pooling or SQLite WAL mode + `check_same_thread=False`. Write lock failures $= 0$. | `VoS-15` (SH-06) | Must |
-| **NFR-06** | **Schema Versioning** | Database DDL changes are strictly tracked via Alembic migrations (**4 versioned revisions** under `alembic/versions/`). | `VoS-16` (SH-06) | Must |
+| **NFR-06** | **Schema Versioning** | Database DDL changes are strictly tracked via Alembic migrations (**11 versioned revisions** under `alembic/versions/`). | `VoS-16` (SH-06) | Must |
 | **NFR-07** | **Observability & Cache Control** | `GET /health` and `GET /api/health` return `200 OK` JSON readiness payloads in $< 50\text{ ms}$; static assets serve `no-cache, must-revalidate` while dynamic HTML serves `no-store`. | `VoS-17` (SH-06) | Must |
-| **NFR-08** | **Testability & QA Coverage** | Comprehensive test harness maintains **$100\%$ pass rate** across **130 automated pytest tests** (`14` modules) and **34 manual test cases** (**164 total verified checks**). | `VoS-10` (SH-03) | Must |
+| **NFR-08** | **Testability & QA Coverage** | Comprehensive test harness maintains **$100\%$ pass rate** across **134 automated pytest tests** (`15` modules) and **34 manual test cases** (**168 total verified checks**). | `VoS-10` (SH-03) | Must |
 
 ---
 
@@ -202,14 +202,14 @@ flowchart TD
 | **VoS-06** | SH-02 (Student) | `FR-10`, `FR-11`, `FR-Q1` | `backend/services/session_service.py`, `student_routes.py` | `test_q06_unique_participant_per_session_constraint`, `test_duplicate_submission_rejected`, `test_join_form_duplicate_preserves_student_name_and_clears_id` | ✅ Verified |
 | **VoS-07** | SH-02 (Student) | `FR-13` | `frontend/templates/student/results.html` | `test_student_web_flow`, `test_session_results_analytics`, `TC-MAN-24` | ✅ Verified |
 | **VoS-08** | SH-03 (QA Lead) | `SRS §1.3`, `SRS §7` | `docs/` (`stakeholders.md` $\rightarrow$ `SRS.md`) | Bidirectional document consistency & traceability audit | ✅ Verified |
-| **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 20 closed QA defects (`DEF-001`–`DEF-020`), HOQ, FMEA, pre-release QA Pareto/Fishbone, PDCA | ✅ Verified |
-| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (130 automated tests across 14 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**130/130 passed**, **34/34 manual**) | ✅ Verified |
+| **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 22 closed QA defects (`DEF-001`–`DEF-022`), HOQ, FMEA, pre-release QA Pareto/Fishbone, PDCA | ✅ Verified |
+| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (134 automated tests across 15 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**134/134 passed**, **34/34 manual**) | ✅ Verified |
 | **VoS-11** | SH-04 (Institution) | `NFR-01`, `FR-16` | `backend/db_models.py`, `backend/services/session_service.py` | `test_foreign_key_cascade_deletion`, `test_get_session_questions_omits_answers`, `test_deterministic_option_shuffling` | ✅ Verified |
 | **VoS-12** | SH-04 (Institution) | `NFR-02` | `backend/db_models.py`, `backend/repositories/` | `test_tables_created_successfully` (schema inspection across all `16` ORM tables) | ✅ Verified |
 | **VoS-13** | SH-05 (Engineering) | `NFR-04` | `backend/` & `frontend/static/js/app.js` | Architectural audit + `TC-MAN-25` (CSP Level 3 zero violations) | ✅ Verified |
 | **VoS-14** | SH-05 (Engineering) | `FR-Q2` | `backend/models.py` | `test_services.py` (all 7 tests), `test_api_q06_pre_add_validation_rejects_empty_title` | ✅ Verified |
 | **VoS-15** | SH-06 (Platform Ops) | `NFR-05` | `backend/database.py` | SQLite WAL + `check_same_thread=False` + PostgreSQL pooling (`ADR-002`) | ✅ Verified |
-| **VoS-16** | SH-06 (Platform Ops) | `NFR-06` | `alembic/versions/` | `alembic upgrade head` across all 4 sequential revisions | ✅ Verified |
+| **VoS-16** | SH-06 (Platform Ops) | `NFR-06` | `alembic/versions/` | `alembic upgrade head` across all 11 sequential revisions | ✅ Verified |
 | **VoS-17** | SH-06 (Platform Ops) | `NFR-07` | `backend/main.py` | `GET /health` & `GET /api/health` readiness probes; `test_html_and_static_cache_control_headers` | ✅ Verified |
 | **VoS-18** | SH-01 (Teacher) | `FR-15` | `backend/api/auth.py`, `backend/services/session_service.py`, `profile.html` | `test_profile_page_renders_for_authenticated_teacher`, `test_dashboard_and_profile_stats_consistency_with_activity` | ✅ Verified |
 | **VoS-19** | SH-01, SH-02 | `FR-16` | `backend/api/quizzes.py`, `frontend/templates/student/take.html` | `test_quiz_creation_with_modes`, `test_assessment_mode_strictly_forbids_powerups_and_retries` | ✅ Verified |
@@ -221,7 +221,7 @@ flowchart TD
 ## 8. `v3.0` Specifications: Multi-Institutional SaaS and Real CBT
 
 > [!NOTE]
-> **Status — Implemented (`v3.0` Roadmap Phases 1–6):** Sections 8.1–8.5 specify the commercial SaaS, Solo Tutor, 3-Mode, Real CBT runner, live Proctoring, and Controller Result Publishing features now implemented across Alembic Migrations `#5`–`#10` and verified by the automated suite.
+> **Status — Implemented (`v3.0` Roadmap Phases 1–6):** Sections 8.1–8.5 specify the commercial SaaS, Solo Tutor, 3-Mode, Real CBT runner, live Proctoring, and Controller Result Publishing features now implemented across Alembic Migrations `#5`–`#11` and verified by the automated suite.
 
 ### 8.1 Implemented Three-Mode Architecture & Onboarding Paths
 
@@ -243,7 +243,7 @@ flowchart TD
 | **FR-INST-03** | **Tenant-Scoped Quiz Uniqueness:** Scope `quizzes` to `institution_id`, replacing global `quizzes.title` `UNIQUE` with `UNIQUE(institution_id, title)`. | `VoS-24` (SH-01, SH-08) | Phase 2 |
 | **FR-INST-04** | **Decoupled Identity & Multi-Org Switcher:** Move roles from `User.role` into `InstitutionMembership(user_id, institution_id, role, status)` with signed cookie `institution_id` binding and `require_roles(...)` guards. | `VoS-24` (SH-01, SH-08) | Phase 2 |
 | **FR-SUB-01** | **Super Admin Control Plane & KYB Gate:** Out-of-band `super_admin` users manage `/super-admin` to verify institutions (`verification_status="verified"` required before launching `cbt`), suspend abusive tenants, and audit actions. | `VoS-25` (SH-07) | Phase 3 |
-| **FR-SUB-02** | **Subscription Plans & Quota Enforcement:** Enforce plan tiers (`free_trial`, `starter`, `pro`, `enterprise`) via `PlanQuotaService` covering seat counts, quiz counts, concurrent candidates, and CBT/proctor entitlements (`402/403`). | `VoS-26` (SH-12, SH-08) | Phase 3 |
+| **FR-SUB-02** | **Subscription Plans & Quota Enforcement:** Enforce INR plan tiers (`free_trial` ₹0, `solo` ₹499, `starter` ₹1,999, `institutional_pro` ₹5,999, `enterprise` ₹19,999) via `PlanQuotaService` & `TenantContext` covering seat counts, quiz counts, concurrent candidates, and plan-gated CBT/proctor UI + HTTP `402/403` enforcement. | `VoS-26` (SH-12, SH-08) | Phase 3 |
 | **FR-SUB-03** | **Billing Dashboard & Payment Reconciliation:** `Institution Admin` views plan usage meters on `/institution/billing`; billing events enforce idempotent reconciliation. | `VoS-26` (SH-12, SH-08) | Phase 3 |
 | **FR-CBT-01** | **Verified CBT Roster & Admit Cards:** `Exam Controller` imports candidate CSVs with Q06 dry-run duplicate preview (or approves OTP self-registrations) and generates unique `admit_code` credentials. | `VoS-27` (SH-09) | Phase 4 |
 | **FR-CBT-02** | **CBT Scheduling Windows & Negative Marking:** `CBTExamConfig` configures `scheduled_start_utc`, `scheduled_end_utc`, `duration_minutes`, `late_join_cutoff_minutes`, and optional `negative_marking_ratio`. | `VoS-28` (SH-09) | Phase 4 |
@@ -268,7 +268,7 @@ flowchart TD
 | **NFR-11** | **CBT Resilience & Recovery** | Zero lost answered items across simulated network disconnect/refresh cycles; server timer governs expiration reliably. | Phase 5 |
 | **NFR-12** | **Production Hardening** | Rate-limit auth/join/autosave routes, reject default `SECRET_KEY` in production mode, and attach strict HTTP `Content-Security-Policy` headers. | Phase 6 |
 
-### 8.4 Delivered Data Model Extensions (`v3.0`, Alembic Migrations `#5`–`#10`)
+### 8.4 Delivered Data Model Extensions (`v3.0`, Alembic Migrations `#5`–`#11`)
 
 *Live `10` new ORM tables in `backend/db_models.py` (making **`16` ORM tables total**):* `institutions`, `institution_memberships`, `institution_invites`, `subscription_plans`, `subscriptions`, `audit_logs`, `cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, and `proctor_events`, plus `quizzes.institution_id`, `users.platform_role`, and extended `participants` timer/status fields. See [`docs/roadmap-v3.md`](roadmap-v3.md) §4 and [`docs/database-design.md`](database-design.md).
 

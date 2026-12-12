@@ -70,7 +70,7 @@ HOWS = [
     ("EC-07", "Tenant Scoping, CSP3 & no-store Headers", "▲", "0 cross-tenant / bfcache leaks"),
     ("EC-08", "Server UTC Timer & cbt_responses Upsert", "▲", "0 lost answers across reloads"),
     ("EC-09", "Proctor Telemetry & AuditLog Trail", "▲", "100% audited CBT interventions"),
-    ("EC-10", "Automated Regression & Alembic CI Gate", "▲", "130/130 pytest + 10 PG migrations"),
+    ("EC-10", "Automated Regression & Alembic CI Gate", "▲", "134/134 pytest + 11 PG migrations"),
 ]
 
 # Relationship Matrix (10 WHATs x 10 HOWs): 9 = Strong, 3 = Moderate, 1 = Weak, 0 = None

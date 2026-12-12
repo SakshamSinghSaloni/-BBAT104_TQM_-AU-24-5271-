@@ -1,10 +1,10 @@
 # Database Design
 
 **Project:** Online Quiz System — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (16 ORM Tables, 10 Alembic Migrations, Multi-Tenant SaaS, Real CBT & PostgreSQL `func.lower()` Parity)  
-**Date:** 2026-12-02  
+**Version:** 3.0 (16 ORM Tables, 11 Alembic Migrations, Multi-Tenant SaaS, INR Billing, Real CBT & PostgreSQL `func.lower()` Parity)  
+**Date:** 2026-12-12  
 **Persistence Engine:** SQLAlchemy 2.0 ORM (PostgreSQL Production / SQLite Development & Test)  
-**Migrations:** Alembic (`alembic/versions/` — 10 revisions applied; head `e9a1c4f2b805`, zero `COLLATE NOCASE`)  
+**Migrations:** Alembic (`alembic/versions/` — 11 revisions applied; head `b7f2d1e4c903`, zero `COLLATE NOCASE`)  
 
 ---
 
@@ -213,7 +213,7 @@ erDiagram
 
 ## 5. Migration Management with Alembic
 
-Database schema evolution is tracked under `alembic/versions/` across **4 sequential revisions**:
+Database schema evolution is tracked under `alembic/versions/` across **11 sequential revisions**:
 
 | Revision ID | File | Schema Changes Applied |
 | :--- | :--- | :--- |
@@ -227,10 +227,11 @@ Database schema evolution is tracked under `alembic/versions/` across **4 sequen
 | `c1f8a3d5b209` | `c1f8a3d5b209_add_cbt_exam_configs_and_registrations.py` | Added `cbt_exam_configs` (`paper_locked`, UTC windows) & `cbt_registrations` (Admit Codes). |
 | `d4e7f1b8c302` | `d4e7f1b8c302_add_cbt_runner_and_responses.py` | Added `cbt_responses` (`uq_cbt_participant_question`) & extended `participants` timer/status fields. |
 | `e9a1c4f2b805` | `e9a1c4f2b805_add_proctor_events_and_pg_parity.py` | Added `proctor_events`, `results_published`, replaced `COLLATE NOCASE` with `func.lower()` PG/SQLite parity indexes. |
+| `b7f2d1e4c903` | `b7f2d1e4c903_add_inr_currency_and_pricing_tiers.py` | Added `subscription_plans.currency` (ISO 4217 `'INR'`) and migrated catalog plan minor units to INR paise (`₹0`–`₹19,999`). |
 
 ### 5.1 `v3.0` SaaS & CBT Tables Summary (Tables `7`–`16`)
 - **`institutions`, `institution_memberships`, `institution_invites`:** Canonical org dedupe (`canonical_name`, `join_code`), KYB `verification_status`, token-rotating invites, and multi-org RBAC (`institution_admin`, `instructor`, `exam_controller`, `proctor`).
-- **`subscription_plans`, `subscriptions`, `audit_logs`:** Commercial quotas (`max_instructors`, `max_quizzes`, `max_concurrent_candidates`, `allow_cbt_mode`, `allow_proctoring`), webhook idempotency (`ix_audit_logs_idempotency_key`), and tamper-evident Super Admin / Proctor audit logs.
+- **`subscription_plans`, `subscriptions`, `audit_logs`:** Commercial quotas (`currency`, `price_monthly_cents` integer minor units/paise, `max_instructors`, `max_quizzes`, `max_concurrent_candidates`, `allow_cbt_mode`, `allow_proctoring`), webhook idempotency (`ix_audit_logs_idempotency_key`), and tamper-evident Super Admin / Proctor audit logs.
 - **`cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, `proctor_events`:** Real CBT UTC schedules, negative marking, paper lock, delayed publish, verified Admit Codes, idempotent 5-state autosave drafts, and live telemetry events.
 
 - **Configuration:** `alembic.ini` / `alembic/env.py` configured with `render_as_batch=True` to support SQLite constraint and column alterations cleanly.

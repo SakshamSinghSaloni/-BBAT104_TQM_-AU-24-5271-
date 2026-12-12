@@ -206,7 +206,8 @@
 - `GET /api/institutions/current/subscription` & `POST /api/institutions/current/subscription/upgrade` — Plan quota status and upgrade actions.
 
 ### 6.2 Platform Billing & Super Admin Control Plane (`/api/billing` & `/api/super-admin`)
-- `GET /api/billing/plans` — Public/tenant catalog of `SubscriptionPlan` limits (`free_trial`, `solo_pro`, `starter`, `institutional_pro`, `enterprise`).
+- `GET /api/billing/plans` — Public/tenant catalog of `SubscriptionPlan` limits in INR (`free_trial`, `solo`, `starter`, `institutional_pro`, `enterprise`) with `currency`, `price_monthly_minor`, and localized `formatted_price` (`₹0`–`₹19,999`).
+- **Entitlement Enforcement:** Non-CBT tiers (`free_trial`, `solo`, `starter`) block `POST/PUT /api/quizzes` with `mode="cbt"`, `/api/controller/cbt/*`, and `/api/proctor/*` (`HTTP 402 Payment Required`).
 - `POST /api/billing/webhooks/payment` — Idempotent webhook handler guarded by `UNIQUE(audit_logs.idempotency_key)` preventing duplicate plan upgrades.
 - `GET /api/super-admin/institutions`, `POST /api/super-admin/institutions/{institution_id}/verify`, `/status`, `/allocate-plan`, `GET /api/super-admin/audit-logs` — Out-of-band `super_admin` KYB verification (required for Real CBT), tenant suspension, plan overrides, and audit inspection.
 

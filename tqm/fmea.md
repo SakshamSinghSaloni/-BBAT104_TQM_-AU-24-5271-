@@ -23,7 +23,7 @@ Across **`FM-01`–`FM-18`**, every high-severity failure mode in **Authoring (`
 ## 2. Module- & Process-Mapped FMEA Register (`FM-01` to `FM-18`)
 
 > **Legend:** **S** = Severity (`1–10`) | **O** = Occurrence (`1–10`) | **D** = Detection (`1–10`) | **RPN** = `S × O × D`.  
-> Every module `M01`–`M13` has at least one tracked failure mode verified by the automated `pytest` (`130` tests) and manual browser QA (`34` scenarios) suites.
+> Every module `M01`–`M13` has at least one tracked failure mode verified by the automated `pytest` (`134` tests across `15` modules) and manual browser QA (`34` scenarios) suites.
 
 | FM ID | Module | SIPOC Process | Failure Mode & Cause | Pre (S/O/D) | Pre RPN | Engineered 4-Tier Q06 & Poka-Yoke Controls | Post (S/O/D) | Post RPN | RPN Drop |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- | :---: | :---: | :---: |
@@ -42,8 +42,8 @@ Across **`FM-01`–`FM-18`**, every high-severity failure mode in **Authoring (`
 | **`FM-13`** | `M12` Real CBT Runner | Lifecycle 3: CBT Execution & Resume | Client clock manipulation or lost candidate answers on browser reload/disconnect | `9 / 7 / 7` | **441** | Server `min(server_deadline_utc, scheduled_end_utc)` + `5 s` grace; `cbt_responses` UPSERT (`uq_cbt_participant_question`); single resume | `3 / 1 / 1` | **3** | **99.3%** |
 | **`FM-14`** | `M10` Plans, Quotas & Super Admin | Lifecycle 3: Webhooks & KYB Gate | Webhook replay plan escalation, quota bypass, or unverified CBT launch | `8 / 6 / 7` | **336** | `UNIQUE(audit_logs.idempotency_key)`; `PlanQuotaService` hard caps (`402`/`403`); KYB `verified` + `allow_cbt_mode`; CLI-only `super_admin` | `3 / 1 / 1` | **3** | **99.1%** |
 | **`FM-15`** | `M06` Analytics & MIS Reports | Lifecycle 1/2: Live Monitor & KPIs | Dashboard vs. Profile drift (`DEF-012`) or stale static session results (`DEF-015`) | `6 / 7 / 6` | **252** | SSOT `SessionService.get_instructor_stats()` scoped to creator/org; visibility-aware `4 s` REST polling monitor | `2 / 1 / 1` | **2** | **99.2%** |
-| **`FM-16`** | `M07` Security & Q06 Defense | Cross-Cutting: CSP & Rate Limiting | Inline XSS/CSP violations, stale JS cache (`DEF-009`), rate abuse, or weak secret | `8 / 6 / 6` | **288** | Strict CSP Level 3 (`0` inline handlers across `29` templates); static `no-cache`; `429` rate limits; prod `SECRET_KEY >= 32` | `3 / 1 / 1` | **3** | **99.0%** |
-| **`FM-17`** | `M08` QA, TQM & Platform Ops | Cross-Cutting: DB & Migrations | SQLite concurrent write lock (`DEF-001`) or PostgreSQL `COLLATE NOCASE` migration fail | `8 / 6 / 6` | **288** | SQLite WAL + `check_same_thread=False`; dialect-safe `func.lower()` indexes across `10` Alembic revisions (`PG --sql` verified) | `3 / 1 / 1` | **3** | **99.0%** |
+| **`FM-16`** | `M07` Security & Q06 Defense | Cross-Cutting: CSP & Rate Limiting | Inline XSS/CSP violations, stale JS cache (`DEF-009`), rate abuse, or weak secret | `8 / 6 / 6` | **288** | Strict CSP Level 3 (`0` inline handlers across `30` templates); static `no-cache`; `429` rate limits; prod `SECRET_KEY >= 32` | `3 / 1 / 1` | **3** | **99.0%** |
+| **`FM-17`** | `M08` QA, TQM & Platform Ops | Cross-Cutting: DB & Migrations | SQLite concurrent write lock (`DEF-001`) or PostgreSQL `COLLATE NOCASE` migration fail | `8 / 6 / 6` | **288** | SQLite WAL + `check_same_thread=False`; dialect-safe `func.lower()` indexes across `11` Alembic revisions (`PG --sql` verified) | `3 / 1 / 1` | **3** | **99.0%** |
 | **`FM-18`** | `M13` Proctor & Official Publish | Lifecycle 3: Proctoring & Release | Unaudited proctor time/force-submit interventions or premature CBT key exposure | `9 / 5 / 7` | **315** | Concealed `/submitted` view until `results_published=True` (`403` prior); Poka-Yoke confirm + mandatory `AuditLog` + CSV/PDF export | `3 / 1 / 1` | **3** | **99.0%** |
 | **TOTAL** | **`M01`–`M13` (18 Modes)** | **All 3 Lifecycles + Cross-Cutting** | **Full End-to-End Platform Risk Profile** | **Avg `323.9`** | **5,830** | **Engineered 4-Tier Q06 Defense + Poka-Yoke + RBAC + Cross-DB Parity** | **Avg `3.1`** | **56** | **99.04%** |
 
@@ -72,6 +72,6 @@ Across **`FM-01`–`FM-18`**, every high-severity failure mode in **Authoring (`
 
 ## 4. Verification Cross-Reference
 
-- **Automated Verification:** `130/130` tests passing across `14` test modules ([`docs/testing.md`](../docs/testing.md)).
+- **Automated Verification:** `134/134` tests passing across `15` test modules ([`docs/testing.md`](../docs/testing.md)).
 - **Manual Browser Verification:** `34/34` end-to-end QA scenarios passing ([`docs/manual-test-plan.md`](../docs/manual-test-plan.md)).
-- **Cross-DB DDL Parity:** Zero SQLite-only `COLLATE NOCASE` clauses across all `10` Alembic migrations; `100%` PostgreSQL offline DDL compatibility.
+- **Cross-DB DDL Parity:** Zero SQLite-only `COLLATE NOCASE` clauses across all `11` Alembic migrations; `100%` PostgreSQL offline DDL compatibility.

@@ -4,12 +4,12 @@
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
 **Milestone:** Stage 8+ — Pre-Release QA Root Cause & Design Prevention Synthesis  
-**Scope Notice:** *Proactive design-stage failure analysis paired with internal QA bugs `DEF-001`–`DEF-020`. Not post-launch real-world production telemetry.*  
+**Scope Notice:** *Proactive design-stage failure analysis paired with internal QA bugs `DEF-001`–`DEF-022`. Not post-launch real-world production telemetry.*  
 **Standard:** ISO 9001:2015 Clause 10.2 (Nonconformity and Corrective Action)  
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-12
 
 > [!NOTE]
-> **Methodological Scope Clarification:** Unlike a post-deployment customer-incident Fishbone, this 6M Ishikawa model combines **proactive design-time risk mapping** with **internal development and browser QA bugs (`DEF-001`–`DEF-020`)** observed while hardening Goal Q06 (Reduce Duplicate Entries). It feeds directly into the Module-Mapped FMEA ([`fmea.md`](fmea.md)) and 4-Tier Architecture rather than claiming live production field statistics.  
+> **Methodological Scope Clarification:** Unlike a post-deployment customer-incident Fishbone, this 6M Ishikawa model combines **proactive design-time risk mapping** with **internal development and browser QA bugs (`DEF-001`–`DEF-022`)** observed while hardening Goal Q06 (Reduce Duplicate Entries). It feeds directly into the Module-Mapped FMEA ([`fmea.md`](fmea.md)) and 4-Tier Architecture rather than claiming live production field statistics.  
 
 ---
 
@@ -108,7 +108,7 @@ flowchart LR
 | **2. Method (Process)** | • **Blind INSERTs & Unguarded Retries:** Legacy inserts without existence checks; Learning Mode retries risking second rows.<br>• **Unclear Tenant/Close State:** Cross-instructor leaks (`DEF-011`) or post-close submissions (`DEF-016`). | Database bloat, accidental deletions, exam integrity leaks. | **Tier 3 (Service):** Canonical Search-Before-Add returns HTTP `409`; Learning Mode *Second Chance* executes SQL `UPDATE` in place; `creator_id` scoping & `status == 'active'` gates enforce strict boundaries. |
 | **3. Machine (Technology)** | • **Unthrottled Endpoints & SQLite Locks (`DEF-001`):** Thread lock failures under concurrent writes.<br>• **Client Asset & bfcache Staleness (`DEF-009`, `DEF-020`):** Cached JS or post-logout Back-button HTML leaks. | Integrity crashes, silent UI failures, session privacy leaks. | **Tier 1 & HTTP Middleware:** PostgreSQL pooling / SQLite WAL (`check_same_thread=False`), relational `UNIQUE` indices, CSP Level 3 SSOT (`app.js`), and `Cache-Control: no-store` on HTML routes. |
 | **4. Material (Data)** | • **Multi-Whitespace & Casing Variants (`DEF-013`):** `"  Stats   Quiz "` vs `"stats quiz"`.<br>• **Malformed Payloads:** Blank titles or MCQ keys absent from options. | Duplicates bypass binary exact-match constraints. | **Tier 2 & DB Functional Uniqueness:** Pydantic `" ".join(v.split())` canonicalization (`DEF-013`) paired with dialect-safe `func.lower()` unique indexes (SQLite + PostgreSQL parity) and option bounds checks. |
-| **5. Measurement (Testing)** | • **Superficial Happy-Path Testing:** Initial testing missed multi-instructor, cache headers, whitespace variants, and powerup drops (`DEF-019`). | Edge-case defects reached manual QA stages. | **130-Test Automated Regression Suite + 34 Manual Checks:** Dedicated tests across `14` modules (`test_pages.py`, `test_game_service.py`, `test_phase1..6`, etc.) achieve a `100%` pass rate (`164` checks total). |
+| **5. Measurement (Testing)** | • **Superficial Happy-Path Testing:** Initial testing missed multi-instructor, entitlement gating (`DEF-021`), cache headers, whitespace variants, and powerup drops (`DEF-019`). | Edge-case defects reached manual QA stages. | **134-Test Automated Regression Suite + 34 Manual Checks:** Dedicated tests across `15` modules (`test_pages.py`, `test_game_service.py`, `test_entitlements_and_inr_pricing.py`, `test_phase2..6`, etc.) achieve a `100%` pass rate (`168` checks total). |
 | **6. Milieu (Environment)** | • **Classroom Spikes & Wi-Fi Dropouts:** Simultaneous joins and packet retries.<br>• **Hidden HTML5 DOM Quirks (`DEF-004`, `DEF-017`) & Sandbox Loops (`DEF-007`).** | Blocked non-MCQ/skip submissions; flaky test harnesses. | Dynamic JS `required`/`disabled` binding (`DEF-004`), optional answer support (`DEF-017`), idempotent HTTP `409` responses, and documented `BypassSandbox` runner parity. |
 
 ---
