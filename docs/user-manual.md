@@ -61,8 +61,10 @@ The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlch
                                      v
 +--------------------------------------------------------------------------+
 |                  Persistence & Relational ORM Layer                      |
-|   - SQLAlchemy 2.0 Models (User, Quiz, Question, Session,                |
-|                            Participant, Submission)                      |
+|   - SQLAlchemy 2.0 Models (16 Entities: Users, Institutions,             |
+|     Memberships, Invites, Plans, Subscriptions, AuditLogs, Quizzes,      |
+|     Questions, Sessions, Participants, Submissions, CBT Configs/Regs/    |
+|     Responses & Proctor Events)                                          |
 |   - Dialect-safe func.lower() UNIQUE Indices, Composite Keys & CASCADE FKs   |
 +--------------------------------------------------------------------------+
 ```
@@ -110,9 +112,10 @@ The **Instructor Dashboard** (`/dashboard`) provides a tenant-isolated command c
 
 1. Open **Quizzes** (`/quizzes`).
 2. Fill in **Quiz Title** and optional **Description**.
-3. Choose an **Assessment Mode**:
-   - **📋 Assessment Mode (Standard Summative):** Strictly proctored exam with deterministically shuffled options, single batch submission (skipping optional items allowed), zero retries, and zero powerups.
-   - **🎓 Learning Mode (Formative & Gamified):** Interactive single-question stepper with instant feedback, streak fire badge (`🔥 Streak: X / 3`), capped distinct powerup unlocks, and Spaced Retrieval Second Chance recovery.
+3. Choose a **Quiz Mode**:
+   - **📋 Class / Unit Test (`class_test`, frictionless summative):** Account-free 6-char PIN join with Roll No. confirmation modal, deterministically shuffled options, single batch submission (skipping optional items allowed), zero retries, and zero powerups (`HTTP 403`). *(Legacy `"assessment"` values normalize automatically to `"class_test"`.)*
+   - **🎓 Learning Mode (`learning`, formative & gamified):** Interactive single-question stepper with instant feedback, auto-advance, streak fire badge (`🔥 Streak: X / 3`), capped distinct powerup unlocks, and Spaced Retrieval Second Chance recovery.
+   - **🏛️ Real CBT Assessment (`cbt`, KYB & plan-entitled):** Available on `Institutional Pro` / `Enterprise` plans (`allow_cbt_mode=True`). Scheduled by an Exam Controller (`/controller/cbt`) with UTC exam windows, `paper_locked` edit protection, Q06 CSV roster dry-run import, Admit Cards (`ADM-...`), NTA 5-state runner, live browser-telemetry proctoring, and delayed Official Publish.
 4. Click **+ Add Quiz**.
 
 > [!IMPORTANT]
@@ -200,6 +203,18 @@ In Assessment Mode, clicking **Submit Quiz Answers →** opens a Poka-Yoke confi
 Upon finishing, `/session/{code}/results?participant_id={id}` displays Total Score, Max Score, Accuracy Percentage, (for Learning Mode) Peak Streak and Powerups Used, and an itemized breakdown showing your response alongside the canonical correct answer.
 
 ![Student Scorecard](../screenshots/10-scorecard.png)
+
+### 3.5 Multi-Tenant SaaS, Proctored Real CBT & Governance Consoles (`v3.0–v3.1`)
+
+![Onboarding Tabs](../screenshots/13-onboarding-tabs.png)
+
+- **Multi-Path Registration (`/auth/register`) & Workspace Switcher:** Users can register as a **Solo Educator** (1-seat `inst_type="solo"` workspace), **Register an Institution** (atomic org + trial subscription + `Institution Admin`), or **Join via Code / Invite** (`/auth/accept-invite`). Members belonging to 2+ organizations switch contexts cleanly via the top-navbar **Workspace Switcher**.
+- **Institution Members & INR Billing (`/institution/members`, `/institution/billing`):** `Institution Admin` users send/resend token-rotating invites, approve pending join requests (live 4s navbar badge sync), remove members, rotate join codes, and monitor INR plan quotas (`free_trial` ₹0 to `enterprise` ₹19,999).
+- **Platform Super Admin (`/super-admin`):** CLI-provisioned `super_admin` operators (`python -m backend.manage_admin`) verify institutions (KYB gate unlocking Real CBT), toggle tenant status, override plans, and inspect immutable `AuditLog` entries.
+- **Exam Controller & Candidate CBT Flow (`/controller/cbt`, `/cbt/checkin`, `/cbt/{code}/take`):**
+  ![Controller CBT Roster](../screenshots/15-cbt-controller-roster.png)
+  Controllers schedule `cbt` quizzes (`paper_locked=True`), dry-run import candidate CSV rosters, issue Admit Cards (`/cbt/admit-card/{code}`), and inspect provisional grades (`-0.25x` negative marking) and **Diagnostic Reports** (`/controller/sessions/{id}/diagnostics`) before clicking **Publish Official Results** and exporting CSV/PDF gradebooks. Candidates check in with Admit Code + Roll No., answer inside the **NTA 5-State Palette** with continuous server autosave/reload resume, and see scores only after official release.
+- **Live Proctor Console (`/proctor`, `/proctor/sessions/{id}`):** Proctors monitor live candidate connection statuses (`ONLINE`, `STALE`, `SUBMITTED`, `NOT_STARTED`), `tab_blur` / `fullscreen_exit` / `copy_attempt` flags, and execute Poka-Yoke guarded **`Warn`**, **`Extend Time`**, and **`Force Submit`** interventions recorded in `AuditLog`.
 
 ---
 

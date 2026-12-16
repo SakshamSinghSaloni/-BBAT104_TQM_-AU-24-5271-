@@ -12,7 +12,7 @@
 
 ## 1. The Evolutionary Deming PDCA Framework
 
-The **Plan-Do-Check-Act (PDCA)** cycle establishes an iterative spiral of continuous improvement (**Kaizen**), where each cycle's verified "Act" phase standardizes improvements into the operational baseline for the next cycle. Across this project, quality engineering evolved through **4 sequential Kaizen cycles**:
+The **Plan-Do-Check-Act (PDCA)** cycle establishes an iterative spiral of continuous improvement (**Kaizen**), where each cycle's verified "Act" phase standardizes improvements into the operational baseline for the next cycle. Across this project, quality engineering evolved through **5 sequential Kaizen cycles**:
 
 ```mermaid
 flowchart TD
@@ -52,25 +52,37 @@ flowchart TD
         P4 --> D4 --> C4_chk --> A4
     end
 
+    subgraph C5["Cycle 5: Multi-Tenant SaaS, Proctored CBT & v3.1 Diagnostics"]
+        direction TB
+        P5["Plan: Phases 0–6 SaaS/CBT, INR tiers, Multi-Alias Short Answer & Topic Diagnostics"]
+        D5["Do: 16 ORM tables, Migrations #5–#13, 5-state CBT, Proctor & DiagnosticService"]
+        C5_chk["Check: 152/152 automated + 36/36 manual (188 checks), PG --sql & DEF-021..026"]
+        A5["Act: func.lower() PG parity, HOQ + 18-mode FMEA (-99.04% RPN) & strict CSP3"]
+        P5 --> D5 --> C5_chk --> A5
+    end
+
     C1 -->|Baseline for UI| C2
     C2 -->|Pivot to Web| C3
     C3 -->|Dual Modes & Audit| C4
-    C4 -.->|Sustained Kaizen| C1
+    C4 -->|SaaS, CBT & Diagnostics| C5
+    C5 -.->|Sustained Kaizen| C1
 
     classDef c1 fill:#eff6ff,stroke:#3b82f6,stroke-width:2px;
     classDef c2 fill:#fefce8,stroke:#eab308,stroke-width:2px;
     classDef c3 fill:#f0fdf4,stroke:#22c55e,stroke-width:2px;
     classDef c4 fill:#f5f3ff,stroke:#6d28d9,stroke-width:2px;
+    classDef c5 fill:#ecfeff,stroke:#0891b2,stroke-width:2px;
 
     class C1 c1;
     class C2 c2;
     class C3 c3;
     class C4 c4;
+    class C5 c5;
 ```
 
 ---
 
-## 2. Phase-by-Phase Execution Across the 4 Kaizen Cycles
+## 2. Phase-by-Phase Execution Across the 5 Kaizen Cycles
 
 ### 2.1 Kaizen Cycle 1: Database Persistence & Relational Integrity (Stages 1–4)
 *Theme: Establishing foundational schema boundaries, transactional integrity, and storage-tier duplicate prevention.*
@@ -210,16 +222,15 @@ flowchart TD
 
 | TQM Artefact | Location | PDCA Quadrant | Verified Scope |
 | :--- | :--- | :---: | :--- |
-| **Stakeholder Traceability Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) | **Plan** | 11-column traceability across 19 rows (`SH-01`–`SH-06`, `M01`–`M08`). |
-| **SIPOC Process Map** | [`tqm/sipoc.md`](sipoc.md) | **Plan** | Scopes Authoring, Assessment & Learning Mode workflows and CTQs. |
+| **Stakeholder Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) / [`Stakeholder Excel`](BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx) | **Plan** | 11-column traceability across `SH-01`–`SH-12` (`25` rows, `M01`–`M13`) & `VoS-01`–`VoS-33`. |
+| **SIPOC Process Map** | [`tqm/sipoc.md`](sipoc.md) | **Plan** | Scopes Authoring, Classroom/Learning & SaaS/Real CBT workflows and CTQs. |
 | **FMEA Matrix** | [`tqm/fmea.md`](fmea.md) / [`FMEA Excel`](BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx) | **Plan / Act** | Maps all **18 failure modes (`FM-01`–`FM-18`)** across `M01`–`M13` (`5,830 → 56`); **99.04% RPN reduction**. |
 | **Pre-Release QA Pareto** | [`tqm/pareto.md`](pareto.md) | **Check / Act** | Internal QA stratification of **`DEF-001`–`DEF-026`** *(pre-release dev/QA only, not field telemetry)*. |
 | **Pre-Release 6M Fishbone** | [`tqm/fishbone.md`](fishbone.md) | **Check / Act** | Proactive + internal QA 6M root causes (`ishikawa_fishbone.png` at 300 DPI). |
 | **Empirical Defect Register** | [`docs/defect-log.md`](../docs/defect-log.md) | **Check** | Documents all **26 closed defects (`DEF-001`–`DEF-026`)** with 5-Whys RCA. |
 | **House of Quality (HOQ)** | [`tqm/hoq.md`](hoq.md) / [`HOQ Excel`](BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx) | **Plan / Check** | `10 × 10` QFD matrix + roof (`EC-01` **14.9%**, `EC-10` **13.7%**, `EC-07` **11.9%** priorities) & 300 DPI diagram. |
-| **Stakeholder Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) / [`Stakeholder Excel`](BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx) | **Plan** | 11-column traceability across `SH-01`–`SH-12` (`25` rows, `M01`–`M13`) & `VoS-01`–`VoS-33`. |
 | **QA & Verification Report** | [`docs/testing.md`](../docs/testing.md) | **Check** | **152 automated tests** (`16` modules, JUnit XML) + **36 manual tests** = **188 checks (100% pass)**. |
-| **User Manual** | [`docs/user-manual.md`](../docs/user-manual.md) | **Act / Standardize** | Complete instructor, student, Q06, diagnostics & admin operating manual (19 screenshots). |
+| **User Manual** | [`docs/user-manual.md`](../docs/user-manual.md) | **Act / Standardize** | Complete instructor, student, CBT, Q06, diagnostics & admin operating manual (19 screenshots). |
 
 ---
 
@@ -227,6 +238,6 @@ flowchart TD
 
 1. **Automated CI Quality Gates:** Execute all **152 automated tests** (`pytest tests/ -v`) on every commit/PR to block regressions before merge.
 2. **Adaptive Live Polling & WebSocket Telemetry:** Upgrade the implemented 4-second live session polling (`DEF-015`) to WebSockets or adaptive backoff for multi-hundred-student exam rooms.
-3. **v2 Powerup Expansion (`Focus Hint`, `Streak Saver`):** Introduce the 2 deferred Kaizen powerups planned in `plan-dual-mode-powerups.md` while maintaining `MAX_POWERUPS = 3` balance controls.
+3. **Additional Learning Powerup Expansion (`Focus Hint`, `Streak Saver`):** Introduce optional powerups deferred beyond `v3.1` while maintaining `MAX_POWERUPS = 3` balance controls and strict `HTTP 403` isolation from `class_test` & `cbt` modes.
 4. **Automated Session TTL Cleanup:** Schedule periodic expiration of idle sessions (`status='active'` older than 24h) to keep active teacher dashboards focused.
-5. **Automated WCAG Contrast & Axe Audits:** Periodically verify Deep Purple UI tokens against WCAG 2.1 AA across all templates (`css-audit-report.md` remediation).
+5. **Automated WCAG Contrast & Axe Audits:** Periodically verify Deep Purple UI tokens (`frontend/static/css/style.css`) against WCAG 2.1 AA across all `33` templates ([`docs/testing.md`](../docs/testing.md)).

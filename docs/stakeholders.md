@@ -5,8 +5,8 @@
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Project Baseline:** Baseline No. 9 — Online Quiz System  
 **Assigned Quality Goal:** Q06 — Reduce Duplicate Entries  
-**Document Version:** 2.0 (Comprehensive 11-Column Stakeholder-to-Module & TQM Matrix)  
-**Date:** 2026-12-02  
+**Document Version:** 3.1 (Comprehensive 11-Column Stakeholder-to-Module & TQM Matrix — `SH-01`–`SH-12`, `M01`–`M13`)  
+**Date:** 2026-12-16  
 
 ---
 
@@ -18,12 +18,12 @@ Following the quality pipeline executed across this project:
 $$\text{Identify Stakeholders} \longrightarrow \text{Capture Voices (VoS)} \longrightarrow \text{Derive SRS} \longrightarrow \text{Allocate Modules} \longrightarrow \text{Implement Controls} \longrightarrow \text{Verify (QA)} \longrightarrow \text{TQM Analysis}$$
 
 This document serves two synchronized purposes:
-1. Preserves the formal **Stakeholder IDs (`SH-01` through `SH-06`)** referenced across [Voice of the Stakeholder](voice-of-stakeholder.md), [Software Requirements Specification (SRS)](SRS.md), and [SIPOC Process Map](../tqm/sipoc.md).
-2. Establishes the **11-Column Master Stakeholder-to-Module & TQM Traceability Matrix** (Section 3), mapping every customer requirement (`VoC`) to business activities, numbered system modules (`M01`–`M08`), user roles, SRS IDs, SQLAlchemy database entities, 4-tier Poka-Yoke controls, and empirical TQM KPIs.
+1. Preserves the formal **Stakeholder IDs (`SH-01` through `SH-12`)** referenced across [Voice of the Stakeholder](voice-of-stakeholder.md), [Software Requirements Specification (SRS)](SRS.md), and [SIPOC Process Map](../tqm/sipoc.md).
+2. Establishes the **11-Column Master Stakeholder-to-Module & TQM Traceability Matrix** (Section 3 & Section 4.1), mapping every customer requirement (`VoC`) to business activities, numbered system modules (`M01`–`M13`), user roles, SRS IDs, SQLAlchemy database entities, 4-tier Poka-Yoke controls, and empirical TQM KPIs.
 
 ---
 
-## 2. Stakeholder Classification Summary (`SH-01` – `SH-06`)
+## 2. Core Stakeholder Classification (`SH-01` – `SH-06`) *(Extended by `SH-07`–`SH-12` in §4.1)*
 
 | Stakeholder ID | Stakeholder / Actor | Category | Primary System Scope | Q06 Relevance |
 | :--- | :--- | :--- | :--- | :--- |
@@ -56,13 +56,13 @@ This document serves two synchronized purposes:
 | **14** | Teacher / Instructor (`SH-01`) | Review consistent cumulative teaching metrics across dashboard and profile views scoped strictly to own quizzes. | Instructor impact aggregation, cross-view dashboard & profile synchronization | **M06 – Analytics, Leaderboards & Reports (MIS)** | Dashboard (`/dashboard`) & Profile (`/profile`) 2×2 stats (`Quizzes Authored`, `Active Sessions`, `Students Enrolled`, `Assessments Graded`) via `get_instructor_stats()` | Teacher | `FR-02`, `FR-14`, `FR-15` | `User`, `Quiz`, `Session`, `Participant`, `Submission` | Single Source of Truth service method (`SessionService.get_instructor_stats`) scoped by `creator_id` (`DEF-012`), blocking cross-instructor data visibility (`DEF-011`) | Cross-view stat discrepancy ($0$); cross-tenant data leaks ($0$) |
 | **15** | Institution / Exam Governance (`SH-04`) | Guarantee tamper-resistant grades, complete ISO timestamps, and zero orphaned assessment data across deletes. | Institutional data governance, chronological auditing, relational cascade hygiene | **M07 – Data Integrity, Security & Q06 Defense Architecture** | Non-nullable ISO 8601 UTC audit timestamps (`created_at`, `updated_at`, `started_at`, `joined_at`, `ended_at`, `submitted_at`), cascading deletes, ACID constraints | Institution / Governance | `NFR-01`, `NFR-02`, `FR-Q1` | `User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission` | `PRAGMA foreign_keys = ON` (SQLite) & PostgreSQL FK `ON DELETE CASCADE`; non-nullable audit timestamps; declarative `UniqueConstraint`s | Orphaned child records ($0$); timestamp audit completeness ($100\%$) |
 | **16** | Software Engineering Team (`SH-05`) | Maintain a decoupled 3-tier codebase with strict boundary validation, CSP compliance, and zero cache leaks. | 3-tier architecture governance, boundary validation, security & static asset hardening | **M07 – Data Integrity, Security & Q06 Defense Architecture** | API $\rightarrow$ Service $\rightarrow$ Repository layering, Pydantic v2 validators (`backend/models.py`), CSP Level 3 event-delegated JS (`app.js`), HTTP `Cache-Control` middleware | Engineering / Maintainer | `NFR-04`, `FR-Q2`, `FR-Q3`, `FR-Q4` | `User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission` | Zero SQL in services; zero HTTP/UI in repositories; pre-DB `422` Pydantic checks; zero inline JS/handlers (`DEF-009`); `no-store` HTML cache headers (`DEF-020`) | Cross-tier leakage incidents ($0$); CSP Level 3 console violations ($0$); Vital Few recurrence ($0\%$) |
-| **17** | Quality Manager / QA Lead (`SH-03`) | Govern TQM risk controls and defect reduction using empirical defect logs, HOQ/QFD, module FMEA, and pre-release QA analytics. | Quality governance, QFD prioritization, module-mapped FMEA, pre-release QA RCA & PDCA | **M08 – Quality Assurance, TQM Governance & Platform Operations** | AIAG/VDA FMEA (`tqm/fmea.md` + Excel), House of Quality (`tqm/hoq.md` + Excel), SIPOC (`tqm/sipoc.md`), Pre-Release QA Pareto (`tqm/pareto.md`), Pre-Release 6M Fishbone (`tqm/fishbone.md`), 5-Cycle PDCA (`tqm/pdca.md`), IEEE 829 Defect Log (`DEF-001`–`DEF-022`) | Quality Manager | `SRS §1.3`, `SRS §7`, `NFR-08` | `Defect_Log` (`docs/defect-log.md`), `TQM Artifacts` (`tqm/*.md`, `*.xlsx`) | Bidirectional traceability (`SH` $\rightarrow$ `VoS` $\rightarrow$ `HOQ` $\rightarrow$ `M01`–`M13` $\rightarrow$ `FMEA` $\rightarrow$ `Tests`); 5-Why root cause analysis; formal defect closure checks | Aggregate 18-mode FMEA RPN reduction ($99.04\%$: $5,830 \rightarrow 56$); Top-5 QA defect concentration ($77.3\%$ — `22/22` closed); open critical defects ($0$) |
+| **17** | Quality Manager / QA Lead (`SH-03`) | Govern TQM risk controls and defect reduction using empirical defect logs, HOQ/QFD, module FMEA, and pre-release QA analytics. | Quality governance, QFD prioritization, module-mapped FMEA, pre-release QA RCA & PDCA | **M08 – Quality Assurance, TQM Governance & Platform Operations** | AIAG/VDA FMEA (`tqm/fmea.md` + Excel), House of Quality (`tqm/hoq.md` + Excel), SIPOC (`tqm/sipoc.md`), Pre-Release QA Pareto (`tqm/pareto.md`), Pre-Release 6M Fishbone (`tqm/fishbone.md`), 5-Cycle PDCA (`tqm/pdca.md`), IEEE 829 Defect Log (`DEF-001`–`DEF-026`) | Quality Manager | `SRS §1.3`, `SRS §7`, `NFR-08` | `Defect_Log` (`docs/defect-log.md`), `TQM Artifacts` (`tqm/*.md`, `*.xlsx`) | Bidirectional traceability (`SH` $\rightarrow$ `VoS` $\rightarrow$ `HOQ` $\rightarrow$ `M01`–`M13` $\rightarrow$ `FMEA` $\rightarrow$ `Tests`); 5-Why root cause analysis; formal defect closure checks | Aggregate 18-mode FMEA RPN reduction ($99.04\%$: $5,830 \rightarrow 56$); Top-5 QA defect concentration ($80.8\%$ — `26/26` closed); open critical defects ($0$) |
 | **18** | Quality Manager / QA Lead (`SH-03`) | Confirm objectively through repeatable CI regression suites and manual QA checks that all Q06 features, 3 modes, SaaS RBAC, Multi-Answer Short Answer, Diagnostics, and Real CBT pass 100%. | Automated regression execution, JUnit XML reporting, manual browser QA sign-off | **M08 – Quality Assurance, TQM Governance & Platform Operations** | 16 pytest suites (152 tests), JUnit XML artifact (`test-results/automated-results.xml`), 36-scenario manual test plan (`docs/manual-test-plan.md`, `docs/testing.md`) | QA Lead / Release Engineer | `NFR-08`, `FR-Q1`–`FR-Q7`, `FR-16`, `FR-17` | `Automated_Test_Suite`, `Manual_Test_Plan` | Isolated per-test DB fixtures, documented Windows harness (`DEF-007`), PostgreSQL offline DDL checks, Playwright Edge + E2E verification | Automated pass rate ($100\%$ — $152/152$); manual QA pass rate ($100\%$ — $36/36$ = **188 checks**) |
 | **19** | System Administrator / Platform Ops (`SH-06`) | Run the platform reliably under concurrent classroom load with automated migrations, seed data, and health checks. | DB provisioning, concurrent write handling, versioned DDL upgrades, seeding & monitoring | **M08 – Quality Assurance, TQM Governance & Platform Operations** | SQLAlchemy PostgreSQL/SQLite engine (`backend/database.py`), 13 Alembic migrations (`f4a9c2e81b15`), demo seeding (`backend/seed.py --demo-v3`), `/health` & `/api/health` endpoints | System Administrator | `NFR-05`, `NFR-06`, `NFR-07`, `NFR-10` | `Alembic_Version`, All 16 ORM Tables | `check_same_thread=False` + WAL pragmas (`DEF-001`); automated `alembic upgrade head` migrations (`0` `COLLATE NOCASE`); static `no-cache` headers | Health endpoint latency ($<50\text{ ms}$); migration failure rate ($0\%$); DB write lock errors ($0$) |
 
 ---
 
-## 4. Final Module Allocation Architecture (`M01` – `M08`)
+## 4. Core Module Allocation Architecture (`M01` – `M08`) *(Extended by `M09`–`M13` in §4.1)*
 
 The 19 stakeholder requirements consolidate cleanly into **8 modular software & governance components**:
 
@@ -129,7 +129,7 @@ To prioritize quality requirements and communication channels across product eng
 
 ```mermaid
 quadrantChart
-    title Stakeholder Power vs. Interest Matrix
+    title Stakeholder Power vs. Interest Matrix (SH-01 to SH-12)
     x-axis Low Interest --> High Interest
     y-axis Low Power --> High Power
     quadrant-1 Manage Closely (Key Players)
@@ -137,22 +137,27 @@ quadrantChart
     quadrant-3 Monitor (Minimum Effort)
     quadrant-4 Keep Informed
     "SH-01: Teacher": [0.85, 0.75]
-    "SH-02: Student": [0.80, 0.40]
+    "SH-02: Student": [0.80, 0.45]
     "SH-03: Quality / QA": [0.95, 0.90]
     "SH-04: Institution": [0.40, 0.85]
-    "SH-05: Engineering": [0.90, 0.65]
-    "SH-06: Platform Ops": [0.60, 0.55]
+    "SH-05: Engineering": [0.75, 0.65]
+    "SH-06: Platform Ops": [0.55, 0.55]
+    "SH-07: Super Admin": [0.70, 0.88]
+    "SH-08: Org Admin": [0.88, 0.72]
+    "SH-09: Controller": [0.90, 0.86]
+    "SH-10: Proctor": [0.72, 0.68]
+    "SH-11: CBT Candidate": [0.86, 0.48]
+    "SH-12: Billing Ops": [0.42, 0.68]
 ```
 
 ### Engagement Strategy by Quadrant
 1. **Manage Closely (High Power, High Interest):**
    - **SH-03 (Quality Manager / QA Lead):** Release candidates must meet 100% automated/manual QA gates, zero critical defects, and empirical SQC/FMEA risk targets.
-   - **SH-01 (Teacher / Instructor):** Authoring, session hosting, profile security, and live analytics workflows remain frictionless and Q06-guarded.
+   - **SH-01 (Teacher / Instructor), SH-08 (Institution Admin), SH-09 (Exam Controller), SH-07 (Super Admin), SH-10 (Proctor) & SH-05 (Engineering):** Authoring, multi-tenant RBAC, KYB gating, CBT scheduling/proctoring, and live analytics workflows remain frictionless and Q06-guarded.
 2. **Keep Satisfied (High Power, Low/Moderate Interest):**
-   - **SH-04 (Institution / Exam Governance):** Enforce storage-level integrity, payload answer hiding, and ISO 8601 auditability.
+   - **SH-04 (Institution / Exam Governance) & SH-12 (Billing Ops):** Enforce storage-level integrity, payload answer hiding, ISO 8601 auditability, and idempotent INR subscription billing.
 3. **Keep Informed (Low/Moderate Power, High Interest):**
-   - **SH-02 (Student / Participant):** Ensure intuitive PIN join, dual-mode responsiveness, transparent scorecards, and fair grading.
-   - **SH-05 (Software Engineering Team):** Maintain 3-tier decoupling, Pydantic pre-add boundaries, and CSP compliance.
+   - **SH-02 (Student / Participant) & SH-11 (CBT Candidate):** Ensure intuitive PIN join / Admit Code check-in, dual-mode & 5-state NTA responsiveness, transparent scorecards, and fair normalized grading.
 4. **Monitor (Moderate Power, Moderate Interest):**
    - **SH-06 (System Administrator / Platform Ops):** Provide `/health` and `/api/health` readiness probes, Alembic migrations, and reproducible seed utilities.
 
@@ -160,7 +165,7 @@ quadrantChart
 
 ## 6. Downstream Traceability Links
 
-All rows and modules in Sections 2–4.1 are **Implemented & Verified in `QuizzUp v3.0`** (with the full formatted Excel workbook in `tqm/`):
+All rows and modules in Sections 2–4.1 are **Implemented & Verified in `QuizzUp v3.1`** (with the full formatted Excel workbook in `tqm/`):
 - **Interactive Stakeholder Excel Sheet:** [BBAT104 Stakeholder Analysis Workbook](../tqm/BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx)
 - **House of Quality (HOQ / QFD):** [tqm/hoq.md](../tqm/hoq.md) & [HOQ Workbook](../tqm/BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx)
 - **v3.0 Implementation Architecture:** [docs/roadmap-v3.md](roadmap-v3.md) (Phases 0–6 Completed)

@@ -1,4 +1,4 @@
-# Online Quiz Assessment System (**QuizzUp v3.0**) — Q06: Reduce Duplicate Entries
+# Online Quiz Assessment System (**QuizzUp v3.1**) — Q06: Reduce Duplicate Entries
 
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No. `AU-24-5271`)  
@@ -12,7 +12,7 @@
 
 Online educational assessment platforms are highly vulnerable to relational and operational duplicate entries: duplicate test submissions, repeated student enrollments in a single test room, conflicting quiz titles across departments, identical question prompts, duplicate bulk CSV candidate rosters, and replayed webhook upgrades.
 
-This project engineers a production-grade **Online Quiz & Proctored CBT Platform (`QuizzUp v3.0`)** governed by Total Quality Management (TQM) principles. Specifically addressing **Quality Goal Q06 (Reduce Duplicate Entries)**, the platform enforces a **four-tier defense architecture** guaranteeing zero duplicate entries across ephemeral Learning/Class Test rooms, multi-institutional SaaS tenants, and high-stakes proctored CBTs.
+This project engineers a production-grade **Online Quiz & Proctored CBT Platform (`QuizzUp v3.1`)** governed by Total Quality Management (TQM) principles. Specifically addressing **Quality Goal Q06 (Reduce Duplicate Entries)**, the platform enforces a **four-tier defense architecture** guaranteeing zero duplicate entries across ephemeral Learning/Class Test rooms, multi-institutional SaaS tenants, and high-stakes proctored CBTs.
 
 ### Assigned TQM Configuration
 
@@ -53,7 +53,7 @@ flowchart TD
 
 | Layer | Technology | Purpose |
 |-------|------------|---------|
-| **Web Framework** | **FastAPI** + **Uvicorn** | Asynchronous SSR web & REST backend (`v3.0.0`) |
+| **Web Framework** | **FastAPI** + **Uvicorn** | Asynchronous SSR web & REST backend (`v3.1.0`) |
 | **Frontend & SSR** | **Jinja2 (`33` templates)** + Vanilla JS/CSS | Zero-install responsive EdTech UI, NTA 5-state CBT runner, Diagnostic Matrix & strict CSP Level 3 (`0` inline handlers) |
 | **Persistence / ORM** | **SQLAlchemy 2.0** (`16` models) | Typed declarative ORM with SQLite WAL / PostgreSQL connection pooling |
 | **Database Migrations** | **Alembic** (`13` revisions) | Automated, cross-DB schema migrations (head: `f4a9c2e81b15`) |
@@ -179,7 +179,7 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   ├── defect-log.md                # Empirical Defect Register (DEF-001–DEF-026, 0 open)
 │   ├── scope.md                     # Review Scope & Q06 Boundaries (v3.1)
 │   └── decisions/                   # 4 Architecture Decision Records (ADR-001–ADR-004)
-├── screenshots/                     # 19 QuizzUp v3.1 UI captures (1280x800) + legacy-web/ baseline archive
+├── screenshots/                     # 19 QuizzUp v3.1 UI captures (01-18: 1280x800; 19: 1280x1811 full-page) + legacy-web/ archive
 │   ├── legacy-web/                  # Archived v2.0 Nov 27 baseline captures preserved for Kaizen comparison
 │   └── README.md                    # Visual evidence catalog & gallery mapping
 ├── scripts/
@@ -206,7 +206,7 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 
 ## 7. Application Screenshots & Visual Evidence (`19` Live `v3.1` Screens)
 
-All live workflows are captured at `1280×800` via Playwright in [`scripts/capture_screenshots.py`](scripts/capture_screenshots.py). Earlier pre-`v3.0` baseline screenshots remain archived under [`screenshots/legacy-web/`](screenshots/legacy-web/) for Kaizen comparison.
+All live workflows are captured at `1280px` desktop width (`1280×800` standard; `1280×1811` full-page diagnostic report) via Playwright in [`scripts/capture_screenshots.py`](scripts/capture_screenshots.py). Earlier pre-`v3.0` baseline screenshots remain archived under [`screenshots/legacy-web/`](screenshots/legacy-web/) for Kaizen comparison.
 
 ### 7.1 Dual-Portal Landing & Authentication
 | Landing Portal (`/`) | Instructor Authentication (`/auth/login`) |

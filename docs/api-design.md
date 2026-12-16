@@ -1,8 +1,8 @@
 # API Design Specification
 
 **Project:** Online Quiz System (**QuizzUp**) — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (Synchronized with Profile, Dual Assessment Modes, Game Engine & Health APIs)  
-**Date:** 2026-12-02  
+**Version:** 3.1 (Synchronized with Multi-Tenant SaaS, INR Billing, Real CBT, Multi-Alias Short Answer, Assessment Diagnostics & Health APIs)  
+**Date:** 2026-12-16  
 **Base URL:** `http://127.0.0.1:8000`  
 **Authentication:** Signed HTTP-Only Session Cookie (`quiz_session`) via `itsdangerous` / FastAPI dependency  
 
@@ -64,13 +64,13 @@
 ## 2. Quiz Endpoints (`/api/quizzes`)
 
 ### `POST /api/quizzes` — Create Quiz
-- **Purpose:** Create a new quiz entity in either `"assessment"` (default) or `"learning"` mode.
+- **Purpose:** Create a new quiz entity in `"class_test"` (default), `"learning"`, or `"cbt"` mode (legacy `"assessment"` inputs normalize automatically to `"class_test"`; `"cbt"` requires an entitled `allow_cbt_mode` plan, returning `402` otherwise).
 - **Payload:**
   ```json
   {
     "title": "TQM Fundamentals",
     "description": "Course Midterm",
-    "mode": "assessment",
+    "mode": "class_test",
     "creator_id": 1
   }
   ```
@@ -209,7 +209,7 @@
 - `POST /api/institutions/register` — Atomically create an `Institution` (with Q06 canonical name dedupe `409`), initial trial `Subscription`, and `institution_admin` membership.
 - `POST /api/institutions/join-by-code` — Submit a join request using the tenant's Join Code (pending admin approval).
 - `GET /api/institutions/invites/preview` & `POST /api/institutions/invites/accept` — Preview/accept tokenized staff invites without privilege escalation.
-- `GET /api/institutions/current`, `GET /api/institutions/current/members`, `POST /api/institutions/current/invites`, `PUT /api/institutions/current/members/{membership_id}`, `POST /api/institutions/current/join-code/rotate` — Tenant member management and invite token rotation.
+- `GET /api/institutions/current`, `GET /api/institutions/current/members`, `GET /api/institutions/current/pending-count`, `POST /api/institutions/current/invites`, `PUT /api/institutions/current/members/{membership_id}`, `DELETE /api/institutions/current/members/{membership_id}`, `POST /api/institutions/current/join-code/rotate` — Tenant member management, live pending badge count, member removal, and invite token rotation.
 - `GET /api/institutions/current/subscription` & `POST /api/institutions/current/subscription/upgrade` — Plan quota status and upgrade actions.
 
 ### 6.2 Platform Billing & Super Admin Control Plane (`/api/billing` & `/api/super-admin`)

@@ -1,6 +1,6 @@
 """
-Automated UI Screenshot Generator for Online Quiz Assessment System (QuizzUp v3.0).
-Uses Playwright with Microsoft Edge to capture 18 high-resolution screenshots (1280x800)
+Automated UI Screenshot Generator for Online Quiz Assessment System (QuizzUp v3.1).
+Uses Playwright with Microsoft Edge to capture 19 high-resolution screenshots (1280px desktop width)
 into screenshots/ against an isolated temporary SQLite database.
 """
 from __future__ import annotations

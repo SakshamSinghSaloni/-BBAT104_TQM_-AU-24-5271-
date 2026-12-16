@@ -2,7 +2,7 @@
 Generates the comprehensive Reviews 1–4 Presentation Deck for BBAT104 TQM:
   D:/AU/Notes/Semester 5/TQM/Project/BBAT104_TQM_Review_3_4_Presentation.pptx
 
-Incorporates all Review 1–2 Audit corrections (updated to QuizzUp v3.0) and all
+Incorporates all Review 1–2 Audit corrections (updated to QuizzUp v3.1) and all
 Review 3–4 Professor Notice deliverables (GitHub repo, Stakeholder Excel,
 Module- & Process-Mapped FMEA + RPN, House of Quality / QFD, SQC, PDCA, QA).
 """
@@ -74,7 +74,7 @@ def build_fmea_module_chart(out_png: Path = FMEA_CHART_PNG) -> Path:
     plt.rcParams["font.sans-serif"] = "DejaVu Sans"
     fig, ax = plt.subplots(figsize=(7.2, 4.7), dpi=300)
     ax.barh(y - h / 2, pre_rpns, height=h, color="#7c3aed", label="Baseline Pre-Control RPN (Total 5,830)")
-    ax.barh(y + h / 2, post_rpns, height=h, color="#10b981", label="Post-Control RPN v3.0 (Total 56)")
+    ax.barh(y + h / 2, post_rpns, height=h, color="#10b981", label="Post-Control RPN v3.1 (Total 56)")
 
     for i, (pre_v, post_v) in enumerate(zip(pre_rpns, post_rpns)):
         ax.text(pre_v + 18, y[i] - h / 2, str(pre_v), va="center", ha="left", fontsize=8, fontweight="bold", color="#4c1d95")
@@ -214,7 +214,7 @@ def add_header_chrome(slide, title: str, kicker: str, slide_num: int, total_slid
     add_rect(slide, 11.65, 0.24, 1.30, 0.38, C_ACCENT_P, rounded=True)
     add_textbox(
         slide, 11.65, 0.26, 1.30, 0.34,
-        "QuizzUp v3.0", font_size=10, bold=True, color=C_WHITE,
+        "QuizzUp v3.1", font_size=10, bold=True, color=C_WHITE,
         align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
     )
 
@@ -329,7 +329,7 @@ def build_deck() -> Path:
         "BBAT104 FUNDAMENTALS OF TQM  |  REVIEWS 1–4",
         font_size=11, bold=True, color=C_GOLD_TXT, valign=MSO_ANCHOR.MIDDLE,
     )
-    add_textbox(s1, 0.75, 1.38, 11.8, 0.90, "QuizzUp v3.0 — Online Quiz & Proctored CBT System", font_size=36, bold=True, color=C_WHITE)
+    add_textbox(s1, 0.75, 1.38, 11.8, 0.90, "QuizzUp v3.1 — Online Quiz & Proctored CBT System", font_size=36, bold=True, color=C_WHITE)
     add_textbox(
         s1, 0.75, 2.30, 11.4, 0.55,
         "Quality Goal Q06: Reduce Duplicate Entries   •   Multi-Tenant SaaS & High-Stakes CBT Platform",
@@ -342,7 +342,7 @@ def build_deck() -> Path:
         ("188 / 188", "QA Checks Passing (100%)\n152 Pytest + 36 Browser Checks", C_ACCENT_E),
         ("99.04% Drop", "Module-Mapped FMEA RPN\n5,830 Baseline → 56 Post-Control", C_ACCENT_C),
         ("10 × 10 HOQ", "QFD Top Priority: EC-01 (14.9%)\nDB Uniqueness & func.lower() Parity", C_GOLD_TXT),
-        ("16 ORM / 78+ Git", "13 Alembic PG/SQLite Revisions\n13 Modules (M01–M13) Verified", C_ACCENT_P),
+        ("16 ORM / 79+ Git", "13 Alembic PG/SQLite Revisions\n13 Modules (M01–M13) Verified", C_ACCENT_P),
     ]
     for i, (val, lbl, col) in enumerate(hero_cards):
         cx = 0.75 + i * 3.00
@@ -453,7 +453,7 @@ def build_deck() -> Path:
     # SLIDE 4: SYSTEM ARCHITECTURE & 16-TABLE ERD (AUDIT 1->N FIXED)
     # ------------------------------------------------------------------
     s4 = prs.slides.add_slide(blank_layout)
-    add_header_chrome(s4, "Unified Web Architecture & 16-Table Multi-Tenant / CBT Schema", "Architecture & Database Design (v3.0)", 4)
+    add_header_chrome(s4, "Unified Web Architecture & 16-Table Multi-Tenant / CBT Schema", "Architecture & Database Design (v3.1)", 4)
 
     # Left: 4-Layer Architecture
     add_textbox(s4, 0.45, 1.08, 5.4, 0.32, "4-Layer FastAPI + SSR Component Stack", font_size=13, bold=True, color=C_HEADER)
@@ -510,7 +510,7 @@ def build_deck() -> Path:
         add_textbox(s5, mx + 0.10, 1.10, 3.80, 0.26, mt, font_size=10.5, bold=True, color=C_WHITE, align=PP_ALIGN.CENTER)
         add_textbox(s5, mx + 0.12, 1.42, 3.78, 0.60, md, font_size=9.5, color=C_TEXT, valign=MSO_ANCHOR.MIDDLE)
 
-    add_framed_screenshot(s5, REPO_DIR / "screenshots" / "01-landing-page.png", 0.45, 2.24, 4.01, 2.86, "01: Unified QuizzUp v3.0 Portal (/)")
+    add_framed_screenshot(s5, REPO_DIR / "screenshots" / "01-landing-page.png", 0.45, 2.24, 4.01, 2.86, "01: Unified QuizzUp v3.1 Portal (/)")
     add_framed_screenshot(s5, REPO_DIR / "screenshots" / "09-poka-yoke-modal.png", 4.66, 2.24, 4.01, 2.86, "09: Tier 4 Poka-Yoke Confirmation Modal")
     add_framed_screenshot(s5, REPO_DIR / "screenshots" / "12-duplicate-rejection.png", 8.87, 2.24, 4.01, 2.86, "12: Tier 3 HTTP 409 Duplicate Intercept")
 
@@ -530,7 +530,7 @@ def build_deck() -> Path:
     # SLIDE 6: PRODUCT SHOWCASE PART 2 — SAAS & REAL CBT SCREENS
     # ------------------------------------------------------------------
     s6 = prs.slides.add_slide(blank_layout)
-    add_header_chrome(s6, "Multi-Tenant SaaS & Proctored Real CBT (v3.0 Live Screenshots)", "Product Walkthrough — Part 2", 6)
+    add_header_chrome(s6, "Multi-Tenant SaaS & Proctored Real CBT (v3.1 Live Screenshots)", "Product Walkthrough — Part 2", 6)
 
     caps = [
         (REPO_DIR / "screenshots" / "14-super-admin-console.png", 0.45, 1.08, "14: Super Admin KYB", "Two-key KYB approval gates Real CBT; overrides & audit log trail.", C_ACCENT_P),
@@ -561,12 +561,12 @@ def build_deck() -> Path:
     add_rect(s7, 0.45, 1.12, 12.433, 0.72, C_PALE_C, line_color=C_ACCENT_C, line_pt=1.5, rounded=True)
     add_textbox(
         s7, 0.65, 1.24, 12.0, 0.48,
-        "Repository URL:   https://github.com/SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271-     (Branch: main  |  78+ Empirical Commits)",
+        "Repository URL:   https://github.com/SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271-     (Branch: main  |  79+ Empirical Commits)",
         font_size=12.5, bold=True, color=C_HEADER, valign=MSO_ANCHOR.MIDDLE,
     )
 
     repo_kpis = [
-        ("78+ Commits", "Exceeds >=30 Commit Rubric\nIterative PDCA Traceability", C_ACCENT_E),
+        ("79+ Commits", "Exceeds >=30 Commit Rubric\nIterative PDCA Traceability", C_ACCENT_E),
         ("13 Migrations", "alembic upgrade head\nPG & SQLite Parity Verified", C_ACCENT_P),
         ("3 Excel Sheets", "Stakeholder, FMEA, HOQ\nWith Live Formulas & Charts", C_ACCENT_C),
         ("12 Docs + 4 ADRs", "SRS, Manual, API, Schema\n& 26 Closed Empirical Defects", C_ACCENT_A),
@@ -815,8 +815,8 @@ def build_deck() -> Path:
     add_bullets(
         s13, 0.98, 2.68, 5.30, 3.70,
         [
-            ("Review 1–2 Audit Fixes:", "Incorporated (QuizzUp v3.0, qualified Q06, 1→N ERD)."),
-            ("Working GitHub Repo:", "SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271- (78+ commits)."),
+            ("Review 1–2 Audit Fixes:", "Incorporated (QuizzUp v3.1, qualified Q06, 1→N ERD)."),
+            ("Working GitHub Repo:", "SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271- (79+ commits)."),
             ("Stakeholder Excel:", "tqm/BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx (25 rows)."),
             ("Module FMEA Excel:", "tqm/BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx (5,830→56)."),
             ("House of Quality:", "tqm/BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx & hoq_diagram.png."),

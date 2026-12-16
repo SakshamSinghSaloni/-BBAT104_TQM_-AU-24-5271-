@@ -26,7 +26,7 @@
 | Module | Core Operations | Entities |
 |--------|-----------------|----------|
 | Authentication & Profile (`M01`) | Register, Login (`login_count` tracking), Logout (anti-bfcache), Profile Name & Password Update | `User` |
-| Question & Quiz Management (`M02`) | Create, Read (tenant-scoped by `creator_id`), Update, Delete, Dual Mode (`assessment` / `learning`), MCQ/T-F/Short Answer (up to 10 `accepted_answers`), optional `topic` tags | `Quiz`, `Question` |
+| Question & Quiz Management (`M02`) | Create, Read (tenant-scoped by `institution_id` / `creator_id`), Update, Delete, 3 Modes (`class_test` / `learning` / `cbt`), MCQ/T-F/Short Answer (up to 10 `accepted_answers`), optional `topic` tags | `Quiz`, `Question` |
 | Live Sessions & Student Join (`M03`) | 6-char collision-free session creation, termination enforcement, ephemeral PIN join with sticky recovery | `Session`, `Participant` |
 | Evaluation & Gamified Runner (`M04`–`M05`) | Deterministic option shuffling, normalized multi-key auto-grading, interactive Learning Mode streaks, 3 core powerups (`50:50`, `Double Surge`, `Second Chance` with 3-Q cooldown) | `Question`, `Participant`, `Submission` |
 | Live Analytics & Diagnostic Reporting (`M06`) | Real-time 4s background-polling leaderboard, item-wise SQC accuracy, unified instructor KPIs, and Student/Topic/Question-Type Assessment Diagnostic Reports + CSV/PDF export | `Quiz`, `Session`, `Participant`, `Submission` |
@@ -62,7 +62,7 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 |-------------|------------|:------:|
 | AIAG/VDA Module FMEA & HOQ | **18 module-mapped failure modes** (`FM-01`–`FM-18`, `M01`–`M13`); **99.04% aggregate RPN reduction** (`5,830` $\rightarrow$ `56`) + **10×10 HOQ** + 3 Excel workbooks | ✅ Complete |
 | SIPOC Process Flowcharts | High-level and detailed SIPOC workflows covering Authoring, Assessment, and Learning Mode lifecycles | ✅ Complete |
-| Voice of Stakeholder & CTQ Flowdown | Systematic translation of **21 stakeholder voices** (`VoS-01`–`VoS-21`) across 11-column module traceability matrix | ✅ Complete |
+| Voice of Stakeholder & CTQ Flowdown | Systematic translation of **33 stakeholder voices** (`VoS-01`–`VoS-33`) across **12 stakeholder groups (`SH-01`–`SH-12`)** & 11-column module traceability matrix (`M01`–`M13`) | ✅ Complete |
 | Empirical Defect Register | IEEE 829 / ISO 9001 tracking across **26 closed defects** (`DEF-001`–`DEF-026`) with 5-Why root cause analysis | ✅ Complete |
 
 ### Review 4: SQC & Continuous Improvement (15 marks)
@@ -86,8 +86,8 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 
 | Deliverable | Description | Status |
 |-------------|------------|:------:|
-| Comprehensive README | System architecture, 12-screenshot visual gallery, quickstart, and test summary | ✅ Complete |
-| High-Resolution Screenshots | 12 standardized 1280×800 UI captures in `screenshots/` | ✅ Complete |
+| Comprehensive README | System architecture, **19-screenshot** visual gallery, quickstart, and test summary (`152` pytest + `36` manual) | ✅ Complete |
+| High-Resolution Screenshots | **19** standardized `1280px`-wide `v3.1` UI captures in `screenshots/` (`01`–`18` at `1280×800`, `19` full-page `1280×1811`) + `12` archived in `screenshots/legacy-web/` | ✅ Complete |
 | End-User Manual | Complete operating guide for instructors, students, Q06 safeguards, and admins (`docs/user-manual.md`) | ✅ Complete |
 | Commit History & Traceability | $\ge 60$ semantic conventional commits with full cross-document alignment | ✅ Complete |
 

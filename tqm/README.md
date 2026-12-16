@@ -1,4 +1,4 @@
-# TQM & SQC Engineering Artefacts (`QuizzUp v3.0`)
+# TQM & SQC Engineering Artefacts (`QuizzUp v3.1`)
 
 This directory houses the complete **Total Quality Management (TQM)** and **Statistical Quality Control (SQC)** toolkit for **Project BBAT104 (`QuizzUp` — Online Quiz & Proctored Assessment System)**, governed under Quality Goal **`Q06: Reduce Duplicate Entries`**, authored by **Saksham Singh Saloni (`AU-24-5271`)**.
 

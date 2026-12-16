@@ -1,4 +1,4 @@
-# Failure Mode and Effects Analysis (FMEA) — `QuizzUp v3.0`
+# Failure Mode and Effects Analysis (FMEA) — `QuizzUp v3.1`
 
 **Quality Goal:** `Q06` — Reduce Duplicate Entries (with Zero-Defect Proctored CBT & Multi-Tenant Isolation)  
 **Standard:** AIAG & VDA Process / Software FMEA (`RPN = Severity (S) × Occurrence (O) × Detection (D)`, each `1–10`)  
@@ -11,7 +11,7 @@
 
 Across **`FM-01`–`FM-18`**, every high-severity failure mode in **Authoring (`Lifecycle 1`)**, **Live Classroom & Learning Mode (`Lifecycle 2`)**, **Multi-Tenant SaaS & Real CBT (`Lifecycle 3`)**, and **Cross-Cutting Platform Security/Operations** has been mapped directly to its owning module (`M01`–`M13`) and mitigated via database invariants, Pydantic validation, Search-Before-Add HTTP `409` checks, and browser Poka-Yoke controls:
 
-| Metric | Pre-Control Baseline | Post-Control (`QuizzUp v3.0`) | Improvement |
+| Metric | Pre-Control Baseline | Post-Control (`QuizzUp v3.1`) | Improvement |
 | :--- | :---: | :---: | :---: |
 | **Evaluated Failure Modes (`M01`–`M13`)** | `18` | `18` | **100% Module Coverage** |
 | **Total Cumulative RPN** | **5,830** | **56** | **-99.04% Reduction** |

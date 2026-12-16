@@ -1,4 +1,4 @@
-# House of Quality (HOQ / QFD) — QuizzUp `v3.0`
+# House of Quality (HOQ / QFD) — QuizzUp `v3.1`
 
 **Project:** `QuizzUp` Online Quiz & Proctored Assessment System (`BBAT104`)  
 **Quality Goal:** `Q06` — Reduce Duplicate Entries (with Zero-Defect SaaS & CBT Execution)  
@@ -18,9 +18,9 @@
 Derived from the 33 requirements in [`docs/voice-of-stakeholder.md`](../docs/voice-of-stakeholder.md) (`VoS-01`–`VoS-33`) and consolidated into 10 core Customer Requirements evaluated on a `1` (Poor) to `5` (Best-in-Class) benchmarking scale across three states:
 - **Uncontrolled Web Form:** Typical ad-hoc online form without database uniqueness, tenant scoping, or duplicate guards.
 - **Legacy `v1.0` (`QuizSystem`):** Single-machine PySide6 desktop app prior to the `v2.0` web pivot and `v3.0` SaaS/CBT release.
-- **`QuizzUp v3.0` (Delivered):** Multi-tenant FastAPI web application with 4-tier duplicate defense, Learning Mode, and Proctored Real CBT.
+- **`QuizzUp v3.1` (Delivered):** Multi-tenant FastAPI web application with 4-tier duplicate defense, Learning Mode, Proctored Real CBT, and Assessment Diagnostic Reports.
 
-| ID | Customer Requirement ("WHAT") | Imp. (1–5) | Uncontrolled Form | Legacy `v1.0` | `QuizzUp v3.0` |
+| ID | Customer Requirement ("WHAT") | Imp. (1–5) | Uncontrolled Form | Legacy `v1.0` | `QuizzUp v3.1` |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | `CR-01` | Zero duplicate quizzes & questions across tenants | **5** | 1 | 2 | **5** |
 | `CR-02` | Zero duplicate enrollments & exam submissions | **5** | 1 | 2 | **5** |
@@ -40,7 +40,7 @@ Derived from the 33 requirements in [`docs/voice-of-stakeholder.md`](../docs/voi
 
 Weighted using standard QFD matrix values (`●` Strong = `9`, `◎` Moderate = `3`, `▽` Weak = `1`), calculated as $\text{Absolute Weight}_j = \sum_{i=1}^{10} (\text{Importance}_i \times w_{i,j})$.
 
-| EC ID | Engineering Characteristic ("HOW") | Opt. Dir | Target Specification (Verified in `v3.0`) | Abs. Weight | Rel. % | Priority Rank |
+| EC ID | Engineering Characteristic ("HOW") | Opt. Dir | Target Specification (Verified in `v3.1`) | Abs. Weight | Rel. % | Priority Rank |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
 | **`EC-01`** | DB `UNIQUE` & `func.lower()` Constraints | ▲ | 0 duplicate rows; PostgreSQL/SQLite parity | **172** | **14.9%** | **#1** |
 | **`EC-10`** | Automated Regression & Alembic CI Gate | ▲ | `152/152` pytest + `13` PG `--sql` migrations | **159** | **13.7%** | **#2** |

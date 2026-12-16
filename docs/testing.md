@@ -1,11 +1,11 @@
 # Verification, Test Execution & Quality Assurance Report
 
-**Project:** **QuizzUp** (`v3.0`) — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
+**Project:** **QuizzUp** (`v3.1`) — Quality-Engineered Multi-Tier Anti-Duplicate Architecture  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** `v3.1` (Phases 0–6 SaaS + Real CBT + Multi-Alias Short Answer & Assessment Diagnostic Report)  
 **Milestone:** Release Verification — Automated (`152` Tests across `16` Modules) & Live Browser (`36` Checks)  
 **Test Framework:** `pytest` (v9.1.1) with Python 3.13.5 on Windows + Chromium/Edge Live Browser QA  
-**Execution Timestamp:** 2026-12-16T21:40:00+05:30  
+**Execution Timestamp:** 2026-12-16T22:10:52+05:30  
 **Results Artifact:** `test-results/automated-results.xml` (JUnit XML)
 
 ---
@@ -76,66 +76,68 @@ tests/test_diagnostics.py::test_diagnostic_aggregation_rubric_pareto_and_empty_e
 tests/test_diagnostics.py::test_classroom_diagnostics_api_ssr_exports_and_tenant_isolation PASSED [ 25%]
 tests/test_diagnostics.py::test_cbt_diagnostics_unattempted_negative_marking_rbac_and_exports PASSED [ 25%]
 tests/test_diagnostics.py::test_alembic_migration_thirteen_topic_and_pg_parity PASSED [ 26%]
-tests/test_entitlements_and_inr_pricing.py::test_money_formatter_indian_grouping_and_minor_units PASSED [ 24%]
-tests/test_entitlements_and_inr_pricing.py::test_public_billing_plans_and_ssr_billing_render_inr PASSED [ 25%]
-tests/test_entitlements_and_inr_pricing.py::test_non_cbt_tiers_hide_cbt_ui_and_block_cbt_proctor_endpoints PASSED [ 25%]
-tests/test_entitlements_and_inr_pricing.py::test_alembic_migration_11_inr_currency_upgrade_and_downgrade PASSED [ 26%]
-tests/test_entitlements_and_inr_pricing.py::test_solo_navbar_shows_account_type_without_stale_username PASSED [ 27%]
-tests/test_game_modes.py::test_quiz_creation_with_modes PASSED           [ 27%]
-tests/test_game_modes.py::test_cbt_mode_adhoc_pin_launch_requires_controller_scheduling PASSED [ 28%]
-tests/test_game_modes.py::test_teacher_form_creates_learning_quiz PASSED [ 29%]
-tests/test_game_modes.py::test_api_answer_submission_streak_rewards PASSED [ 30%]
-tests/test_game_modes.py::test_api_streak_reset_on_incorrect_answer PASSED [ 30%]
-tests/test_game_modes.py::test_api_powerup_forbidden_in_assessment_mode PASSED [ 31%]
-tests/test_game_modes.py::test_api_powerup_5050_elimination PASSED       [ 32%]
-tests/test_game_modes.py::test_api_powerup_double_surge_multiplier PASSED [ 32%]
-tests/test_game_modes.py::test_api_second_chance_cooldown_and_single_submission PASSED [ 33%]
-tests/test_game_modes.py::test_web_ajax_endpoints_integration PASSED     [ 34%]
-tests/test_game_service.py::test_deterministic_option_shuffling PASSED   [ 34%]
-tests/test_game_service.py::test_streak_increment_and_powerup_award PASSED [ 35%]
-tests/test_game_service.py::test_hard_cap_maximum_3_powerups PASSED      [ 36%]
-tests/test_game_service.py::test_wrong_answer_resets_streak_and_logs_missed PASSED [ 37%]
-tests/test_game_service.py::test_spaced_second_chance_cooldown PASSED    [ 37%]
-tests/test_game_service.py::test_second_chance_single_submission_update_q06 PASSED [ 38%]
-tests/test_game_service.py::test_fifty_fifty_powerup PASSED              [ 39%]
-tests/test_game_service.py::test_double_surge_powerup PASSED             [ 39%]
-tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries[class_test] PASSED [ 40%]
-tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries[assessment] PASSED [ 41%]
-tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries[cbt] PASSED [ 41%]
-tests/test_game_service.py::test_consecutive_streaks_award_distinct_powerups PASSED [ 42%]
-tests/test_grading.py::test_short_answer_case_insensitivity PASSED       [ 43%]
-tests/test_grading.py::test_short_answer_whitespace_trimming PASSED      [ 44%]
-tests/test_grading.py::test_short_answer_incorrect PASSED                [ 44%]
-tests/test_grading.py::test_true_false_evaluation PASSED                 [ 45%]
-tests/test_pages.py::test_public_pages_render PASSED                     [ 46%]
-tests/test_pages.py::test_html_and_static_cache_control_headers PASSED   [ 46%]
-tests/test_pages.py::test_protected_pages_redirect_unauthenticated PASSED [ 47%]
-tests/test_pages.py::test_dashboard_renders_for_authenticated_teacher PASSED [ 48%]
-tests/test_pages.py::test_quizzes_page_renders_for_authenticated_teacher PASSED [ 48%]
-tests/test_pages.py::test_student_web_flow PASSED                        [ 49%]
-tests/test_pages.py::test_join_form_duplicate_preserves_student_name_and_clears_id PASSED [ 50%]
-tests/test_pages.py::test_session_results_page_renders_live_sync_monitor PASSED [ 51%]
-tests/test_pages.py::test_session_code_copy_resets_via_canonical_code_and_css_class PASSED [ 51%]
-tests/test_pages.py::test_dashboard_and_quiz_library_surface_live_sessions_and_poka_yoke_guard PASSED [ 52%]
-tests/test_pages.py::test_learning_mode_take_page_renders_auto_advance_without_next_button PASSED [ 53%]
-tests/test_pages.py::test_take_page_and_submit_redirects_when_session_ended PASSED [ 53%]
-tests/test_pages.py::test_create_quiz_web_form PASSED                    [ 54%]
-tests/test_pages.py::test_add_question_web_form PASSED                   [ 55%]
-tests/test_pages.py::test_profile_page_renders_for_authenticated_teacher PASSED [ 55%]
-tests/test_pages.py::test_profile_update_display_name_web_form PASSED    [ 56%]
-tests/test_pages.py::test_profile_update_display_name_blank_rejected PASSED [ 57%]
-tests/test_pages.py::test_profile_change_password_web_form PASSED        [ 58%]
-tests/test_pages.py::test_profile_change_password_mismatch_rejected PASSED [ 58%]
-tests/test_pages.py::test_registration_greeting_and_empty_dashboard_isolation PASSED [ 59%]
-tests/test_pages.py::test_returning_instructor_login_greeting PASSED     [ 60%]
-tests/test_pages.py::test_multi_instructor_quiz_authorization_guard PASSED [ 60%]
-tests/test_pages.py::test_dashboard_and_profile_stats_consistency_for_new_instructor PASSED [ 61%]
-tests/test_pages.py::test_dashboard_and_profile_stats_consistency_with_activity PASSED [ 62%]
-tests/test_pages.py::test_quiz_creation_rejects_multi_space_and_casing_duplicates PASSED [ 62%]
-tests/test_pages.py::test_quiz_title_whitespace_canonicalization PASSED  [ 63%]
-tests/test_pages.py::test_question_creation_rejects_multi_space_and_casing_duplicates PASSED [ 64%]
+tests/test_entitlements_and_inr_pricing.py::test_money_formatter_indian_grouping_and_minor_units PASSED [ 26%]
+tests/test_entitlements_and_inr_pricing.py::test_public_billing_plans_and_ssr_billing_render_inr PASSED [ 27%]
+tests/test_entitlements_and_inr_pricing.py::test_non_cbt_tiers_hide_cbt_ui_and_block_cbt_proctor_endpoints PASSED [ 28%]
+tests/test_entitlements_and_inr_pricing.py::test_alembic_migration_11_inr_currency_upgrade_and_downgrade PASSED [ 28%]
+tests/test_entitlements_and_inr_pricing.py::test_solo_navbar_shows_account_type_without_stale_username PASSED [ 29%]
+tests/test_game_modes.py::test_quiz_creation_with_modes PASSED           [ 30%]
+tests/test_game_modes.py::test_cbt_mode_adhoc_pin_launch_requires_controller_scheduling PASSED [ 30%]
+tests/test_game_modes.py::test_teacher_form_creates_learning_quiz PASSED [ 31%]
+tests/test_game_modes.py::test_api_answer_submission_streak_rewards PASSED [ 32%]
+tests/test_game_modes.py::test_api_streak_reset_on_incorrect_answer PASSED [ 32%]
+tests/test_game_modes.py::test_api_powerup_forbidden_in_assessment_mode PASSED [ 33%]
+tests/test_game_modes.py::test_api_powerup_5050_elimination PASSED       [ 34%]
+tests/test_game_modes.py::test_api_powerup_double_surge_multiplier PASSED [ 34%]
+tests/test_game_modes.py::test_api_second_chance_cooldown_and_single_submission PASSED [ 35%]
+tests/test_game_modes.py::test_web_ajax_endpoints_integration PASSED     [ 36%]
+tests/test_game_service.py::test_deterministic_option_shuffling PASSED   [ 36%]
+tests/test_game_service.py::test_streak_increment_and_powerup_award PASSED [ 37%]
+tests/test_game_service.py::test_hard_cap_maximum_3_powerups PASSED      [ 38%]
+tests/test_game_service.py::test_wrong_answer_resets_streak_and_logs_missed PASSED [ 38%]
+tests/test_game_service.py::test_spaced_second_chance_cooldown PASSED    [ 39%]
+tests/test_game_service.py::test_second_chance_single_submission_update_q06 PASSED [ 40%]
+tests/test_game_service.py::test_fifty_fifty_powerup PASSED              [ 40%]
+tests/test_game_service.py::test_double_surge_powerup PASSED             [ 41%]
+tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries[class_test] PASSED [ 42%]
+tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries[assessment] PASSED [ 42%]
+tests/test_game_service.py::test_assessment_mode_strictly_forbids_powerups_and_retries[cbt] PASSED [ 43%]
+tests/test_game_service.py::test_consecutive_streaks_award_distinct_powerups PASSED [ 44%]
+tests/test_grading.py::test_short_answer_case_insensitivity PASSED       [ 44%]
+tests/test_grading.py::test_short_answer_whitespace_trimming PASSED      [ 45%]
+tests/test_grading.py::test_short_answer_incorrect PASSED                [ 46%]
+tests/test_grading.py::test_true_false_evaluation PASSED                 [ 46%]
+tests/test_grading.py::test_short_answer_multiple_accepted_aliases_and_whitespace PASSED [ 47%]
+tests/test_pages.py::test_public_pages_render PASSED                     [ 48%]
+tests/test_pages.py::test_html_and_static_cache_control_headers PASSED   [ 48%]
+tests/test_pages.py::test_protected_pages_redirect_unauthenticated PASSED [ 49%]
+tests/test_pages.py::test_dashboard_renders_for_authenticated_teacher PASSED [ 50%]
+tests/test_pages.py::test_quizzes_page_renders_for_authenticated_teacher PASSED [ 50%]
+tests/test_pages.py::test_student_web_flow PASSED                        [ 51%]
+tests/test_pages.py::test_join_form_duplicate_preserves_student_name_and_clears_id PASSED [ 51%]
+tests/test_pages.py::test_session_results_page_renders_live_sync_monitor PASSED [ 52%]
+tests/test_pages.py::test_session_code_copy_resets_via_canonical_code_and_css_class PASSED [ 53%]
+tests/test_pages.py::test_dashboard_and_quiz_library_surface_live_sessions_and_poka_yoke_guard PASSED [ 53%]
+tests/test_pages.py::test_learning_mode_take_page_renders_auto_advance_without_next_button PASSED [ 54%]
+tests/test_pages.py::test_take_page_and_submit_redirects_when_session_ended PASSED [ 55%]
+tests/test_pages.py::test_create_quiz_web_form PASSED                    [ 55%]
+tests/test_pages.py::test_add_question_web_form PASSED                   [ 56%]
+tests/test_pages.py::test_profile_page_renders_for_authenticated_teacher PASSED [ 57%]
+tests/test_pages.py::test_profile_update_display_name_web_form PASSED    [ 57%]
+tests/test_pages.py::test_profile_update_display_name_blank_rejected PASSED [ 58%]
+tests/test_pages.py::test_profile_change_password_web_form PASSED        [ 59%]
+tests/test_pages.py::test_profile_change_password_mismatch_rejected PASSED [ 59%]
+tests/test_pages.py::test_registration_greeting_and_empty_dashboard_isolation PASSED [ 60%]
+tests/test_pages.py::test_returning_instructor_login_greeting PASSED     [ 61%]
+tests/test_pages.py::test_multi_instructor_quiz_authorization_guard PASSED [ 61%]
+tests/test_pages.py::test_dashboard_and_profile_stats_consistency_for_new_instructor PASSED [ 62%]
+tests/test_pages.py::test_dashboard_and_profile_stats_consistency_with_activity PASSED [ 63%]
+tests/test_pages.py::test_quiz_creation_rejects_multi_space_and_casing_duplicates PASSED [ 63%]
+tests/test_pages.py::test_quiz_title_whitespace_canonicalization PASSED  [ 64%]
+tests/test_pages.py::test_question_creation_rejects_multi_space_and_casing_duplicates PASSED [ 65%]
 tests/test_pages.py::test_join_page_renders_roll_no_confirmation_modal_hooks PASSED [ 65%]
-tests/test_pages.py::test_quiz_library_renders_three_modes_and_gates_cbt_launch PASSED [ 65%]
+tests/test_pages.py::test_quiz_library_renders_three_modes_and_gates_cbt_launch PASSED [ 66%]
+tests/test_pages.py::test_short_answer_multiple_accepted_answers_ssr_authoring_and_grading PASSED [ 67%]
 tests/test_phase2_tenancy.py::test_register_institution_atomic_and_q06_canonical_dedupe PASSED [ 67%]
 tests/test_phase2_tenancy.py::test_scoped_quiz_titles_across_institutions_and_isolation PASSED [ 68%]
 tests/test_phase2_tenancy.py::test_invite_token_rotation_and_multi_org_single_user_switch PASSED [ 69%]
@@ -193,7 +195,8 @@ venv\Lib\site-packages\fastapi\testclient.py:1
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-================= 152 passed, 1 warning in 179.36s (0:02:59) ==================
+- generated xml file: D:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]\test-results\automated-results.xml -
+================= 152 passed, 1 warning in 150.33s (0:02:30) ==================
 ```
 
 ---
@@ -220,7 +223,7 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_update_profile_unauthenticated_rejected` | Unauthenticated callers cannot modify instructor profile display name. | 401 | **PASS** |
 | `test_change_password_short_password_rejected` | Tier 2 validator rejects new passwords shorter than 6 characters. | 422 | **PASS** |
 
-### 3.2 Live Session & Assessment Engine (`tests/test_sessions.py`)
+### 3.2 Live Session & Assessment Engine (`tests/test_sessions.py` — 12 Tests)
 *Validates session lifecycles, ephemeral participant isolation, anti-duplicate join constraints, auto-grading, and analytics.*
 
 | Test Function | Description | Result | Status |
@@ -234,6 +237,8 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_get_session_questions_omits_answers` | Assessment delivery excludes `correct_answer` field. | Key Omission Verified | **PASS** |
 | `test_submit_answers_and_auto_grading` | Auto-grades MCQ, True/False, and Short Answer accurately. | 100% Score Awarded | **PASS** |
 | `test_duplicate_submission_rejected` | **Tier 1 & 3:** Duplicate answer submission blocked. | HTTP 409 Conflict | **PASS** |
+| `test_submit_answers_to_ended_session_rejected` | Blocks late batch submissions after session closure (`DEF-016`). | HTTP 400 Bad Request | **PASS** |
+| `test_submit_answers_with_unanswered_questions_succeeds` | Permits partial submissions with skipped items (`DEF-017`). | Blank Items = 0 pts | **PASS** |
 | `test_session_results_analytics` | Computes average, min, max, and question-level accuracy. | Accurate Aggregation | **PASS** |
 
 ### 3.3 Server-Side Rendered (SSR) Web Pages (`tests/test_pages.py` — 30 Tests)
@@ -265,6 +270,8 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_quiz_creation_rejects_multi_space_and_casing_duplicates` | Blocks quiz titles differing only by multiple internal spaces or case (`DEF-013`). | HTTP 400 Alert | **PASS** |
 | `test_quiz_title_whitespace_canonicalization` | Multiple internal spaces collapse to single spaces upon persistence (`DEF-013`). | Canonical Title | **PASS** |
 | `test_question_creation_rejects_multi_space_and_casing_duplicates` | Blocks intra-quiz questions differing only by spacing or case (`DEF-013`). | HTTP 400 Alert | **PASS** |
+| `test_join_page_renders_roll_no_confirmation_modal_hooks` | Verifies `/join` renders `#confirmModal` Poka-Yoke Roll No. hooks (`FR-MODE-01`). | Modal Hooks Present | **PASS** |
+| `test_quiz_library_renders_three_modes_and_gates_cbt_launch` | Verifies 3-mode radio options (`learning`, `class_test`, `cbt`) and ad-hoc CBT block. | 3 Modes & Gate | **PASS** |
 | `test_session_code_copy_resets_via_canonical_code_and_css_class` | Verifies clicking `#sessionCodeBadge` flashes `Copied!` briefly via CSS class and restores canonical PIN (`DEF-023`). | 1 s Timed Flash | **PASS** |
 | `test_dashboard_and_quiz_library_surface_live_sessions_and_poka_yoke_guard` | Verifies `_quiz_session_actions.html` shows `View Live` + gated `+ New Session` modal when live session exists (`DEF-023`). | State-Aware Actions | **PASS** |
 | `test_learning_mode_take_page_renders_auto_advance_without_next_button` | Verifies Learning Mode auto-advances cleanly 1.5 s after answer feedback (`DEF-023`). | Auto-Advance Runner | **PASS** |
@@ -343,7 +350,7 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_api_second_chance_cooldown_and_single_submission` | 3-question cooldown gap & Q06 database integrity | Gap $<3$ rejected (400); Gap $\ge 3$ accepts retry, updates single submission row (0 duplicate rows). | **PASS** |
 | `test_web_ajax_endpoints_integration` | Student web bridge (`/session/{code}/...`) | Status and answer AJAX endpoints return HTTP 200. | **PASS** |
 
-### 3.9 Game Engine & Spaced Retrieval Service Logic (`tests/test_game_service.py`)
+### 3.9 Game Engine & Spaced Retrieval Service Logic (`tests/test_game_service.py` — 12 Test Items / 10 Functions)
 *Validates deterministic shuffling, powerup inventory limits, distinct drop progression, and mathematical models.*
 
 | Test Function | Target Scenario | Result / Assertion | Status |
@@ -360,7 +367,7 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_consecutive_streaks_award_distinct_powerups` | Distinct powerup drops across streaks (drawing without replacement) | Consecutive 3-streaks award distinct powerups (`50:50`, `Double Surge`, `Second Chance`). | **PASS** |
 
 ### 3.10 Multi-Tenant SaaS, Billing, CBT Roster, 5-State Runner, Proctor & Diagnostics (`v3.0–v3.1`)
-*Validates multi-tenant RBAC, India-first INR billing quotas, plan-gated CBT/Proctor entitlements, live workspace/CBT synchronization, CSV roster Q06 checks, server timer, proctoring, `/docs` scoped CSP, multi-alias grading, Assessment Diagnostic Reports, and PostgreSQL parity (`16` test modules, `152` tests total):*
+*Validates multi-tenant RBAC, India-first INR billing quotas, plan-gated CBT/Proctor entitlements, live workspace/CBT synchronization, CSV roster Q06 checks, server timer, proctoring, `/docs` scoped CSP, multi-alias grading, Assessment Diagnostic Reports, and PostgreSQL parity (`53` new tests added since the `99`-test `v2.0` baseline: `41` across `7` new modules + `12` in existing modules = `152/152` across `16` test modules):*
 
 | Suite / Module | Tests | Key Verified Behaviors | Status |
 | :--- | :---: | :--- | :---: |
@@ -383,17 +390,17 @@ All 36 structured manual test cases specified in `docs/manual-test-plan.md` were
 | :--- | :--- | :--- | :--- | :--- | :---: |
 | **TC-MAN-01** | Account Registration | New Instructor Account | `Prof. Jane Doe`, `jane.doe@example.edu`, `password123` | Redirected to `/dashboard`; user pill `👤 Prof. Jane Doe` shown. | **PASS** |
 | **TC-MAN-02** | Duplicate Prevention | Duplicate Instructor Email | `jane.doe@example.edu` | Blocked; red alert: `An account with email 'jane.doe@example.edu' already exists.` | **PASS** |
-| **TC-MAN-03** | Auth Lifecycle | Login, Protected Guard, Logout | `teacher@university.edu`, `password123` | Login grants signed cookie; visiting `/quizzes` after logout redirects to `/auth/login`. | **PASS** |
-| **TC-MAN-04** | Authoring | Quiz Creation & Sanitization | Title: `Computer Architecture Fundamentals` | Created quiz successfully; appears with `0 questions` in library. | **PASS** |
-| **TC-MAN-05** | Duplicate Prevention | Duplicate Quiz Title | Title: `computer architecture fundamentals` | Intercepted; danger banner: `A quiz with title '...' already exists.` | **PASS** |
-| **TC-MAN-06** | Question Authoring | MCQ, True/False, Short Answer | MCQ (Cache), T/F (L1 cache), Short Answer (Program Counter) | All 3 questions render with badges, correct points, and green answers. | **PASS** |
-| **TC-MAN-07** | Poka-Yoke | Destructive Confirmation Modal | Click `Delete` on Question 1 | Modal prompt intercepted submit; clicking `Cancel` preserved record. | **PASS** |
-| **TC-MAN-08** | Session Admin | Launch Live Session | Quiz `#2` | Generates 6-char code; redirects to live leaderboard monitor. | **PASS** |
-| **TC-MAN-09** | Student Entry | Student Join & Duplicate Block | `Alex Morgan`, `STU-1001` | First join succeeds; second join with same ID rejected with danger alert. | **PASS** |
-| **TC-MAN-10** | Integrity | Question Fetch Answer Hiding | Inspect browser network payload | Question prompts and options present; `correct_answer` completely omitted. | **PASS** |
-| **TC-MAN-11** | Evaluation | Quiz Submission & Auto-Grading | Submit correct responses | Auto-graded in $<100\text{ ms}$; scorecard renders `100.0%` with point badges. | **PASS** |
-| **TC-MAN-12** | Integrity | Duplicate Submission Block | Re-submit `/submit` payload | Intercepted; redirected with alert: `Participant has already submitted.` | **PASS** |
-| **TC-MAN-13** | Identity & Security | Profile Update & Password Lifecycle | Toggle accordion, update name via AJAX, change password | 2×2 stats grid renders cleanly; zero full-page reload on updates; live DOM sync for avatar & navbar; invalid inputs rejected with inline alerts. | **PASS** |
+| **TC-MAN-03** | Account & Identity | Profile Accordion, AJAX Display Name & Password Lifecycle | Toggle accordion, update name via AJAX, change password | 2×2 stats mirror Dashboard SSOT (`DEF-012`); zero full reload on updates; live avatar/navbar sync; mismatched passwords rejected. | **PASS** |
+| **TC-MAN-04** | Authoring | Quiz Creation with Mode Selector | Title: `Statistical Process Control Mastery` (`assessment`/`class_test`) | Created quiz successfully; appears with mode badge and `0 questions` in library. | **PASS** |
+| **TC-MAN-05** | Duplicate Prevention | Learning Mode & Canonical Duplicate Quiz Title | Title: `   statiStical   pRocess   coNtrol   masTery   ` | Intercepted (`DEF-013`); danger banner: `A quiz with title '...' already exists.` | **PASS** |
+| **TC-MAN-06** | Question Authoring | MCQ, True/False, Short Answer | MCQ, T/F, Short Answer (`X-bar`, `True`, `Binomial`) | All 3 questions render with badges, correct points, and green answers. | **PASS** |
+| **TC-MAN-07** | Poka-Yoke | Destructive Confirmation Modal | Click `Delete` on quiz / question | Modal prompt intercepted submit; `Cancel` preserved record; `Confirm` cascaded cleanly. | **PASS** |
+| **TC-MAN-08** | Session Admin | Launch Live Session | Quiz from library | Generates 6-char code; redirects to live leaderboard monitor (`/sessions/{id}/results`). | **PASS** |
+| **TC-MAN-09** | Student Entry & Lifecycle | Zero-Friction Join & Session Eviction (`DEF-016`) | `Marcus Vance`, `ME-2024-001` | Joins without account (`correct_answer` omitted); ending session immediately evicts `/take` & `/submit` to `/join?ended=...`. | **PASS** |
+| **TC-MAN-10** | Duplicate Prevention | Duplicate Enrollment & Sticky Form (`DEF-014`) | Re-enter `ME-2024-001` in active room | Second join rejected (`409` / alert); Name preserved while Roll No. clears & autofocuses. | **PASS** |
+| **TC-MAN-11** | Integrity | Deterministic Option Shuffling | Student A vs. Student B + refresh | Distinct option orders per participant; Student A's permutation remains identical across refreshes. | **PASS** |
+| **TC-MAN-12** | Evaluation & Poka-Yoke | Batch Submission, Optional Skips (`DEF-017`) & Submit Lock | Answer Q1, skip Q2–Q3, confirm submit | Submits without `required` blocks; double-submit button disables; blank items score `0 pts`; repeat `/submit` blocked (`409`). | **PASS** |
+| **TC-MAN-13** | Mode Governance | Strict Prohibition of Powerups in Summative Modes | `POST /session/{code}/powerup` in `class_test` | Powerup Dock hidden; forged powerup request strictly rejected with `HTTP 403 Forbidden`. | **PASS** |
 | **TC-MAN-14** | Gamification | Learning Mode Streaks & Powerups | 3 consecutive correct answers | Streak flame counter increments (🔥 1 $\rightarrow$ 2 $\rightarrow$ 3), celebratory chime plays, powerup unlock notice pops up, badge drops into dock. | **PASS** |
 | **TC-MAN-15** | Error Recovery | Spaced Second Chance 3-Q Cooldown | Miss Q0, advance to Q3, activate Second Chance | Second Chance unlocks only after 3 questions gap; modal renders Q0 with reshuffled options; correct answer updates existing score. | **PASS** |
 | **TC-MAN-16** | Audio Synthesizer | Web Audio Tone & Volume Controls | Toggle `Sound ON` / `Sound OFF` | Audio mute state persists in `localStorage`; synthesized chimes play on demand using native browser `AudioContext`. | **PASS** |
@@ -410,7 +417,7 @@ All 36 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **TC-MAN-27** | SaaS Onboarding | 3-Tab Switcher & Org Signup + Billing Quota | `QA Tech University`, `/institution/billing` | Tabs switch cleanly via JS; `/dashboard?registered=true` & `Free Trial` quota meters (`1/3`, `0/25`, `0/50`) render. | **PASS** |
 | **TC-MAN-28** | Poka-Yoke Join | `/join` Roll No. Confirmation Modal | `USR2QF`, `Riya QA`, `RN-101` | `#confirmModal` highlights `RN-101`; Cancel closes modal safely; Confirm enters `/session/USR2QF/take`. | **PASS** |
 | **TC-MAN-29** | Super Admin KYB | Two-Key CBT Eligibility Gate | `sa@quizzup.io` verifies & allocates `institutional_pro` | Audit Trail records KYB verification & plan grant; `CBT Eligible: YES` updates live. | **PASS** |
-| **TC-MAN-30** | CBT Roster & Lock | Schedule, Paper Lock (`HTTP 400`), CSV Upload | Upload `qa_roster.csv` -> Dry-Run -> Commit -> Try adding Q3 | Dry-run previews `2 valid row(s), 0 error(s)`; `ADM-...` Admit Codes issued; locked CBT paper blocks new questions. | **PASS** |
+| **TC-MAN-30** | CBT Roster & Lock | Schedule, Paper Lock (`HTTP 409` / Danger Alert), CSV Upload | Upload `qa_roster.csv` -> Dry-Run -> Commit -> Try adding Q3 | Dry-run previews `2 valid row(s), 0 error(s)`; `ADM-...` Admit Codes issued; locked CBT paper blocks new questions. | **PASS** |
 | **TC-MAN-31** | CBT 5-State Runner | Timer, Save & Next, Mark Review & Next, Page Reload | `YUCS9G` + `ADM-YUCS9G-E6066E` on `/cbt/.../take` | Live UTC timer (`00:29:59`->`00:29:32`) & Green/Purple+Check palette persist across `page.reload()`; `/submitted` conceals marks. | **PASS** |
 | **TC-MAN-32** | Live Proctoring | Telemetry Grid & Anomaly Logging | `/proctor/sessions/2` | Candidate monitor shows live `submitted`/`not_started` states and recorded `tab_blur` anomaly flag cleanly. | **PASS** |
 | **TC-MAN-33** | Official Publish & Exports | Controller Sign-Off & Gradebook CSV/PDF Downloads | `/controller/sessions/2` | Gradebook calculates `3 / 8` (`+4 - 1`); **Publish Official Results** unlocks release; CSV (`341` B) & PDF (`1232` B) return `200`. | **PASS** |
@@ -418,8 +425,8 @@ All 36 structured manual test cases specified in `docs/manual-test-plan.md` were
 | **TC-MAN-35** | Multi-Alias Authoring | Short Answer Accepted Synonyms & Topic Tag | Authoring UI + Learning/CBT grading | Primary + accepted aliases (`Fishbone Diagram`) both evaluate cleanly (`100%` match); `topic` tag persists & normalizes safely. | **PASS** |
 | **TC-MAN-36** | Diagnostic Report & Exports | Student/Topic Pareto Matrix, Cross-Filter & CSV/PDF | `/sessions/{id}/diagnostics`, `/controller/sessions/{id}/diagnostics` | `< 50%` / `50–74%` / `>= 75%` rubric pills, clickable Weak-Topic & Student filters, CSV download & block-paginated PDF (zero split blocks) verified. | **PASS** |
 
-> **Additional Automated Suites (`v3.0–v3.1`, 52 tests bringing total to 152/152 across 16 modules):**
-> `tests/test_diagnostics.py` (5), `tests/test_entitlements_and_inr_pricing.py` (5), `tests/test_phase2_tenancy.py` (8), `tests/test_phase3_billing_superadmin.py` (5), `tests/test_phase4_cbt_roster.py` (6), `tests/test_phase5_cbt_runner.py` (8), `tests/test_phase6_proctor_publish_hardening.py` (4), plus Migration `#5`, multi-alias `test_api`/`test_grading`, and walkthrough UX guards in `tests/test_database.py`, `tests/test_game_modes.py`, and `tests/test_pages.py`.
+> **Additional Automated Suites (`v3.0–v3.1`, 53 tests added over the 99-test `v2.0` baseline for 152/152 across 16 modules):**
+> `tests/test_diagnostics.py` (5), `tests/test_entitlements_and_inr_pricing.py` (5), `tests/test_phase2_tenancy.py` (8), `tests/test_phase3_billing_superadmin.py` (5), `tests/test_phase4_cbt_roster.py` (6), `tests/test_phase5_cbt_runner.py` (8), `tests/test_phase6_proctor_publish_hardening.py` (4) [= 41], plus `12` additions (`+6` in `test_pages.py`, `+2` in `test_game_service.py`, and `+1` each in `test_api.py`, `test_database.py`, `test_game_modes.py`, `test_grading.py`).
 
 ---
 

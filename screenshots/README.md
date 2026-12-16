@@ -1,6 +1,6 @@
 # Application Screenshots & Visual Evidence Catalog
 
-This directory contains high-resolution (`1280×800`) UI screenshots captured from live runs of **QuizzUp (`v3.1`)**. They serve as empirical visual evidence for **Quality Goal Q06 (Reduce Duplicate Entries)**, Review 1–4 evaluation rubrics, and the user manual.
+This directory contains high-resolution (`1280px` desktop width: `1280×800` viewport captures for `01`–`18` and `1280×1811` full-page capture for `19`) UI screenshots captured from live runs of **QuizzUp (`v3.1`)**. They serve as empirical visual evidence for **Quality Goal Q06 (Reduce Duplicate Entries)**, Review 1–4 evaluation rubrics, and the user manual.
 
 > [!NOTE]
 > **Kaizen Visual Archive (`legacy-web/`):** Earlier pre-theme `QuizSystem` screenshots captured on 2026-11-27 are preserved inside [`screenshots/legacy-web/`](legacy-web/) for Before/After PDCA comparison (showing contrast improvements, modal jargon removal, and sticky `/join` error recovery).
@@ -36,13 +36,13 @@ This directory contains high-resolution (`1280×800`) UI screenshots captured fr
 | 16 | `16-cbt-5state-runner.png` | 1280×800 | NTA 5-State CBT Console (`/cbt/{code}/take`) | Live UTC server countdown, `Synced with server` autosave indicator, and 5-state NTA question palette (`Answered`, `Answered & Marked`, `Not Answered`, `Not Visited`). |
 | 17 | `17-proctor-telemetry.png` | 1280×800 | Live Proctoring Console (`/proctor/sessions/{id}`) | Real-time candidate connection states (`ONLINE`, `SUBMITTED`, `NOT_STARTED`), anomaly flags (`copy_attempt`), and moderation actions. |
 | 18 | `18-cbt-published-scorecard.png` | 1280×800 | Official Published Scorecard (`/cbt/{code}/result`) | Unlocked official CBT scorecard released by Exam Controller showing net marks with negative-marking deductions (`-0.25x`). |
-| 19 | `19-diagnostic-report.png` | 1280×800 | Assessment Diagnostic Report (`/sessions/{id}/diagnostics`) | Multi-level Pareto diagnostics (`<50%`/`50–74%`/`>=75%`) across Question Types, Topic Tags (`General` fallback), clickable cross-filter Student Matrix & CSV/PDF exports. |
+| 19 | `19-diagnostic-report.png` | 1280×1811 | Assessment Diagnostic Report (`/sessions/{id}/diagnostics`) | Multi-level Pareto diagnostics (`<50%`/`50–74%`/`>=75%`) across Question Types, Topic Tags (`General` fallback), clickable cross-filter Student Matrix & CSV/PDF exports. |
 
 ---
 
 ## Automated Capture Script
 
-All 19 screenshots are programmatically captured at `1280×800` against an isolated temporary SQLite database without altering `backend/quiz_system.db`:
+All 19 screenshots are programmatically captured (`1280×800` viewport; `19-diagnostic-report.png` full-page at `1280×1811`) against an isolated temporary SQLite database without altering `backend/quiz_system.db`:
 
 ```powershell
 .\venv\Scripts\python.exe scripts/capture_screenshots.py

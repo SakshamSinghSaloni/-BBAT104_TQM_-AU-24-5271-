@@ -76,7 +76,7 @@ xychart-beta
    - *Poka-Yoke Resolution:* Dynamic field toggle in `app.js`, global `ValidationError` flash formatting, `" ".join(v.split())` whitespace canonicalization, and dialect-safe `func.lower()` unique indexes across SQLite & PostgreSQL.
 4. **Interface & Contract Mismatches (11.5% — 3 defects):**
    - *Incidents:* `DEF-003` (`QuizCreate` arg mismatch), `DEF-005` (`question_count` key drift), `DEF-008` (`list_by_quiz_id` repo alias).
-   - *Poka-Yoke Resolution:* Polymorphic service signatures, repository aliases, and full-stack SSR page integration tests (`tests/test_pages.py` — 29 tests).
+   - *Poka-Yoke Resolution:* Polymorphic service signatures, repository aliases, and full-stack SSR page integration tests (`tests/test_pages.py` — 30 tests).
 5. **HTTP Caching, CSP & Asset Pipeline Security (11.5% — 3 defects):**
    - *Incidents:* `DEF-009` (cached `app.js` breaking profile toggle / CSP leak), `DEF-020` (browser bfcache leaking logged-out state), `DEF-026` (global strict CSP blocking Swagger UI `/docs` and ReDoc `/redoc`).
    - *Poka-Yoke Resolution:* Strict CSP Level 3 JS consolidation (`app.js`), route-scoped `DOCS_CSP_HEADER` for `/docs` & `/redoc`, `no-cache` for `/static/`, and `no-store` for dynamic HTML routes.

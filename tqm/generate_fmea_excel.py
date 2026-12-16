@@ -326,7 +326,7 @@ def build_fmea_workbook(out_path: Path = OUTPUT_FILE) -> Path:
     apply_title_banner(
         ws_fmea,
         len(headers),
-        "BBAT104 TQM — Module- & Process-Mapped FMEA Matrix with Live RPN Calculations (QuizzUp v3.0)",
+        "BBAT104 TQM — Module- & Process-Mapped FMEA Matrix with Live RPN Calculations (QuizzUp v3.1)",
         "Candidate: Saksham Singh Saloni (AU-24-5271) | Standard: AIAG & VDA FMEA | Formula: RPN = S x O x D | Coverage: All 13 Modules (M01–M13)",
     )
     style_header_row(ws_fmea, 4, headers, widths)

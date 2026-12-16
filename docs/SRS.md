@@ -110,7 +110,7 @@ flowchart TD
 
 | ID | Requirement Specification | Source Voice | Priority | Target Release |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-01** | **Create Quiz:** Authenticated instructors create quizzes with a canonicalized title (multi-whitespace collapsed), optional description, assessment mode (`assessment` or `learning`), and owning `creator_id` (`DEF-011`). Duplicate titles are intercepted case-insensitively (`DEF-013`). | `VoS-01` (SH-01) | Must | Review 2 |
+| **FR-01** | **Create Quiz:** Authenticated instructors create quizzes with a canonicalized title (multi-whitespace collapsed), optional description, delivery mode (`class_test`, `learning`, or `cbt` — with legacy `"assessment"` normalized to `"class_test"`), owning `institution_id`, and `creator_id` (`DEF-011`). Duplicate titles within the same tenant are intercepted case-insensitively (`DEF-013`). | `VoS-01` (SH-01) | Must | Review 2+ |
 | **FR-02** | **List Quizzes (Tenant-Scoped):** Instructors view only their own quizzes with ID, title, description, mode badge, real-time question count, and creation timestamp (`DEF-011`). | `VoS-04` (SH-01) | Must | Review 2 |
 | **FR-03** | **Update Quiz:** Instructors update quiz title, description, and mode. Title modifications run canonical duplicate detection against other quizzes. | `VoS-01` (SH-01) | Must | Review 2 |
 | **FR-04** | **Delete Quiz:** Owners can delete a quiz after confirming an interactive Poka-Yoke modal (`403 Forbidden` for non-owners per `DEF-011`). Deletion cascades to all child questions, sessions, participants, and submissions. | `VoS-03` (SH-01), `VoS-11` (SH-04) | Must | Review 2 |
@@ -167,8 +167,8 @@ flowchart TD
 ## 5. External Interface Requirements
 
 ### 5.1 User Interfaces (**QuizzUp** Web Application)
-- **Instructor Portal:** Responsive Deep Purple/Cyan interface (`style.css?v=2.0.10`) for registration, login, isolated dashboard KPIs, quiz authoring with mode toggles, question editor, live auto-polling session analytics, and accordion-based profile management.
-- **Student Portal:** Mobile-first sticky PIN join screen (`/join`), mode-aware quiz workspace (`/session/{code}/take`), Poka-Yoke confirmation modal, Learning Mode powerup dock + Second Chance redemption modal, and itemized scorecard (`/session/{code}/results`).
+- **Instructor & Tenant Consoles:** Responsive Deep Purple/Cyan interface (`style.css?v=3.0.11`, `app.js?v=3.0.11`) for registration (`/auth/register`), login, isolated dashboard KPIs, quiz authoring with 3-mode toggles, question editor (with optional topic tag & multi-alias short-answer chips), live auto-polling session analytics & Diagnostic Reports, profile management, Org Members/Billing, CBT Controller, Live Proctor Console, and Super Admin governance.
+- **Student & Candidate Portals:** Mobile-first sticky PIN join screen (`/join`) with Roll No. Poka-Yoke confirmation modal, mode-aware quiz workspace (`/session/{code}/take`) for Class Test and Learning Mode (powerups + Second Chance modal), NTA 5-state Real CBT runner (`/cbt/checkin`, `/cbt/{code}/take`), and itemized/official scorecards.
 
 ### 5.2 Software Interfaces
 - **FastAPI Framework:** REST endpoints (`/api/auth`, `/api/quizzes`, `/api/questions`, `/api/sessions`, `/health`, `/api/health`) and SSR HTML routes (`frontend/routes/`).
@@ -181,12 +181,12 @@ flowchart TD
 
 | Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 1) | Key Columns & Modifiers |
 | :--- | :--- | :--- | :--- | :--- |
-| `users` | `id` (INTEGER PK) | None | `ix_users_email` (`email` UNIQUE) | `password_hash`, `name`, `role` (`'teacher'`), `login_count` (`INTEGER DEFAULT 0`), `created_at` |
-| `quizzes` | `id` (INTEGER PK) | `creator_id` $\rightarrow$ `users(id)` `ON DELETE SET NULL`, `institution_id` $\rightarrow$ `institutions(id)` | `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci` | `description`, `mode` (`learning`\|`class_test`\|`cbt`), `created_at`, `updated_at` |
+| `users` | `id` (INTEGER PK) | None | `ix_users_email` (`email` UNIQUE) | `password_hash`, `name`, `role` (`'teacher'`), `platform_role` (`'user'`\|`'super_admin'`), `login_count` (`INTEGER DEFAULT 0`), `created_at` |
+| `quizzes` | `id` (INTEGER PK) | `creator_id` $\rightarrow$ `users(id)` `ON DELETE SET NULL`, `institution_id` $\rightarrow$ `institutions(id)` `ON DELETE CASCADE` | `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci` | `description`, `mode` (`learning`\|`class_test`\|`cbt`, default `'class_test'`), `created_at`, `updated_at` |
 | `questions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `uq_quiz_question_text_ci` (`quiz_id`, `func.lower(question_text)`) | `question_type`, `topic`, `options_json`, `correct_answer`, `accepted_answers_json`, `points`, `order_index` |
-| `sessions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `ix_sessions_session_code` (`session_code` UNIQUE) | `status` (`'active'`/`'ended'`), `started_at`, `ended_at` |
-| `participants`| `id` (INTEGER PK) | `session_id` $\rightarrow$ `sessions(id)` `ON DELETE CASCADE` | `uq_session_participant` (`session_id`, `student_identifier` UNIQUE) | `student_name`, `joined_at`, `game_state_json` (`TEXT NULL`) |
-| `submissions` | `id` (INTEGER PK) | `participant_id` $\rightarrow$ `participants(id)` `ON DELETE CASCADE`<br>`question_id` $\rightarrow$ `questions(id)` `ON DELETE CASCADE` | `uq_participant_question` (`participant_id`, `question_id` UNIQUE) | `answer_text`, `is_correct`, `points_awarded`, `submitted_at` |
+| `sessions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `ix_sessions_session_code` (`session_code` UNIQUE) | `status` (`'active'`\|`'scheduled'`\|`'ended'`), `started_at`, `ended_at` |
+| `participants`| `id` (INTEGER PK) | `session_id` $\rightarrow$ `sessions(id)` `ON DELETE CASCADE`, `user_id` $\rightarrow$ `users(id)` `SET NULL` | `uq_session_participant` (`session_id`, `student_identifier` UNIQUE) | `student_name`, `joined_at`, `game_state_json`, `server_deadline_utc`, `last_heartbeat_at`, `attempt_status`, `time_extension_minutes` |
+| `submissions` | `id` (INTEGER PK) | `participant_id` $\rightarrow$ `participants(id)` `ON DELETE CASCADE`<br>`question_id` $\rightarrow$ `questions(id)` `ON DELETE CASCADE` | `uq_participant_question` (`participant_id`, `question_id` UNIQUE) | `answer_text`, `is_correct`, `points_awarded` (`FLOAT`, default `0.0`), `submitted_at` |
 
 ---
 

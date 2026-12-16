@@ -46,7 +46,7 @@ PNG_FILE = OUT_DIR / "hoq_diagram.png"
 
 # Customer Requirements ("WHATs") derived from VoS-01..VoS-33
 WHATS = [
-    # (ID, Requirement, Importance 1-5, Legacy v1.0, Uncontrolled Form, QuizzUp v3.0)
+    # (ID, Requirement, Importance 1-5, Legacy v1.0, Uncontrolled Form, QuizzUp v3.1)
     ("CR-01", "Zero duplicate quizzes & questions across tenants", 5, 2, 1, 5),
     ("CR-02", "Zero duplicate enrollments & exam submissions", 5, 2, 1, 5),
     ("CR-03", "Mistake-proof confirmations & sticky error recovery", 4, 2, 1, 5),
@@ -122,7 +122,7 @@ def build_hoq_workbook(out_path: Path = XLSX_FILE) -> Path:
     apply_title_banner(
         ws,
         total_cols,
-        "BBAT104 TQM — House of Quality (QFD) Matrix for QuizzUp v3.0 (Q06: Reduce Duplicate Entries)",
+        "BBAT104 TQM — House of Quality (QFD) Matrix for QuizzUp v3.1 (Q06: Reduce Duplicate Entries)",
         "Maps Customer Requirements (WHATs) against Engineering Characteristics (HOWs) with Roof Correlations, Benchmarking & Live SUMPRODUCT Priorities",
     )
 
@@ -146,7 +146,7 @@ def build_hoq_workbook(out_path: Path = XLSX_FILE) -> Path:
     headers = (
         ["Req ID", "Customer Requirement (WHATs)", "Weight\n(1–5)"]
         + [f"{ec_id}\n{ec_name}" for ec_id, ec_name, _, _ in HOWS]
-        + ["Uncontrolled\nForm", "Legacy\nv1.0", "QuizzUp\nv3.0"]
+        + ["Uncontrolled\nForm", "Legacy\nv1.0", "QuizzUp\nv3.1"]
     )
     widths = [9, 36, 9] + [13] * n_hows + [12, 10, 10]
     style_header_row(ws, 5, headers, widths, fill_hex=COLOR_SUBHEADER)
@@ -448,7 +448,7 @@ def generate_hoq_diagram(out_path: Path = PNG_FILE) -> Path:
     hdr_bench = patches.Rectangle((bx0, y_top), bw, ceil_h, facecolor="#3b0764", edgecolor="#ffffff", linewidth=1.0)
     ax.add_patch(hdr_bench)
     ax.text(bx0 + bw / 2, y_top + ceil_h * 0.62, "Competitive Assessment (1–5)", ha="center", va="center", fontsize=10.0, fontweight="bold", color="#ffffff")
-    ax.text(bx0 + bw / 2, y_top + ceil_h * 0.34, "● QuizzUp v3.0   ■ Legacy v1.0   ▲ Uncontrolled", ha="center", va="center", fontsize=7.5, color="#fde68a")
+    ax.text(bx0 + bw / 2, y_top + ceil_h * 0.34, "● QuizzUp v3.1   ■ Legacy v1.0   ▲ Uncontrolled", ha="center", va="center", fontsize=7.5, color="#fde68a")
 
     y_pts, q_pts, l_pts, u_pts = [], [], [], []
     for i, (_id, _txt, _imp, v1_s, unc_s, v3_s) in enumerate(WHATS):
@@ -489,7 +489,7 @@ def generate_hoq_diagram(out_path: Path = PNG_FILE) -> Path:
     # Legend Box at bottom
     ax.text(
         -6.5, -2.55,
-        "Legend — Relationship: ● Strong (9), ◎ Moderate (3), ▽ Weak (1)  |  Roof Correlation: ++ Strong Synergy, + Synergy, - Trade-off  |  All 10 EC Targets Verified in QuizzUp v3.0",
+        "Legend — Relationship: ● Strong (9), ◎ Moderate (3), ▽ Weak (1)  |  Roof Correlation: ++ Strong Synergy, + Synergy, - Trade-off  |  All 10 EC Targets Verified in QuizzUp v3.1",
         ha="left", va="center", fontsize=8.3, color="#334155",
         bbox=dict(boxstyle="round,pad=0.45", facecolor="#f8fafc", edgecolor="#cbd5e1"),
     )

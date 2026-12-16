@@ -3,8 +3,8 @@
 **Project:** Online Quiz System (**QuizzUp**)  
 **Baseline Release:** `v2.0` (Commit `684a0ec` — 99 automated tests, 26 manual checks, 4 Alembic migrations, 6 ORM entities)  
 **Quality Goal:** **Q06 — Reduce Duplicate Entries**  
-**Roadmap Status:** **Phases 0–6 Completed & Verified (`v3.0` Release Candidate)**  
-**Date:** 2026-12-03
+**Roadmap Status:** **Phases 0–6 & `v3.1` Enhancements Completed & Verified (`QuizzUp v3.1` Release)**  
+**Date:** 2026-12-16  
 
 ---
 
@@ -122,3 +122,6 @@ flowchart LR
   - **Cross-DB PostgreSQL Parity Fix:** Replace SQLite-specific `collation="NOCASE"` in [`backend/db_models.py`](../backend/db_models.py) with dialect-safe functional case-insensitive uniqueness (`func.lower()` / `CITEXT`) verified on both SQLite and PostgreSQL.
   - Auth/autosave rate limiting, strict production `SECRET_KEY` check, HTTP `Content-Security-Policy` headers, and updated TQM `v3.0` FMEA/Defect/QA verification suite.
 - **Exit Criteria:** Full end-to-end CBT dress-rehearsal passing across SQLite & PostgreSQL, zero open critical defects, 100% QA suite passing.
+
+### Post-Phase 6 (`v3.1`) Commercial Entitlements, Multi-Alias & Diagnostics Release
+- **Alembic Migrations `#11`–`#13`:** Added `subscription_plans.currency` (`INR` `₹0`–`₹19,999`) + full-stack `allow_cbt_mode`/`allow_proctoring` entitlement gating (`HTTP 402`), `questions.accepted_answers_json` (up to `10` normalized `short_answer` aliases), and `questions.topic` (`<= 100` chars, `"General"` fallback) powering Student/Topic/Question-Type **Assessment Diagnostic Reports** + CSV/atomic-PDF exports (`152` pytest + `36` manual = `188/188` verified checks).

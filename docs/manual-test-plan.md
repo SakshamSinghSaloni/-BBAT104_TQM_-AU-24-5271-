@@ -14,7 +14,7 @@
 ### 1.1 Objectives
 While our automated testing harness (**152 automated tests** across 16 Unit, Service, Repository, Game Engine, Entitlement/Billing, Multi-Tenant SaaS, Real CBT, Diagnostics, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for live browser verification of:
 1. **Interactive Client Experiences:** Real-time feedback banners, question-by-question stepper animations, and audio synthesizer cues.
-2. **Dual Assessment Mode Governance:** Structural divergence between **Assessment Mode** (strict, summative, randomized option order, zero retries) and **Learning Mode** (interactive, formative, streak rewards, powerups, and spaced recovery).
+2. **Three-Mode Governance:** Structural divergence between **Class / Unit Test Mode** (`class_test`, strict summative, randomized option order, zero retries/powerups), **Learning Mode** (`learning`, interactive, formative, streak rewards, powerups, and spaced recovery), and **Proctored Real CBT Mode** (`cbt`, KYB-gated, server UTC timer, NTA 5-state runner, live browser proctoring, and delayed official publish).
 3. **Spaced Retrieval Engine:** Cooldown constraints (3-question spacing gap), deterministic option reshuffling on retries, and in-place SQL updates preserving Q06 relational integrity.
 4. **Poka-Yoke Mistake-Proofing:** Client-side confirmation dialogs, double-submission locks, and destructive action intercepts.
 5. **Security & Accessibility:** Strict CSP Level 3 compliance (zero inline `onclick`/`eval`), responsive layouts, and cross-browser execution.
@@ -467,18 +467,18 @@ Any defect discovered during manual test execution must be classified according 
 
 | Suite # | Suite Title | Test Cases | Execution Status | Defect Count | Sign-off Date |
 | :---: | :--- | :---: | :---: | :---: | :---: |
-| **Suite 1** | Authentication & Account Lifecycle | TC-01 to TC-03 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 2** | Quiz Authoring & Q06 Defenses | TC-04 to TC-07 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 3** | Live Session Management | TC-08 to TC-10 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 4** | Assessment Mode (Proctored Flow) | TC-11 to TC-13 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 5** | Learning Mode Interactive Stepper | TC-14 to TC-16 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 6** | Powerup Inventory Mechanics | TC-17 to TC-19 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 7** | Spaced Retrieval Second Chance | TC-20 to TC-22 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 8** | Analytics & Leaderboards | TC-23 to TC-24 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 1** | Authentication & Account Lifecycle | TC-MAN-01 to TC-MAN-03 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 2** | Quiz Authoring & Q06 Defenses | TC-MAN-04 to TC-MAN-07 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 3** | Live Session Management | TC-MAN-08 to TC-MAN-10 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 4** | Assessment Mode (Proctored Flow) | TC-MAN-11 to TC-MAN-13 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 5** | Learning Mode Interactive Stepper | TC-MAN-14 to TC-MAN-16 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 6** | Powerup Inventory Mechanics | TC-MAN-17 to TC-MAN-19 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 7** | Spaced Retrieval Second Chance | TC-MAN-20 to TC-MAN-22 | **100% PASS** | 0 | 2026-11-29 |
+| **Suite 8** | Analytics & Leaderboards | TC-MAN-23 to TC-MAN-24 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 9** | Security & Responsiveness | TC-MAN-25 to TC-MAN-26 | **100% PASS** | 0 | 2026-11-29 |
-| **Suite 10** | Multi-Tenant SaaS, `/join` Modal & KYB | TC-27 to TC-29 | **100% PASS** | 0 | 2026-12-03 |
-| **Suite 11** | Real CBT Runner, Proctor & Official Publish | TC-30 to TC-34 | **100% PASS** | 0* | 2026-12-03 |
-| **Suite 12** | Multi-Answer Short Answer & Diagnostic Reports | TC-35 to TC-36 | **100% PASS** | 0 | 2026-12-16 |
+| **Suite 10** | Multi-Tenant SaaS, `/join` Modal & KYB | TC-MAN-27 to TC-MAN-29 | **100% PASS** | 0 | 2026-12-03 |
+| **Suite 11** | Real CBT Runner, Proctor & Official Publish | TC-MAN-30 to TC-MAN-34 | **100% PASS** | 0* | 2026-12-03 |
+| **Suite 12** | Multi-Answer Short Answer & Diagnostic Reports | TC-MAN-35 to TC-MAN-36 | **100% PASS** | 0 | 2026-12-16 |
 | **TOTAL** | **Full `v3.1` Platform Verification** | **36 Test Cases** | **100% PASS** | **0** | **VERIFIED (2026-12-16)** |
 
 > \*Two CSS visual polish gaps identified during live `v3.0` screenshot review (`.nav-links a.btn-primary` contrast and missing `.badge-danger` definition) were fixed in `frontend/static/css/style.css` and re-verified clean on hard reload.
