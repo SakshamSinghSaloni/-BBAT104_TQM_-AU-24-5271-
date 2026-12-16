@@ -31,6 +31,7 @@ from backend.models import (
     ProctorWarningRequest,
 )
 from backend.services.cbt_service import CBTService
+from backend.services.diagnostic_service import diagnostic_export_http_response
 from backend.services.quiz_service import QuizService
 from backend.services.quota_service import PlanQuotaService
 
@@ -220,6 +221,7 @@ def controller_cbt_session_detail(
     session, cfg, quiz = cbt_service._get_cbt_session_and_config(session_id, ctx)
     regs = cbt_service.cbt_repo.list_registrations_by_session(session.id)
     analytics = cbt_service.get_controller_analytics_and_gradebook(ctx, session.id)
+    diagnostics = cbt_service.get_controller_diagnostics(ctx, session.id)
     return templates.TemplateResponse(
         request=request,
         name="controller/session_detail.html",
@@ -232,6 +234,9 @@ def controller_cbt_session_detail(
             "quiz": quiz,
             "registrations": regs,
             "analytics": analytics,
+            "diagnostics": diagnostics,
+            "diagnostics_url": f"/controller/sessions/{session.id}/diagnostics",
+            "diagnostics_export_url": f"/controller/sessions/{session.id}/diagnostics/export",
             "csv_content": "",
             "preview_result": None,
         },
@@ -289,6 +294,7 @@ async def controller_import_roster_form(
 
     regs = cbt_service.cbt_repo.list_registrations_by_session(session.id)
     analytics = cbt_service.get_controller_analytics_and_gradebook(ctx, session.id)
+    diagnostics = cbt_service.get_controller_diagnostics(ctx, session.id)
     return templates.TemplateResponse(
         request=request,
         name="controller/session_detail.html",
@@ -301,6 +307,9 @@ async def controller_import_roster_form(
             "quiz": quiz,
             "registrations": regs,
             "analytics": analytics,
+            "diagnostics": diagnostics,
+            "diagnostics_url": f"/controller/sessions/{session.id}/diagnostics",
+            "diagnostics_export_url": f"/controller/sessions/{session.id}/diagnostics/export",
             "csv_content": effective_csv,
             "preview_result": preview_result,
             "flash_message": flash_msg,
@@ -351,6 +360,53 @@ def controller_export_gradesheet(
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/controller/sessions/{session_id}/diagnostics", response_class=HTMLResponse)
+def controller_cbt_diagnostics_page(
+    session_id: int,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """View Student, Topic, and Question-Type Assessment Diagnostic Report for a CBT exam."""
+    guard = _require_controller_ctx(ctx, request=request)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    diagnostics = CBTService(db).get_controller_diagnostics(ctx, session_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="sessions/diagnostics.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "diagnostics": diagnostics,
+            "back_url": f"/controller/sessions/{session_id}",
+            "back_label": "← Back to CBT Session Control",
+            "export_base_url": f"/controller/sessions/{session_id}/diagnostics/export",
+            "api_diagnostics_url": f"/api/controller/cbt/sessions/{session_id}/diagnostics",
+        },
+    )
+
+
+@router.get("/controller/sessions/{session_id}/diagnostics/export")
+def controller_cbt_diagnostics_export(
+    session_id: int,
+    fmt: str = "csv",
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Download Real CBT Assessment Diagnostic Report as CSV or PDF."""
+    guard = _require_controller_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    diagnostics = CBTService(db).get_controller_diagnostics(ctx, session_id)
+    return diagnostic_export_http_response(diagnostics, fmt)
 
 
 @router.get("/proctor", response_class=HTMLResponse)

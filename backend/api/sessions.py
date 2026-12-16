@@ -4,7 +4,7 @@ REST API endpoints for Quiz Sessions, Student Join, and Answer Submission.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ from backend.models import (
     StudentQuizResult,
     normalize_quiz_mode,
 )
+from backend.services.diagnostic_service import diagnostic_export_http_response
 from backend.services.game_service import GameService
 from backend.services.quiz_service import QuizService
 from backend.services.session_service import SessionService
@@ -117,6 +118,23 @@ def get_session_results(
     existing = service.get_session(session_id)
     _authorize_session_quiz(db, existing.quiz_id, ctx)
     return service.get_session_results(session_id)
+
+
+@router.get("/{session_id}/diagnostics", response_model=None)
+def get_session_diagnostics_api(
+    session_id: int,
+    fmt: Optional[str] = None,
+    db: Session = Depends(get_db),
+    ctx: TenantContext = Depends(require_roles("institution_admin", "instructor", "exam_controller")),
+):
+    """Retrieve Student, Topic, and Question-Type diagnostic breakdown (JSON, CSV, or PDF)."""
+    service = SessionService(db)
+    existing = service.get_session(session_id)
+    _authorize_session_quiz(db, existing.quiz_id, ctx)
+    report = service.get_session_diagnostics(session_id)
+    if fmt:
+        return diagnostic_export_http_response(report, fmt)
+    return report
 
 
 # =============================================================================

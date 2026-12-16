@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.db_models import Question
-from backend.services.grading_service import normalize_accepted_answers
+from backend.services.grading_service import normalize_accepted_answers, normalize_question_topic
 
 
 class QuestionRepository:
@@ -44,6 +44,7 @@ class QuestionRepository:
             "quiz_id": q.quiz_id,
             "question_text": q.question_text,
             "question_type": q.question_type,
+            "topic": normalize_question_topic(q.topic),
             "options": opts,
             "correct_answer": q.correct_answer,
             "accepted_answers": accepted,
@@ -62,6 +63,7 @@ class QuestionRepository:
         points: int = 1,
         order_index: int = 0,
         accepted_answers: Optional[List[str]] = None,
+        topic: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc).isoformat()
         options_json = json.dumps(options) if options is not None else None
@@ -76,6 +78,7 @@ class QuestionRepository:
             quiz_id=quiz_id,
             question_text=question_text.strip(),
             question_type=question_type,
+            topic=normalize_question_topic(topic),
             options_json=options_json,
             correct_answer=clean_primary,
             accepted_answers_json=accepted_json,
@@ -125,6 +128,7 @@ class QuestionRepository:
         points: Optional[int] = None,
         order_index: Optional[int] = None,
         accepted_answers: Optional[List[str]] = None,
+        topic: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         question = self.db.get(Question, question_id)
         if not question:
@@ -132,6 +136,8 @@ class QuestionRepository:
 
         if question_text is not None:
             question.question_text = question_text.strip()
+        if topic is not None:
+            question.topic = normalize_question_topic(topic)
         if options is not None:
             question.options_json = json.dumps(options)
         if correct_answer is not None:

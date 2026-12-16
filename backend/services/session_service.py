@@ -16,6 +16,7 @@ from backend.models import AnswerSubmission, StudentQuizResult, SubmissionDetail
 from backend.repositories.question_repo import QuestionRepository
 from backend.repositories.quiz_repo import QuizRepository
 from backend.repositories.session_repo import SessionRepository
+from backend.services.diagnostic_service import build_assessment_diagnostics
 from backend.services.grading_service import GradingService, clean_score_value
 
 
@@ -416,3 +417,39 @@ class SessionService:
             "leaderboard": participant_results,
             "question_stats": question_stats,
         }
+
+    def get_session_diagnostics(self, session_id: int) -> Dict[str, Any]:
+        """Compute Student, Topic, and Question-Type diagnostic breakdown for a session."""
+        session = self.get_session(session_id)
+        quiz = self.quiz_repo.get_by_id(session.quiz_id)
+        participants = self.session_repo.list_participants_by_session(session_id)
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        all_submissions = self.session_repo.list_submissions_by_session(session_id)
+
+        part_ids_with_subs = {s.participant_id for s in all_submissions}
+        subjects = [
+            {
+                "participant_id": p.id,
+                "display_name": p.student_name,
+                "identifier": p.student_identifier or "",
+                "attempt_status": (
+                    p.attempt_status
+                    if getattr(p, "attempt_status", None) and p.attempt_status != "active"
+                    else ("submitted" if p.id in part_ids_with_subs else "joined")
+                ),
+                "has_attempted": p.id in part_ids_with_subs,
+            }
+            for p in participants
+        ]
+
+        return build_assessment_diagnostics(
+            session_id=session.id,
+            session_code=session.session_code,
+            quiz_id=quiz["id"] if quiz else session.quiz_id,
+            quiz_title=quiz["title"] if quiz else "Unknown Quiz",
+            quiz_mode=normalize_quiz_mode(quiz.get("mode") if quiz else None),
+            questions=questions,
+            subjects=subjects,
+            submissions=all_submissions,
+            results_published=None,
+        )

@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% from "partials/_mode_badge.html" import mode_badge %}
+
+{% block title %}Assessment Diagnostic Report — {{ diagnostics.session_code }}{% endblock %}
+
+{% macro render_dimension_card(title, subtitle, rows, col_label, name_field, dim_axis, empty_msg) %}
+<div class="card">
+  <div class="card-title" style="margin-bottom: 0.25rem;">
+    <span>{{ title }}</span>
+  </div>
+  <p style="margin: 0 0 1rem 0; font-size: 0.84rem; color: var(--text-muted);">{{ subtitle }}</p>
+
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>{{ col_label }}</th>
+          <th style="width: 48px;">Qs</th>
+          <th>Struggling (&lt;50%)</th>
+          <th style="width: 72px;">Missed</th>
+          <th>Avg Accuracy</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in rows %}
+        <tr>
+          <td>
+            <strong>{{ item[name_field] }}</strong>
+          </td>
+          <td>{{ item.question_count }}</td>
+          <td>
+            {% if item.evaluated_students > 0 and item.struggling_students_count > 0 %}
+              <button
+                type="button"
+                class="badge badge-danger diag-dim-filter-btn"
+                data-dim-filter-axis="{{ dim_axis }}"
+                data-dim-filter-key="{{ item[name_field] }}"
+                data-dim-filter-label="{{ item.label }}"
+                title="Click to filter the Student Matrix below by this trouble area"
+              >
+                {{ item.struggling_students_count }} / {{ item.evaluated_students }} ({{ item.struggling_students_pct }}%) &#9662;
+              </button>
+            {% elif item.evaluated_students > 0 %}
+              <span class="badge badge-active">
+                0 / {{ item.evaluated_students }} (0.0%)
+              </span>
+            {% else %}
+              <span class="badge badge-secondary">0 / 0</span>
+            {% endif %}
+          </td>
+          <td>{{ item.missed_count }} / {{ item.total_responses }}</td>
+          <td>
+            <div class="diag-progress-wrap">
+              <div class="diag-progress-track">
+                <div class="diag-progress-fill diag-progress-fill--{{ item.band_key }}" style="width: {{ item.average_accuracy_pct }}%;"></div>
+              </div>
+              <span class="diag-progress-pct">{{ item.average_accuracy_pct }}%</span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p style="text-align: center; color: var(--text-muted); padding: 1.5rem;">{{ empty_msg }}</p>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set summary = diagnostics.summary %}
+<div id="diagnosticReportPage" data-session-id="{{ diagnostics.session_id }}" data-api-url="{{ api_diagnostics_url }}">
+  <div class="page-header" style="align-items: flex-start; justify-content: space-between; gap: 1.25rem; flex-wrap: wrap;">
+    <div>
+      <div style="margin-bottom: 0.45rem;">
+        <a href="{{ back_url }}" style="color: var(--primary); font-size: 0.88rem; text-decoration: none;">{{ back_label }}</a>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <h1 class="page-title" style="margin: 0;">Assessment Diagnostic Report</h1>
+        <span class="session-code-hero" style="font-size: 1rem; padding: 0.25rem 0.65rem;">{{ diagnostics.session_code }}</span>
+        {{ mode_badge(diagnostics.quiz_mode) }}
+      </div>
+      <p class="page-subtitle" style="margin-top: 0.45rem;">
+        Quiz: <strong>{{ diagnostics.quiz_title }}</strong> &bull;
+        Evaluated: <strong>{{ summary.evaluated_students }} / {{ summary.total_roster }}</strong> student(s) &bull;
+        {{ summary.total_questions }} question(s) ({{ summary.max_score }} pts)
+      </p>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <a href="{{ export_base_url }}?fmt=csv" class="btn btn-secondary">Export Diagnostic CSV</a>
+      <a href="{{ export_base_url }}?fmt=pdf" class="btn btn-primary">Export Diagnostic PDF</a>
+    </div>
+  </div>
+
+  <!-- Executive Diagnostic KPIs -->
+  <div class="grid-4" style="margin-bottom: 1.5rem;">
+    <div class="stat-card">
+      <div class="stat-label">Evaluated Students</div>
+      <div class="stat-value">{{ summary.evaluated_students }} <span style="font-size: 1rem; color: var(--text-muted);">/ {{ summary.total_roster }}</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Struggling Overall (&lt;50%)</div>
+      <div class="stat-value {% if summary.struggling_overall_count > 0 %}diag-text-danger{% else %}stat-value--success{% endif %}">
+        {{ summary.struggling_overall_count }}
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">With Trouble Areas</div>
+      <div class="stat-value {% if summary.students_with_troubles_count > 0 %}diag-text-warning{% else %}stat-value--success{% endif %}">
+        {{ summary.students_with_troubles_count }}
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Class Mastery Avg</div>
+      <div class="stat-value stat-value--primary">{{ summary.average_accuracy_pct }}%</div>
+    </div>
+  </div>
+
+  <!-- Pareto Trouble Alert Banner & Proficiency Rubric Legend -->
+  <div class="card diag-callout-banner">
+    <div class="diag-callout-top">
+      <div>
+        <strong>Pareto Priority Summary:</strong>
+        {% if summary.evaluated_students > 0 %}
+          {% if summary.weakest_topic %}
+            Weakest topic is <span class="badge badge-topic">{{ summary.weakest_topic.topic }}</span>
+            (<strong>{{ summary.weakest_topic.struggling_students_count }} / {{ summary.weakest_topic.evaluated_students }}</strong> struggled, {{ summary.weakest_topic.average_accuracy_pct }}% avg).
+          {% endif %}
+          {% if summary.weakest_question_type %}
+            &nbsp;Hardest format is <span class="badge badge-secondary">{{ summary.weakest_question_type.label }}</span>
+            (<strong>{{ summary.weakest_question_type.struggling_students_count }} / {{ summary.weakest_question_type.evaluated_students }}</strong> struggled, {{ summary.weakest_question_type.average_accuracy_pct }}% avg).
+          {% endif %}
+        {% else %}
+          No evaluated attempts yet. Students who complete the assessment will appear with their trouble breakdown below.
+        {% endif %}
+      </div>
+      <div class="diag-legend-pills">
+        <span class="badge diag-band-struggling">Struggling &lt; 50%</span>
+        <span class="badge diag-band-developing">Developing 50–74%</span>
+        <span class="badge diag-band-proficient">Proficient &ge; 75%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level 2: Question Type & Topic Breakdowns (Pareto Worst-First, click badge to filter below) -->
+  <div class="grid-2">
+    {{ render_dimension_card(
+      "📐 Trouble by Question Type",
+      "Shows how many students scored below 50% per problem type. Click any red count to filter the Student Matrix.",
+      diagnostics.question_type_diagnostics,
+      "Question Type",
+      "label",
+      "question_type",
+      "No questions found in this assessment."
+    ) }}
+
+    {{ render_dimension_card(
+      "🏷️ Trouble by Topic / Concept",
+      "Grouped by topic tag (defaults to General when untagged), sorted worst-first. Click any red count to filter below.",
+      diagnostics.topic_diagnostics,
+      "Topic / Concept",
+      "topic",
+      "topic",
+      "No topics found in this assessment."
+    ) }}
+  </div>
+
+  <!-- Level 1: Student-Level Diagnostic Matrix (Aligned Separate Columns) -->
+  <div class="card" id="studentDiagnosticSection">
+    <div class="diag-matrix-header">
+      <div>
+        <h2 class="card-title" style="margin-bottom: 0.2rem;">👩‍🎓 Student Trouble Matrix</h2>
+        <p style="margin: 0; font-size: 0.85rem; color: var(--text-muted);">
+          Individual breakdown separated cleanly into weak question types and weak topics (&lt; 50% mastery), struggling students first.
+        </p>
+      </div>
+
+      <div class="diag-filter-toolbar">
+        <div class="diag-filter-pills" role="group" aria-label="Filter students by diagnostic status">
+          <button type="button" class="btn btn-secondary btn-sm diag-filter-btn is-active" data-diag-filter="all">
+            All ({{ summary.total_roster }})
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm diag-filter-btn" data-diag-filter="struggling">
+            Struggling Overall ({{ summary.struggling_overall_count }})
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm diag-filter-btn" data-diag-filter="troubles">
+            Any Trouble Area ({{ summary.students_with_troubles_count }})
+          </button>
+        </div>
+        <input
+          type="search"
+          id="diagStudentSearch"
+          class="form-control diag-search-input"
+          placeholder="Search student or ID..."
+          aria-label="Filter student diagnostics by name or ID"
+        >
+      </div>
+    </div>
+
+    <div id="diagActiveDimBar" class="diag-active-dim-bar" style="display: none;">
+      <span id="diagActiveDimText"></span>
+      <button type="button" id="diagClearDimBtn" class="btn btn-secondary btn-sm">Clear Topic / Type Filter &times;</button>
+    </div>
+
+    {% if diagnostics.student_diagnostics %}
+    <div class="table-responsive">
+      <table class="table diag-matrix-table" id="studentDiagnosticTable">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th style="width: 95px;">Score</th>
+            <th style="width: 135px;">Mastery &amp; Band</th>
+            <th>Weak Question Types (&lt;50%)</th>
+            <th>Weak Topics (&lt;50%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for st in diagnostics.student_diagnostics %}
+          <tr
+            class="diag-student-row"
+            data-band="{{ st.band_key }}"
+            data-needs-attention="{{ '1' if st.needs_attention else '0' }}"
+            data-weak-qtypes='{{ st.weak_question_types | map(attribute="label") | list | tojson }}'
+            data-weak-topics='{{ st.weak_topics | map(attribute="topic") | list | tojson }}'
+            data-search-text="{{ (st.display_name ~ ' ' ~ st.identifier ~ ' ' ~ st.trouble_summary)|lower }}"
+          >
+            <td>
+              <strong>{{ st.display_name }}</strong>
+              {% if st.identifier %}
+                <div class="diag-id-sub"><code>{{ st.identifier }}</code></div>
+              {% endif %}
+            </td>
+            <td>
+              {% if st.has_attempted %}
+                <strong>{{ st.score }}</strong> / {{ st.max_score }}
+                {% if st.attempt_status not in ['submitted', 'expired_auto_submitted'] %}
+                  <div class="diag-id-sub">{{ st.attempt_status }}</div>
+                {% endif %}
+              {% else %}
+                <span class="diag-muted">&mdash;</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if st.has_attempted %}
+                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem;">
+                  <strong>{{ st.accuracy_pct }}%</strong>
+                  <span class="diag-id-sub">({{ st.correct_count }}/{{ st.total_questions }}{% if st.unattempted_count > 0 %}, {{ st.unattempted_count }} skip{% endif %})</span>
+                </div>
+                <span class="badge diag-band-{{ st.band_key }}">{{ st.band }}</span>
+              {% else %}
+                <span class="badge diag-band-not_attempted">Not Attempted</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if not st.has_attempted %}
+                <span class="diag-muted">Waiting for submission</span>
+              {% elif st.weak_question_types %}
+                <div class="diag-trouble-pills">
+                  {% for wt in st.weak_question_types %}
+                    <span class="diag-trouble-pill diag-trouble-pill--type">{{ wt.label }} ({{ wt.correct }}/{{ wt.total }})</span>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <span class="diag-muted">&mdash;</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if not st.has_attempted %}
+                <span class="diag-muted">&mdash;</span>
+              {% elif st.weak_topics %}
+                <div class="diag-trouble-pills">
+                  {% for wtop in st.weak_topics %}
+                    <span class="diag-trouble-pill diag-trouble-pill--topic">{{ wtop.topic }} ({{ wtop.correct }}/{{ wtop.total }})</span>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <span class="diag-text-success" style="font-size: 0.82rem; font-weight: 600;">All topics &ge; 50%</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p id="diagEmptyFilterMsg" style="display: none; text-align: center; color: var(--text-muted); padding: 1.25rem;">
+        No students match the selected diagnostic filter.
+      </p>
+    </div>
+    {% else %}
+      <p style="text-align: center; color: var(--text-muted); padding: 2rem;">
+        No participants or candidates are registered for this session yet.
+      </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

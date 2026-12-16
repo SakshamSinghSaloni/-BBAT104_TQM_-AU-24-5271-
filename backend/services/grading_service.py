@@ -14,11 +14,19 @@ from typing import List, Optional, Sequence, Tuple, Union
 
 CBT_EVALUATED_STATES = frozenset({"answered", "answered_marked_review"})
 MAX_SHORT_ANSWER_ALIASES = 10
+MAX_QUESTION_TOPIC_LENGTH = 100
+DEFAULT_QUESTION_TOPIC = "General"
 
 
 def normalize_answer_text(value: Optional[str]) -> str:
     """Collapse internal runs of whitespace and trim surrounding whitespace."""
     return " ".join(str(value or "").split())
+
+
+def normalize_question_topic(value: Optional[str]) -> Optional[str]:
+    """Normalize an optional question topic tag, returning None when blank."""
+    cleaned = normalize_answer_text(value)
+    return cleaned or None
 
 
 def normalize_accepted_answers(

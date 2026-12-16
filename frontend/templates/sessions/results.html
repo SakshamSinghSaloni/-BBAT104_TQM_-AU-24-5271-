@@ -26,14 +26,19 @@
       <span>Students join at <code style="font-size: 0.95rem; background: var(--bg-card); padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid var(--border-color); color: var(--primary); font-weight: 600;">/join</code></span>
     </p>
   </div>
-  {% if results.status == 'active' %}
-  <div style="margin-top: 0.5rem;">
+  <div style="margin-top: 0.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+    <a href="/sessions/{{ results.session_id }}/diagnostics" class="btn btn-primary">Diagnostic Report &rarr;</a>
+    {% if results.status == 'active' %}
     <form action="/sessions/{{ results.session_id }}/end" method="post" data-confirm="Are you sure you want to end this session now? Students will no longer be able to submit." data-confirm-title="End Session">
       <button type="submit" class="btn btn-danger" style="font-weight: 600; padding: 0.6rem 1.25rem;">End Live Session</button>
     </form>
+    {% endif %}
   </div>
-  {% endif %}
 </div>
+
+{% if diagnostics %}
+  {% include "partials/_diagnostic_summary_card.html" %}
+{% endif %}
 
 <!-- Aggregated Statistics Cards -->
 <div class="grid-4" style="margin-bottom: 2rem;">

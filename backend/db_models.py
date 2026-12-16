@@ -310,6 +310,7 @@ class Question(Base):
     )
     question_text: Mapped[str] = mapped_column(Text(), nullable=False)
     question_type: Mapped[str] = mapped_column(String(50), nullable=False, default="mcq")
+    topic: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     options_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     correct_answer: Mapped[str] = mapped_column(String(500), nullable=False)
     accepted_answers_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

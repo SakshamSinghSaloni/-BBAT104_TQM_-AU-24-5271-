@@ -1,0 +1,56 @@
+{% set ds = diagnostics.summary %}
+<div class="card diag-summary-card" id="diagnosticSummaryCard" data-session-id="{{ diagnostics.session_id }}">
+  <div class="diag-summary-header">
+    <div>
+      <h2 class="card-title" style="margin-bottom: 0.2rem; justify-content: flex-start; gap: 0.55rem;">
+        <span>🩺 Assessment Diagnostic Snapshot (Pareto)</span>
+      </h2>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);" id="diagCardWeakestBody">
+        {% if ds.evaluated_students > 0 %}
+          Weakest Topic:
+          <strong>{{ ds.weakest_topic.topic if ds.weakest_topic else 'N/A' }}</strong>
+          {% if ds.weakest_topic %}
+            ({{ ds.weakest_topic.struggling_students_count }}/{{ ds.weakest_topic.evaluated_students }} struggled, {{ ds.weakest_topic.average_accuracy_pct }}% acc)
+          {% endif %}
+          &bull;
+          Weakest Type:
+          <strong>{{ ds.weakest_question_type.label if ds.weakest_question_type else 'N/A' }}</strong>
+          {% if ds.weakest_question_type %}
+            ({{ ds.weakest_question_type.struggling_students_count }}/{{ ds.weakest_question_type.evaluated_students }} struggled, {{ ds.weakest_question_type.average_accuracy_pct }}% acc)
+          {% endif %}
+        {% else %}
+          Waiting for submitted attempts to compute Student, Topic, and Question-Type struggle areas (&lt; 50% threshold).
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="diag-summary-actions">
+      <a href="{{ diagnostics_url }}" class="btn btn-primary btn-sm">Full Diagnostic Report &rarr;</a>
+      <a href="{{ diagnostics_export_url }}?fmt=csv" class="btn btn-secondary btn-sm">Diagnostic CSV</a>
+      <a href="{{ diagnostics_export_url }}?fmt=pdf" class="btn btn-secondary btn-sm">Diagnostic PDF</a>
+    </div>
+  </div>
+
+  <div class="diag-mini-kpis">
+    <div class="diag-mini-kpi">
+      <span class="diag-mini-label">Evaluated</span>
+      <strong id="diagCardEvaluated">{{ ds.evaluated_students }} / {{ ds.total_roster }}</strong>
+    </div>
+    <div class="diag-mini-kpi">
+      <span class="diag-mini-label">Struggling (&lt;50%)</span>
+      <strong id="diagCardStruggling" class="{% if ds.struggling_overall_count > 0 %}diag-text-danger{% else %}diag-text-success{% endif %}">
+        {{ ds.struggling_overall_count }}
+      </strong>
+    </div>
+    <div class="diag-mini-kpi">
+      <span class="diag-mini-label">Trouble Areas (&lt;50%)</span>
+      <strong id="diagCardTroubles" class="{% if ds.students_with_troubles_count > 0 %}diag-text-warning{% else %}diag-text-success{% endif %}">
+        {{ ds.students_with_troubles_count }} student{% if ds.students_with_troubles_count != 1 %}s{% endif %}
+      </strong>
+    </div>
+    <div class="diag-mini-kpi">
+      <span class="diag-mini-label">Class Mastery Avg</span>
+      <strong id="diagCardAvgAcc">{{ ds.average_accuracy_pct }}%</strong>
+    </div>
+  </div>
+</div>

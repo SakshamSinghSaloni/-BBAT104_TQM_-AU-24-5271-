@@ -11,7 +11,12 @@ from sqlalchemy.orm import Session
 from backend.repositories.cbt_repo import CBTRepository
 from backend.repositories.question_repo import QuestionRepository
 from backend.repositories.quiz_repo import QuizRepository
-from backend.services.grading_service import MAX_SHORT_ANSWER_ALIASES, normalize_accepted_answers
+from backend.services.grading_service import (
+    MAX_QUESTION_TOPIC_LENGTH,
+    MAX_SHORT_ANSWER_ALIASES,
+    normalize_accepted_answers,
+    normalize_question_topic,
+)
 
 
 class QuestionService:
@@ -38,6 +43,7 @@ class QuestionService:
         points: int = 1,
         order_index: int = 0,
         accepted_answers: Optional[List[str]] = None,
+        topic: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Add a question to a quiz.
@@ -48,11 +54,16 @@ class QuestionService:
             q_model = question_text
             question_text = q_model.question_text
             question_type = q_model.question_type
+            topic = getattr(q_model, "topic", None)
             options = q_model.options
             correct_answer = q_model.correct_answer
             accepted_answers = getattr(q_model, "accepted_answers", None)
             points = getattr(q_model, "points", 1)
             order_index = getattr(q_model, "order_index", 0)
+
+        clean_topic = normalize_question_topic(topic)
+        if clean_topic and len(clean_topic) > MAX_QUESTION_TOPIC_LENGTH:
+            raise ValueError(f"Topic tag cannot exceed {MAX_QUESTION_TOPIC_LENGTH} characters.")
 
         # 1. Verify parent quiz exists and paper is not CBT-locked
         quiz = self.quiz_repo.get_by_id(quiz_id)
@@ -86,6 +97,7 @@ class QuestionService:
             points=points,
             order_index=order_index,
             accepted_answers=accepted_answers,
+            topic=clean_topic,
         )
 
     def get_question(self, question_id: int) -> Optional[Dict[str, Any]]:
@@ -106,12 +118,18 @@ class QuestionService:
         points: Optional[int] = None,
         order_index: Optional[int] = None,
         accepted_answers: Optional[List[str]] = None,
+        topic: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         existing = self.question_repo.get_by_id(question_id)
         if not existing:
             return None
 
         self._assert_quiz_paper_unlocked(existing["quiz_id"])
+
+        if topic is not None:
+            cleaned_topic = normalize_question_topic(topic)
+            if cleaned_topic and len(cleaned_topic) > MAX_QUESTION_TOPIC_LENGTH:
+                raise ValueError(f"Topic tag cannot exceed {MAX_QUESTION_TOPIC_LENGTH} characters.")
 
         # Duplicate Prevention on question update
         if question_text is not None and question_text.strip().lower() != existing["question_text"].strip().lower():
@@ -149,6 +167,7 @@ class QuestionService:
             points=points,
             order_index=order_index,
             accepted_answers=accepted_answers,
+            topic=topic,
         )
 
     def delete_question(self, question_id: int) -> bool:

@@ -32,6 +32,7 @@ from backend.models import (
     ProctorWarningRequest,
 )
 from backend.services.cbt_service import CBTService
+from backend.services.diagnostic_service import diagnostic_export_http_response
 
 router = APIRouter(tags=["Real CBT Controller & Roster"])
 
@@ -457,6 +458,20 @@ def get_controller_cbt_analytics_api(
 ):
     """Inspect CBT completion counts, gradebook, anomaly totals, and item difficulty stats."""
     return CBTService(db).get_controller_analytics_and_gradebook(ctx, session_id)
+
+
+@router.get("/api/controller/cbt/sessions/{session_id}/diagnostics", response_model=None)
+def get_controller_cbt_diagnostics_api(
+    session_id: int,
+    fmt: Optional[str] = None,
+    ctx: TenantContext = Depends(require_entitled_roles("cbt", "exam_controller", "institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Retrieve Student, Topic, and Question-Type CBT diagnostic breakdown (JSON, CSV, or PDF)."""
+    report = CBTService(db).get_controller_diagnostics(ctx, session_id)
+    if fmt:
+        return diagnostic_export_http_response(report, fmt)
+    return report
 
 
 @router.post("/api/controller/cbt/sessions/{session_id}/publish", response_model=Dict[str, Any])

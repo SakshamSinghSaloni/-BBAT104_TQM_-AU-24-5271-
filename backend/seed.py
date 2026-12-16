@@ -156,6 +156,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=learning_quiz.id,
                 question_text="Which TQM tool identifies the vital 20% of causes driving 80% of defects?",
                 question_type="mcq",
+                topic="Pareto & Root Cause",
                 options_json=json.dumps(["Pareto Chart", "Gantt Chart", "Scatter Matrix", "PERT Network"]),
                 correct_answer="Pareto Chart",
                 points=2,
@@ -166,6 +167,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=learning_quiz.id,
                 question_text="Poka-Yoke refers to mistake-proofing mechanisms that prevent human errors before persistence.",
                 question_type="true_false",
+                topic="Mistake-Proofing (Poka-Yoke)",
                 options_json=json.dumps(["True", "False"]),
                 correct_answer="True",
                 points=2,
@@ -176,6 +178,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=learning_quiz.id,
                 question_text="What does RPN stand for in Failure Mode and Effects Analysis?",
                 question_type="mcq",
+                topic="FMEA & Risk Analysis",
                 options_json=json.dumps([
                     "Risk Priority Number",
                     "Root Process Node",
@@ -191,6 +194,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=learning_quiz.id,
                 question_text="Which 4-step iterative cycle is known as the Deming continuous improvement loop?",
                 question_type="short_answer",
+                topic="PDCA & Continuous Improvement",
                 options_json=None,
                 correct_answer="PDCA",
                 accepted_answers_json=json.dumps(["PDCA", "Plan-Do-Check-Act", "Plan Do Check Act", "Deming Cycle"]),
@@ -202,13 +206,21 @@ def seed_v3_demo(db) -> None:
         db.add_all(lrn_questions)
         db.commit()
     else:
-        pdca_q = (
-            db.query(Question)
-            .filter(Question.quiz_id == learning_quiz.id, Question.correct_answer == "PDCA")
-            .first()
-        )
-        if pdca_q and not pdca_q.accepted_answers_json:
-            pdca_q.accepted_answers_json = json.dumps(["PDCA", "Plan-Do-Check-Act", "Plan Do Check Act", "Deming Cycle"])
+        lrn_topic_map = {
+            1: "Pareto & Root Cause",
+            2: "Mistake-Proofing (Poka-Yoke)",
+            3: "FMEA & Risk Analysis",
+            4: "PDCA & Continuous Improvement",
+        }
+        changed = False
+        for q in db.query(Question).filter(Question.quiz_id == learning_quiz.id).all():
+            if not q.topic and q.order_index in lrn_topic_map:
+                q.topic = lrn_topic_map[q.order_index]
+                changed = True
+            if q.correct_answer == "PDCA" and not q.accepted_answers_json:
+                q.accepted_answers_json = json.dumps(["PDCA", "Plan-Do-Check-Act", "Plan Do Check Act", "Deming Cycle"])
+                changed = True
+        if changed:
             db.commit()
 
     lrn_session = db.query(Session).filter(Session.session_code == "LRN101").first()
@@ -254,6 +266,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=cbt_quiz.id,
                 question_text="In AIAG/VDA FMEA, how is the Risk Priority Number (RPN) calculated?",
                 question_type="mcq",
+                topic="FMEA & Risk Analysis",
                 options_json=json.dumps([
                     "Severity x Occurrence x Detection",
                     "Severity + Occurrence + Detection",
@@ -269,6 +282,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=cbt_quiz.id,
                 question_text="Which Quality Goal Q06 defense checks for existing canonical titles before database insertion?",
                 question_type="mcq",
+                topic="Quality Goals (Q06)",
                 options_json=json.dumps([
                     "Search-Before-Add (HTTP 409)",
                     "Lazy Client Polling",
@@ -284,6 +298,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=cbt_quiz.id,
                 question_text="A House of Quality (HOQ) links stakeholder WHATs to engineering HOWs using a relationship matrix and correlation roof.",
                 question_type="true_false",
+                topic="House of Quality (HOQ)",
                 options_json=json.dumps(["True", "False"]),
                 correct_answer="True",
                 points=2,
@@ -294,6 +309,7 @@ def seed_v3_demo(db) -> None:
                 quiz_id=cbt_quiz.id,
                 question_text="Name the diagram that categorizes root causes across the 6Ms (Man, Machine, Method, Material, Measurement, Milieu).",
                 question_type="short_answer",
+                topic="Pareto & Root Cause",
                 options_json=None,
                 correct_answer="Ishikawa",
                 accepted_answers_json=json.dumps([
@@ -311,19 +327,27 @@ def seed_v3_demo(db) -> None:
         db.add_all(cbt_questions)
         db.commit()
     else:
-        ish_q = (
-            db.query(Question)
-            .filter(Question.quiz_id == cbt_quiz.id, Question.correct_answer == "Ishikawa")
-            .first()
-        )
-        if ish_q and not ish_q.accepted_answers_json:
-            ish_q.accepted_answers_json = json.dumps([
-                "Ishikawa",
-                "Fishbone",
-                "Fishbone Diagram",
-                "Ishikawa Diagram",
-                "Cause and Effect",
-            ])
+        cbt_topic_map = {
+            1: "FMEA & Risk Analysis",
+            2: "Quality Goals (Q06)",
+            3: "House of Quality (HOQ)",
+            4: "Pareto & Root Cause",
+        }
+        changed = False
+        for q in db.query(Question).filter(Question.quiz_id == cbt_quiz.id).all():
+            if not q.topic and q.order_index in cbt_topic_map:
+                q.topic = cbt_topic_map[q.order_index]
+                changed = True
+            if q.correct_answer == "Ishikawa" and not q.accepted_answers_json:
+                q.accepted_answers_json = json.dumps([
+                    "Ishikawa",
+                    "Fishbone",
+                    "Fishbone Diagram",
+                    "Ishikawa Diagram",
+                    "Cause and Effect",
+                ])
+                changed = True
+        if changed:
             db.commit()
 
     cbt_session = db.query(Session).filter(Session.session_code == "CBT101").first()
@@ -452,6 +476,7 @@ def seed(include_v3_demo: bool = False):
                 quiz_id=quiz.id,
                 question_text="What does TQM stand for?",
                 question_type="mcq",
+                topic="TQM Fundamentals",
                 options_json=json.dumps([
                     "Total Quality Management",
                     "Technical Quantity Measurement",
@@ -467,6 +492,7 @@ def seed(include_v3_demo: bool = False):
                 quiz_id=quiz.id,
                 question_text="Relational database unique constraints eliminate duplicate records at the storage level.",
                 question_type="true_false",
+                topic="Quality Goals (Q06)",
                 options_json=json.dumps(["True", "False"]),
                 correct_answer="True",
                 points=1,
@@ -477,6 +503,7 @@ def seed(include_v3_demo: bool = False):
                 quiz_id=quiz.id,
                 question_text="Which country originated the Kaizen continuous improvement philosophy?",
                 question_type="short_answer",
+                topic="PDCA & Continuous Improvement",
                 options_json=None,
                 correct_answer="Japan",
                 points=2,
@@ -499,9 +526,16 @@ def seed(include_v3_demo: bool = False):
             print("Created active session: Code 'TQM101'")
         else:
             quiz.description = "Assessment on Total Quality Management, continuous improvement, and quality engineering."
-            q2 = db.query(Question).filter(Question.quiz_id == quiz.id, Question.order_index == 2).first()
-            if q2:
-                q2.question_text = "Relational database unique constraints eliminate duplicate records at the storage level."
+            tqm_topic_map = {
+                1: "TQM Fundamentals",
+                2: "Quality Goals (Q06)",
+                3: "PDCA & Continuous Improvement",
+            }
+            for q in db.query(Question).filter(Question.quiz_id == quiz.id).all():
+                if q.order_index == 2:
+                    q.question_text = "Relational database unique constraints eliminate duplicate records at the storage level."
+                if not q.topic and q.order_index in tqm_topic_map:
+                    q.topic = tqm_topic_map[q.order_index]
             tqm_sess = db.query(Session).filter(Session.session_code == "TQM101").first()
             if tqm_sess:
                 tqm_sess.status = "active"

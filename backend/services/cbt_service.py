@@ -33,6 +33,7 @@ from backend.repositories.session_repo import SessionRepository
 from backend.repositories.subscription_repo import SubscriptionRepository
 from backend.repositories.user_repo import UserRepository
 from backend.services.auth_service import hash_password, verify_password
+from backend.services.diagnostic_service import build_assessment_diagnostics, export_diagnostic_report
 from backend.services.game_service import get_shuffled_options
 from backend.services.grading_service import CBT_EVALUATED_STATES, GradingService, clean_score_value
 from backend.services.quiz_service import QuizService
@@ -1908,5 +1909,58 @@ class CBTService:
         )
         filename = f"cbt_{data['session_code']}_gradesheet.pdf"
         return filename, pdf_bytes
+
+    def get_controller_diagnostics(self, ctx: TenantContext, session_id: int) -> Dict[str, Any]:
+        """Compute Student, Topic, and Question-Type diagnostics for a scheduled Real CBT session."""
+        session, cfg, quiz = self._get_cbt_session_and_config(session_id, ctx)
+        regs = self.cbt_repo.list_registrations_by_session(session.id)
+        participants = self.session_repo.list_participants_by_session(session.id)
+        questions = self.question_repo.list_by_quiz(session.quiz_id)
+        submissions = self.session_repo.list_submissions_by_session(session.id)
+
+        part_by_roll = {p.student_identifier: p for p in participants}
+        subs_by_part: Dict[int, List[Submission]] = {}
+        for s in submissions:
+            subs_by_part.setdefault(s.participant_id, []).append(s)
+
+        subjects: List[Dict[str, Any]] = []
+        for r in regs:
+            p = part_by_roll.get(r.roll_number)
+            p_subs = subs_by_part.get(p.id, []) if p else []
+            disqualified = r.eligibility_status == "disqualified"
+            has_attempted = bool(p is not None and (p.attempt_status != "active" or len(p_subs) > 0))
+            official_score = (
+                0
+                if disqualified
+                else clean_score_value(sum(s.points_awarded for s in p_subs))
+            )
+            subjects.append({
+                "participant_id": p.id if p else None,
+                "display_name": r.user.name if r.user else r.roll_number,
+                "identifier": r.roll_number,
+                "attempt_status": p.attempt_status if p else r.eligibility_status,
+                "has_attempted": has_attempted,
+                "disqualified": disqualified,
+                "official_score": official_score,
+            })
+
+        return build_assessment_diagnostics(
+            session_id=session.id,
+            session_code=session.session_code,
+            quiz_id=quiz["id"],
+            quiz_title=quiz["title"],
+            quiz_mode=normalize_quiz_mode(quiz.get("mode") or "cbt"),
+            questions=questions,
+            subjects=subjects,
+            submissions=submissions,
+            results_published=bool(cfg.results_published),
+        )
+
+    def build_cbt_diagnostics_export(
+        self, ctx: TenantContext, session_id: int, fmt: str
+    ) -> Tuple[str, str, bytes]:
+        """Generate RFC-4180 CSV or printable PDF Assessment Diagnostic Report for a CBT session."""
+        report = self.get_controller_diagnostics(ctx, session_id)
+        return export_diagnostic_report(report, fmt)
 
 

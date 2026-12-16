@@ -15,9 +15,11 @@ from typing import Any, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.services.grading_service import (
+    MAX_QUESTION_TOPIC_LENGTH,
     MAX_SHORT_ANSWER_ALIASES,
     normalize_accepted_answers,
     normalize_answer_text,
+    normalize_question_topic,
 )
 from backend.utils.money import format_currency
 
@@ -183,6 +185,11 @@ class QuestionCreate(BaseModel):
     """Payload for creating a question."""
     question_text: str = Field(..., max_length=2000, description="The prompt of the question")
     question_type: QuestionType = Field(default="mcq", description="Question category")
+    topic: Optional[str] = Field(
+        default=None,
+        max_length=100,
+        description="Optional topic or concept tag used for diagnostic analytics",
+    )
     options: Optional[List[str]] = Field(default=None, description="List of options for MCQ")
     correct_answer: str = Field(..., max_length=500, description="Correct answer text")
     accepted_answers: Optional[List[str]] = Field(
@@ -191,6 +198,14 @@ class QuestionCreate(BaseModel):
     )
     points: int = Field(default=1, ge=1, le=100, description="Points awarded")
     order_index: int = Field(default=0, ge=0, description="Ordering index in the quiz")
+
+    @field_validator("topic")
+    @classmethod
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        cleaned = normalize_question_topic(v)
+        if cleaned and len(cleaned) > MAX_QUESTION_TOPIC_LENGTH:
+            raise ValueError(f"Topic tag cannot exceed {MAX_QUESTION_TOPIC_LENGTH} characters.")
+        return cleaned
 
     @field_validator("question_text", "correct_answer")
     @classmethod
@@ -250,11 +265,23 @@ class QuestionCreate(BaseModel):
 class QuestionUpdate(BaseModel):
     """Payload for editing a question."""
     question_text: Optional[str] = Field(None, max_length=2000)
+    topic: Optional[str] = Field(None, max_length=100)
     options: Optional[List[str]] = None
     correct_answer: Optional[str] = Field(None, max_length=500)
     accepted_answers: Optional[List[str]] = None
     points: Optional[int] = Field(None, ge=1, le=100)
     order_index: Optional[int] = Field(None, ge=0)
+
+    @field_validator("topic")
+    @classmethod
+    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = normalize_question_topic(v)
+        if cleaned and len(cleaned) > MAX_QUESTION_TOPIC_LENGTH:
+            raise ValueError(f"Topic tag cannot exceed {MAX_QUESTION_TOPIC_LENGTH} characters.")
+        # Preserve explicit empty string so callers can clear an existing topic to NULL.
+        return cleaned if cleaned is not None else ""
 
     @field_validator("question_text", "correct_answer")
     @classmethod
@@ -310,6 +337,7 @@ class QuestionResponse(BaseModel):
     quiz_id: int
     question_text: str
     question_type: str
+    topic: Optional[str] = None
     options: Optional[List[str]] = None
     correct_answer: str
     accepted_answers: Optional[List[str]] = None

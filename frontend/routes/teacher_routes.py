@@ -24,6 +24,7 @@ from backend.middleware.auth import (
 )
 from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserProfileUpdate, normalize_quiz_mode
 from backend.services.auth_service import AuthService
+from backend.services.diagnostic_service import diagnostic_export_http_response
 from backend.services.grading_service import normalize_answer_text
 from backend.services.question_service import QuestionService
 from backend.services.quiz_service import QuizService
@@ -269,6 +270,32 @@ def delete_quiz_form(
     return RedirectResponse(url="/quizzes", status_code=status.HTTP_303_SEE_OTHER)
 
 
+def _build_questions_page_context(
+    request: Request,
+    ctx: TenantContext,
+    quiz: dict,
+    questions: list,
+    *,
+    flash_message: Optional[str] = None,
+    flash_type: Optional[str] = None,
+) -> dict:
+    """Build template context for the quiz question manager page."""
+    existing_topics = sorted({q["topic"] for q in questions if q.get("topic")})
+    context = {
+        "request": request,
+        "current_user": ctx.user,
+        "tenant_ctx": ctx,
+        "quiz": quiz,
+        "questions": questions,
+        "total_points": sum(q["points"] for q in questions),
+        "existing_topics": existing_topics,
+    }
+    if flash_message:
+        context["flash_message"] = flash_message
+        context["flash_type"] = flash_type or "info"
+    return context
+
+
 @router.get("/quizzes/{quiz_id}/questions", response_class=HTMLResponse)
 def questions_page(
     quiz_id: int,
@@ -284,19 +311,11 @@ def questions_page(
 
     quiz = _authorize_quiz_or_404(db, quiz_id, ctx)
     questions = QuestionService(db).list_questions(quiz_id)
-    total_points = sum(q["points"] for q in questions)
 
     return templates.TemplateResponse(
         request=request,
         name="quizzes/questions.html",
-        context={
-            "request": request,
-            "current_user": ctx.user,
-            "tenant_ctx": ctx,
-            "quiz": quiz,
-            "questions": questions,
-            "total_points": total_points,
-        },
+        context=_build_questions_page_context(request, ctx, quiz, questions),
     )
 
 
@@ -330,6 +349,7 @@ def add_question_form(
     request: Request,
     question_text: str = Form(...),
     question_type: str = Form(...),
+    topic: Optional[str] = Form(None),
     points: int = Form(1),
     mcq_correct_idx: Optional[int] = Form(None),
     mcq_option_1: Optional[str] = Form(None),
@@ -375,6 +395,7 @@ def add_question_form(
         q_create = QuestionCreate(
             question_text=question_text,
             question_type=question_type,  # type: ignore[arg-type]
+            topic=topic,
             options=options,
             correct_answer=correct_answer,
             accepted_answers=accepted_answers,
@@ -384,6 +405,7 @@ def add_question_form(
             quiz_id=quiz_id,
             question_text=q_create.question_text,
             question_type=q_create.question_type,
+            topic=q_create.topic,
             options=q_create.options,
             correct_answer=q_create.correct_answer,
             accepted_answers=q_create.accepted_answers,
@@ -399,20 +421,17 @@ def add_question_form(
         else:
             err_msg = e.detail if isinstance(e, HTTPException) else str(e)
         questions = question_service.list_questions(quiz_id)
-        total_points = sum(q["points"] for q in questions)
         return templates.TemplateResponse(
             request=request,
             name="quizzes/questions.html",
-            context={
-                "request": request,
-                "current_user": ctx.user,
-                "tenant_ctx": ctx,
-                "quiz": quiz,
-                "questions": questions,
-                "total_points": total_points,
-                "flash_message": err_msg,
-                "flash_type": "danger",
-            },
+            context=_build_questions_page_context(
+                request,
+                ctx,
+                quiz,
+                questions,
+                flash_message=err_msg,
+                flash_type="danger",
+            ),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -518,6 +537,7 @@ def session_results_page(
     existing = session_service.get_session(session_id)
     _authorize_quiz_or_404(db, existing.quiz_id, ctx)
     results = session_service.get_session_results(session_id)
+    diagnostics = session_service.get_session_diagnostics(session_id)
     return templates.TemplateResponse(
         request=request,
         name="sessions/results.html",
@@ -526,8 +546,64 @@ def session_results_page(
             "current_user": ctx.user,
             "tenant_ctx": ctx,
             "results": results,
+            "diagnostics": diagnostics,
+            "diagnostics_url": f"/sessions/{session_id}/diagnostics",
+            "diagnostics_export_url": f"/sessions/{session_id}/diagnostics/export",
         },
     )
+
+
+@router.get("/sessions/{session_id}/diagnostics", response_class=HTMLResponse)
+def session_diagnostics_page(
+    session_id: int,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """View Student, Topic, and Question-Type Assessment Diagnostic Report for a session."""
+    guard = _require_educator(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    session_service = SessionService(db)
+    existing = session_service.get_session(session_id)
+    _authorize_quiz_or_404(db, existing.quiz_id, ctx)
+    diagnostics = session_service.get_session_diagnostics(session_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="sessions/diagnostics.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "diagnostics": diagnostics,
+            "back_url": f"/sessions/{session_id}/results",
+            "back_label": "← Back to Session Analytics",
+            "export_base_url": f"/sessions/{session_id}/diagnostics/export",
+            "api_diagnostics_url": f"/api/sessions/{session_id}/diagnostics",
+        },
+    )
+
+
+@router.get("/sessions/{session_id}/diagnostics/export")
+def session_diagnostics_export(
+    session_id: int,
+    fmt: str = "csv",
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Download Classroom/Learning Assessment Diagnostic Report as CSV or PDF."""
+    guard = _require_educator(ctx)
+    if guard:
+        return guard
+    assert ctx is not None
+
+    session_service = SessionService(db)
+    existing = session_service.get_session(session_id)
+    _authorize_quiz_or_404(db, existing.quiz_id, ctx)
+    diagnostics = session_service.get_session_diagnostics(session_id)
+    return diagnostic_export_http_response(diagnostics, fmt)
 
 
 @router.get("/profile", response_class=HTMLResponse)

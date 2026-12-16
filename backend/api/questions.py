@@ -48,6 +48,7 @@ def add_question(
             accepted_answers=q_in.accepted_answers,
             points=q_in.points,
             order_index=q_in.order_index,
+            topic=q_in.topic,
         )
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -114,6 +115,7 @@ def update_question(
             accepted_answers=q_in.accepted_answers,
             points=q_in.points,
             order_index=q_in.order_index,
+            topic=q_in.topic,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))

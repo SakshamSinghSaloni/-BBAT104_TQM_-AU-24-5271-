@@ -57,6 +57,17 @@
         </div>
       </div>
 
+      <div class="form-group">
+        <label for="topic" class="form-label">Topic / Concept Tag <span style="font-weight:400; color:var(--text-muted);">(Optional)</span></label>
+        <input type="text" id="topic" name="topic" class="form-control" maxlength="100" list="quizTopicsList" placeholder="e.g. FMEA, HOQ, Root Cause (defaults to General)">
+        <datalist id="quizTopicsList">
+          {% for t in existing_topics %}
+          <option value="{{ t }}">
+          {% endfor %}
+        </datalist>
+        <div class="form-hint">Used in Assessment Diagnostic Reports to pinpoint topic-level trouble spots.</div>
+      </div>
+
       <!-- MCQ Options Section -->
       <div id="mcq_options_section">
         <label class="form-label">Options & Correct Answer <span style="color:var(--danger)">*</span></label>
@@ -121,6 +132,7 @@
             <div>
               <span class="badge badge-secondary" style="margin-right: 0.4rem;">Q{{ loop.index }}</span>
               <span class="badge badge-active" style="margin-right: 0.4rem;">{{ q.question_type.upper() }}</span>
+              <span class="badge badge-topic" style="margin-right: 0.4rem;">{{ q.topic or 'General' }}</span>
               <span style="font-size: 0.8rem; color: var(--text-muted);">{{ q.points }} pt{% if q.points > 1 %}s{% endif %}</span>
             </div>
             <form action="/quizzes/{{ quiz.id }}/questions/{{ q.id }}/delete" method="post" style="display:inline;" data-confirm="Are you sure you want to delete Question {{ loop.index }}? Submissions for this question will also be removed." data-confirm-title="Delete Question">

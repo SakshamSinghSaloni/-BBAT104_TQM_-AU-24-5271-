@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initControllerCbtMonitor();
   initProctorConsoleMonitor();
   initCbtSubmittedMonitor();
+  initDiagnosticReportControls();
 });
 
 /**
@@ -1514,6 +1515,16 @@ function initSessionResultsMonitor() {
           `;
         }
       }
+
+      if (document.getElementById('diagnosticSummaryCard')) {
+        const diagRes = await fetch(`/api/sessions/${sessionId}/diagnostics`, {
+          headers: { 'Accept': 'application/json' },
+        });
+        if (diagRes.ok) {
+          const diagData = await diagRes.json();
+          updateDiagnosticSummaryCard(diagData);
+        }
+      }
     } catch (err) {
       // Ignore background network transient hiccups
     }
@@ -2676,6 +2687,16 @@ function initControllerCbtMonitor() {
         (data.gradebook || []).forEach((row) => gradebookBody.appendChild(buildGradebookRow(row)));
       }
 
+      if (document.getElementById('diagnosticSummaryCard')) {
+        const diagRes = await fetch(`/api/controller/cbt/sessions/${sessionId}/diagnostics`, {
+          headers: { 'Accept': 'application/json' },
+        });
+        if (diagRes.ok) {
+          const diagData = await diagRes.json();
+          updateDiagnosticSummaryCard(diagData);
+        }
+      }
+
       if (data.results_published) {
         monitor.dataset.resultsPublished = '1';
         if (liveBadge) liveBadge.style.display = 'none';
@@ -3120,5 +3141,180 @@ function initCbtSubmittedMonitor() {
 
   const pollTimer = setInterval(pollPublishStatus, 4000);
 }
+
+/**
+ * Shared DOM updater for #diagnosticSummaryCard (used by both Classroom/Learning and CBT monitors).
+ */
+function updateDiagnosticSummaryCard(diagData) {
+  const card = document.getElementById('diagnosticSummaryCard');
+  if (!card || !diagData || !diagData.summary) return;
+
+  const s = diagData.summary;
+  const evalEl = document.getElementById('diagCardEvaluated');
+  const strugEl = document.getElementById('diagCardStruggling');
+  const troublesEl = document.getElementById('diagCardTroubles');
+  const avgEl = document.getElementById('diagCardAvgAcc');
+  const weakestBody = document.getElementById('diagCardWeakestBody');
+
+  if (evalEl) evalEl.textContent = `${s.evaluated_students} / ${s.total_roster}`;
+  if (strugEl) {
+    strugEl.textContent = String(s.struggling_overall_count);
+    strugEl.className = s.struggling_overall_count > 0 ? 'diag-text-danger' : 'diag-text-success';
+  }
+  if (troublesEl) {
+    const plural = s.students_with_troubles_count === 1 ? '' : 's';
+    troublesEl.textContent = `${s.students_with_troubles_count} student${plural}`;
+    troublesEl.className = s.students_with_troubles_count > 0 ? 'diag-text-warning' : 'diag-text-success';
+  }
+  if (avgEl) avgEl.textContent = `${s.average_accuracy_pct}%`;
+
+  if (weakestBody) {
+    weakestBody.textContent = '';
+    if ((s.evaluated_students || 0) <= 0) {
+      weakestBody.textContent = 'Waiting for submitted attempts to compute Student, Topic, and Question-Type struggle areas (< 50% threshold).';
+      return;
+    }
+
+    weakestBody.appendChild(document.createTextNode('Weakest Topic: '));
+    const topicStrong = document.createElement('strong');
+    topicStrong.textContent = s.weakest_topic ? s.weakest_topic.topic : 'N/A';
+    weakestBody.appendChild(topicStrong);
+    if (s.weakest_topic) {
+      weakestBody.appendChild(
+        document.createTextNode(
+          ` (${s.weakest_topic.struggling_students_count}/${s.weakest_topic.evaluated_students} struggled, ${s.weakest_topic.average_accuracy_pct}% acc)`
+        )
+      );
+    }
+
+    weakestBody.appendChild(document.createTextNode(' \u2022 Weakest Type: '));
+    const typeStrong = document.createElement('strong');
+    typeStrong.textContent = s.weakest_question_type ? s.weakest_question_type.label : 'N/A';
+    weakestBody.appendChild(typeStrong);
+    if (s.weakest_question_type) {
+      weakestBody.appendChild(
+        document.createTextNode(
+          ` (${s.weakest_question_type.struggling_students_count}/${s.weakest_question_type.evaluated_students} struggled, ${s.weakest_question_type.average_accuracy_pct}% acc)`
+        )
+      );
+    }
+  }
+}
+
+/**
+ * Interactive Student Trouble Matrix filtering and search on /sessions/{id}/diagnostics
+ * and /controller/sessions/{id}/diagnostics (100% CSP-clean).
+ */
+function initDiagnosticReportControls() {
+  const page = document.getElementById('diagnosticReportPage');
+  if (!page) return;
+
+  const filterBtns = Array.from(page.querySelectorAll('.diag-filter-btn[data-diag-filter]'));
+  const dimBtns = Array.from(page.querySelectorAll('.diag-dim-filter-btn[data-dim-filter-axis]'));
+  const searchInput = document.getElementById('diagStudentSearch');
+  const rows = Array.from(page.querySelectorAll('tr.diag-student-row'));
+  const emptyMsg = document.getElementById('diagEmptyFilterMsg');
+  const dimBar = document.getElementById('diagActiveDimBar');
+  const dimBarText = document.getElementById('diagActiveDimText');
+  const clearDimBtn = document.getElementById('diagClearDimBtn');
+  const studentSection = document.getElementById('studentDiagnosticSection');
+
+  let activeFilter = 'all';
+  let activeDim = null; // { axis: 'question_type' | 'topic', key: string, label: string }
+
+  function parseJsonList(raw) {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function applyFilter() {
+    const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    let visibleCount = 0;
+
+    rows.forEach((tr) => {
+      const band = tr.dataset.band || '';
+      const needsAttn = tr.dataset.needsAttention === '1';
+      const searchText = tr.dataset.searchText || '';
+
+      let matchesMode = true;
+      if (activeFilter === 'struggling') {
+        matchesMode = band === 'struggling';
+      } else if (activeFilter === 'troubles') {
+        matchesMode = needsAttn;
+      }
+
+      let matchesDim = true;
+      if (activeDim) {
+        const list = activeDim.axis === 'question_type'
+          ? parseJsonList(tr.dataset.weakQtypes)
+          : parseJsonList(tr.dataset.weakTopics);
+        matchesDim = list.includes(activeDim.key);
+      }
+
+      const matchesSearch = !query || searchText.includes(query);
+      const show = matchesMode && matchesDim && matchesSearch;
+      tr.style.display = show ? '' : 'none';
+      if (show) visibleCount += 1;
+    });
+
+    if (dimBar && dimBarText) {
+      if (activeDim) {
+        const axisLabel = activeDim.axis === 'question_type' ? 'Question Type' : 'Topic';
+        dimBarText.textContent = `Filtered by ${axisLabel}: ${activeDim.label} (${visibleCount} student${visibleCount === 1 ? '' : 's'})`;
+        dimBar.style.display = 'flex';
+      } else {
+        dimBar.style.display = 'none';
+      }
+    }
+
+    if (emptyMsg) {
+      emptyMsg.style.display = visibleCount === 0 && rows.length > 0 ? 'block' : 'none';
+    }
+  }
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.dataset.diagFilter || 'all';
+      filterBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+      applyFilter();
+    });
+  });
+
+  dimBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const axis = btn.dataset.dimFilterAxis || '';
+      const key = btn.dataset.dimFilterKey || '';
+      const label = btn.dataset.dimFilterLabel || key;
+      const isSame = activeDim && activeDim.axis === axis && activeDim.key === key;
+      activeDim = isSame ? null : { axis, key, label };
+      dimBtns.forEach((b) => {
+        const match = activeDim && b.dataset.dimFilterAxis === activeDim.axis && b.dataset.dimFilterKey === activeDim.key;
+        b.classList.toggle('is-active', Boolean(match));
+      });
+      applyFilter();
+      if (activeDim && studentSection) {
+        studentSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  if (clearDimBtn) {
+    clearDimBtn.addEventListener('click', () => {
+      activeDim = null;
+      dimBtns.forEach((b) => b.classList.remove('is-active'));
+      applyFilter();
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyFilter);
+  }
+}
+
 
 

@@ -17,6 +17,7 @@
     {% if tenant_ctx and tenant_ctx.allow_proctoring %}
     <a href="/proctor/sessions/{{ session.id }}" class="btn btn-secondary">Live Proctor Console</a>
     {% endif %}
+    <a href="/controller/sessions/{{ session.id }}/diagnostics" class="btn btn-primary">Diagnostic Report &rarr;</a>
     <a href="/controller/sessions/{{ session.id }}/export?format=csv" class="btn btn-secondary">Export CSV</a>
     <a href="/controller/sessions/{{ session.id }}/export?format=pdf" class="btn btn-secondary">Export PDF</a>
     <a href="/controller/cbt" class="btn btn-secondary">&larr; Controller Console</a>
@@ -88,6 +89,10 @@
   </div>
   {% endif %}
 </div>
+{% endif %}
+
+{% if diagnostics %}
+  {% include "partials/_diagnostic_summary_card.html" %}
 {% endif %}
 
 <!-- Bulk CSV Candidate Roster Import (Dry-Run + Commit) -->
