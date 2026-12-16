@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from backend.repositories.cbt_repo import CBTRepository
 from backend.repositories.question_repo import QuestionRepository
 from backend.repositories.quiz_repo import QuizRepository
+from backend.services.grading_service import MAX_SHORT_ANSWER_ALIASES, normalize_accepted_answers
 
 
 class QuestionService:
@@ -36,6 +37,7 @@ class QuestionService:
         correct_answer: Optional[str] = None,
         points: int = 1,
         order_index: int = 0,
+        accepted_answers: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
         Add a question to a quiz.
@@ -48,6 +50,7 @@ class QuestionService:
             question_type = q_model.question_type
             options = q_model.options
             correct_answer = q_model.correct_answer
+            accepted_answers = getattr(q_model, "accepted_answers", None)
             points = getattr(q_model, "points", 1)
             order_index = getattr(q_model, "order_index", 0)
 
@@ -56,6 +59,16 @@ class QuestionService:
         if not quiz:
             raise KeyError(f"Quiz with ID {quiz_id} not found.")
         self._assert_quiz_paper_unlocked(quiz_id)
+
+        if question_type != "short_answer" and accepted_answers:
+            raise ValueError("Multiple accepted answers are only supported for short_answer questions.")
+        if question_type == "short_answer" and accepted_answers:
+            merged = normalize_accepted_answers(correct_answer, accepted_answers)
+            if len(merged) > MAX_SHORT_ANSWER_ALIASES:
+                raise ValueError(
+                    f"Short answer questions cannot exceed {MAX_SHORT_ANSWER_ALIASES} accepted answer variants."
+                )
+            accepted_answers = merged
 
         # 2. Duplicate Prevention check
         duplicate_matches = self.question_repo.find_duplicate_in_quiz(quiz_id, question_text)
@@ -72,6 +85,7 @@ class QuestionService:
             correct_answer=correct_answer,
             points=points,
             order_index=order_index,
+            accepted_answers=accepted_answers,
         )
 
     def get_question(self, question_id: int) -> Optional[Dict[str, Any]]:
@@ -91,6 +105,7 @@ class QuestionService:
         correct_answer: Optional[str] = None,
         points: Optional[int] = None,
         order_index: Optional[int] = None,
+        accepted_answers: Optional[List[str]] = None,
     ) -> Optional[Dict[str, Any]]:
         existing = self.question_repo.get_by_id(question_id)
         if not existing:
@@ -107,7 +122,7 @@ class QuestionService:
                     f"An identical question already exists in this quiz (Question #{other_duplicates[0]['id']}). Duplicate questions are not allowed."
                 )
 
-        # Cross-field consistency on MCQ update
+        # Cross-field consistency on MCQ / short_answer update
         final_options = options if options is not None else existing.get("options")
         final_answer = correct_answer if correct_answer is not None else existing["correct_answer"]
         question_type = existing.get("question_type", "mcq")
@@ -116,6 +131,15 @@ class QuestionService:
                 raise ValueError(
                     f"Correct answer '{final_answer}' must be present in the options: {final_options}"
                 )
+        if question_type != "short_answer" and accepted_answers:
+            raise ValueError("Multiple accepted answers are only supported for short_answer questions.")
+        if question_type == "short_answer" and accepted_answers is not None:
+            merged = normalize_accepted_answers(final_answer, accepted_answers)
+            if len(merged) > MAX_SHORT_ANSWER_ALIASES:
+                raise ValueError(
+                    f"Short answer questions cannot exceed {MAX_SHORT_ANSWER_ALIASES} accepted answer variants."
+                )
+            accepted_answers = merged
 
         return self.question_repo.update(
             question_id=question_id,
@@ -124,6 +148,7 @@ class QuestionService:
             correct_answer=correct_answer,
             points=points,
             order_index=order_index,
+            accepted_answers=accepted_answers,
         )
 
     def delete_question(self, question_id: int) -> bool:

@@ -242,3 +242,55 @@ def test_api_update_question_rejects_duplicate_text(client):
     resp = client.put(f"/api/questions/{q2['id']}", json={"question_text": "Q1 Text"})
     assert resp.status_code == 409
     assert "already exists" in resp.json()["detail"]
+
+
+def test_api_short_answer_multiple_accepted_answers_and_guards(client, auth_client):
+    """Verify multi-answer short_answer API creation, updates, MCQ guard, and zero answer-leak on student fetch."""
+    quiz_id = auth_client.post("/api/quizzes", json={"title": "Alias API Quiz"}).json()["id"]
+
+    # Reject aliases on MCQ
+    bad_mcq = auth_client.post(
+        f"/api/quizzes/{quiz_id}/questions",
+        json={
+            "question_text": "MCQ test",
+            "question_type": "mcq",
+            "options": ["A", "B"],
+            "correct_answer": "A",
+            "accepted_answers": ["Alpha"],
+        },
+    )
+    assert bad_mcq.status_code == 422
+
+    # Create short_answer with aliases (including redundant casing duplicate and extra whitespace)
+    created = auth_client.post(
+        f"/api/quizzes/{quiz_id}/questions",
+        json={
+            "question_text": "Name the 6Ms root-cause diagram.",
+            "question_type": "short_answer",
+            "correct_answer": "Ishikawa",
+            "accepted_answers": ["  ishikawa ", "Fishbone", "Cause  and  Effect"],
+            "points": 2,
+        },
+    )
+    assert created.status_code == 201
+    q_data = created.json()
+    assert q_data["correct_answer"] == "Ishikawa"
+    assert q_data["accepted_answers"] == ["Ishikawa", "Fishbone", "Cause and Effect"]
+
+    # Update aliases cleanly
+    updated = auth_client.put(
+        f"/api/questions/{q_data['id']}",
+        json={"accepted_answers": ["Fishbone Diagram", "Cause and Effect"]},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["accepted_answers"] == ["Ishikawa", "Fishbone Diagram", "Cause and Effect"]
+
+    # Student delivery payload must omit BOTH correct_answer and accepted_answers
+    s_resp = auth_client.post("/api/sessions", json={"quiz_id": quiz_id})
+    assert s_resp.status_code == 201
+    s_code = s_resp.json()["session_code"]
+    qs = client.get(f"/api/sessions/{s_code}/questions").json()
+    assert len(qs) == 1
+    assert "correct_answer" not in qs[0]
+    assert "accepted_answers" not in qs[0]
+    assert qs[0]["options"] is None

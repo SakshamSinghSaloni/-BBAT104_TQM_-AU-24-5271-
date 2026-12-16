@@ -193,6 +193,7 @@ def seed_v3_demo(db) -> None:
                 question_type="short_answer",
                 options_json=None,
                 correct_answer="PDCA",
+                accepted_answers_json=json.dumps(["PDCA", "Plan-Do-Check-Act", "Plan Do Check Act", "Deming Cycle"]),
                 points=2,
                 order_index=4,
                 created_at=now,
@@ -200,6 +201,15 @@ def seed_v3_demo(db) -> None:
         ]
         db.add_all(lrn_questions)
         db.commit()
+    else:
+        pdca_q = (
+            db.query(Question)
+            .filter(Question.quiz_id == learning_quiz.id, Question.correct_answer == "PDCA")
+            .first()
+        )
+        if pdca_q and not pdca_q.accepted_answers_json:
+            pdca_q.accepted_answers_json = json.dumps(["PDCA", "Plan-Do-Check-Act", "Plan Do Check Act", "Deming Cycle"])
+            db.commit()
 
     lrn_session = db.query(Session).filter(Session.session_code == "LRN101").first()
     if not lrn_session:
@@ -286,6 +296,13 @@ def seed_v3_demo(db) -> None:
                 question_type="short_answer",
                 options_json=None,
                 correct_answer="Ishikawa",
+                accepted_answers_json=json.dumps([
+                    "Ishikawa",
+                    "Fishbone",
+                    "Fishbone Diagram",
+                    "Ishikawa Diagram",
+                    "Cause and Effect",
+                ]),
                 points=2,
                 order_index=4,
                 created_at=now,
@@ -293,6 +310,21 @@ def seed_v3_demo(db) -> None:
         ]
         db.add_all(cbt_questions)
         db.commit()
+    else:
+        ish_q = (
+            db.query(Question)
+            .filter(Question.quiz_id == cbt_quiz.id, Question.correct_answer == "Ishikawa")
+            .first()
+        )
+        if ish_q and not ish_q.accepted_answers_json:
+            ish_q.accepted_answers_json = json.dumps([
+                "Ishikawa",
+                "Fishbone",
+                "Fishbone Diagram",
+                "Ishikawa Diagram",
+                "Cause and Effect",
+            ])
+            db.commit()
 
     cbt_session = db.query(Session).filter(Session.session_code == "CBT101").first()
     start_utc = (now_dt - timedelta(minutes=5)).isoformat()

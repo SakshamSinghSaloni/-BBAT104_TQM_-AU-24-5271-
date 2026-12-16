@@ -4,7 +4,9 @@ Web page routes for Teacher & Institutional Operations (Landing, Dashboard, Quiz
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -22,6 +24,7 @@ from backend.middleware.auth import (
 )
 from backend.models import DEFAULT_QUIZ_MODE, QuestionCreate, QuizCreate, UserProfileUpdate, normalize_quiz_mode
 from backend.services.auth_service import AuthService
+from backend.services.grading_service import normalize_answer_text
 from backend.services.question_service import QuestionService
 from backend.services.quiz_service import QuizService
 from backend.services.quota_service import PlanQuotaService
@@ -297,6 +300,30 @@ def questions_page(
     )
 
 
+def _parse_short_answer_aliases(
+    raw_aliases: Optional[str], draft_aliases: Optional[str]
+) -> Optional[List[str]]:
+    """Parse short_answer alternate answers from JSON chip payload or comma/pipe draft text."""
+    items: List[str] = []
+    if raw_aliases:
+        stripped = raw_aliases.strip()
+        if stripped.startswith("["):
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, list):
+                    items.extend(str(item) for item in parsed)
+            except Exception:
+                pass
+        elif stripped:
+            items.extend(re.split(r"[|,]+", stripped))
+
+    if draft_aliases and draft_aliases.strip():
+        items.extend(re.split(r"[|,]+", draft_aliases.strip()))
+
+    cleaned = [normalize_answer_text(item) for item in items if normalize_answer_text(item)]
+    return cleaned or None
+
+
 @router.post("/quizzes/{quiz_id}/questions", response_class=HTMLResponse)
 def add_question_form(
     quiz_id: int,
@@ -311,6 +338,8 @@ def add_question_form(
     mcq_option_4: Optional[str] = Form(None),
     tf_answer: Optional[str] = Form(None),
     short_answer_text: Optional[str] = Form(None),
+    short_answer_aliases: Optional[str] = Form(None),
+    short_answer_alias_draft: Optional[str] = Form(None),
     ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
     db: Session = Depends(get_db),
 ):
@@ -325,6 +354,7 @@ def add_question_form(
 
     options = None
     correct_answer = ""
+    accepted_answers = None
 
     if question_type == "mcq":
         raw_options = [mcq_option_1, mcq_option_2, mcq_option_3, mcq_option_4]
@@ -339,6 +369,7 @@ def add_question_form(
     else:
         options = None
         correct_answer = short_answer_text.strip() if short_answer_text else ""
+        accepted_answers = _parse_short_answer_aliases(short_answer_aliases, short_answer_alias_draft)
 
     try:
         q_create = QuestionCreate(
@@ -346,6 +377,7 @@ def add_question_form(
             question_type=question_type,  # type: ignore[arg-type]
             options=options,
             correct_answer=correct_answer,
+            accepted_answers=accepted_answers,
             points=points,
         )
         question_service.add_question(
@@ -354,6 +386,7 @@ def add_question_form(
             question_type=q_create.question_type,
             options=q_create.options,
             correct_answer=q_create.correct_answer,
+            accepted_answers=q_create.accepted_answers,
             points=q_create.points,
         )
         return RedirectResponse(

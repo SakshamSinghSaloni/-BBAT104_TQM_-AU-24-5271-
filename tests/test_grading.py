@@ -55,3 +55,34 @@ def test_true_false_evaluation():
 
     is_correct, ratio, _ = GradingService.evaluate_answer("true_false", "False", "True")
     assert is_correct is False
+
+
+def test_short_answer_multiple_accepted_aliases_and_whitespace():
+    """Verify multiple accepted aliases, multi-space collapse, and CBT scoring."""
+    aliases = ["Ishikawa", "Fishbone", "Cause and Effect"]
+
+    for good in ("ishikawa", "  Fishbone  ", "CAUSE   AND   EFFECT"):
+        ok, ratio, expl = GradingService.evaluate_answer(
+            "short_answer", good, "Ishikawa", accepted_answers=aliases
+        )
+        assert ok is True
+        assert ratio == 1
+        assert expl == "Correct"
+
+    ok_bad, ratio_bad, expl_bad = GradingService.evaluate_answer(
+        "short_answer", "Control Chart", "Ishikawa", accepted_answers=aliases
+    )
+    assert ok_bad is False
+    assert ratio_bad == 0
+    assert "Ishikawa | Fishbone | Cause and Effect" in expl_bad
+
+    # CBT negative marking awards full marks on alias and negative ratio only on mismatch
+    ok_cbt, pts_cbt, _ = GradingService.evaluate_cbt_response(
+        "short_answer", 2, 0.25, "Fishbone", "Ishikawa", "answered", accepted_answers=aliases
+    )
+    assert ok_cbt is True and pts_cbt == 2
+
+    ok_miss, pts_miss, _ = GradingService.evaluate_cbt_response(
+        "short_answer", 2, 0.25, "Pareto", "Ishikawa", "answered", accepted_answers=aliases
+    )
+    assert ok_miss is False and pts_miss == -0.5

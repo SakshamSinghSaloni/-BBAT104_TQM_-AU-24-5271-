@@ -312,6 +312,7 @@ class Question(Base):
     question_type: Mapped[str] = mapped_column(String(50), nullable=False, default="mcq")
     options_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     correct_answer: Mapped[str] = mapped_column(String(500), nullable=False)
+    accepted_answers_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     points: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[str] = mapped_column(
@@ -343,6 +344,24 @@ class Question(Base):
             self.options_json = json.dumps(val)
         else:
             self.options_json = None
+
+    @property
+    def accepted_answers(self) -> Optional[List[str]]:
+        if self.accepted_answers_json:
+            try:
+                parsed = json.loads(self.accepted_answers_json)
+                if isinstance(parsed, list):
+                    return parsed
+            except Exception:
+                return None
+        return None
+
+    @accepted_answers.setter
+    def accepted_answers(self, val: Optional[List[str]]):
+        if val is not None:
+            self.accepted_answers_json = json.dumps(val)
+        else:
+            self.accepted_answers_json = None
 
 
 class Session(Base):

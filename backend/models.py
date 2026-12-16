@@ -14,6 +14,11 @@ import re
 from typing import Any, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.services.grading_service import (
+    MAX_SHORT_ANSWER_ALIASES,
+    normalize_accepted_answers,
+    normalize_answer_text,
+)
 from backend.utils.money import format_currency
 
 
@@ -180,16 +185,35 @@ class QuestionCreate(BaseModel):
     question_type: QuestionType = Field(default="mcq", description="Question category")
     options: Optional[List[str]] = Field(default=None, description="List of options for MCQ")
     correct_answer: str = Field(..., max_length=500, description="Correct answer text")
+    accepted_answers: Optional[List[str]] = Field(
+        default=None,
+        description="Optional additional accepted answer variants for short_answer questions",
+    )
     points: int = Field(default=1, ge=1, le=100, description="Points awarded")
     order_index: int = Field(default=0, ge=0, description="Ordering index in the quiz")
 
     @field_validator("question_text", "correct_answer")
     @classmethod
     def validate_non_empty(cls, v: str) -> str:
-        cleaned = " ".join(v.split())
+        cleaned = normalize_answer_text(v)
         if not cleaned:
             raise ValueError("Field cannot be empty or whitespace only.")
         return cleaned
+
+    @field_validator("accepted_answers")
+    @classmethod
+    def validate_accepted_answers(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is None:
+            return None
+        cleaned: List[str] = []
+        for item in v:
+            norm = normalize_answer_text(item)
+            if not norm:
+                continue
+            if len(norm) > 500:
+                raise ValueError("Each accepted answer variant must be 500 characters or fewer.")
+            cleaned.append(norm)
+        return cleaned or None
 
     @field_validator("options")
     @classmethod
@@ -204,7 +228,7 @@ class QuestionCreate(BaseModel):
         return v
 
     def model_post_init(self, __context) -> None:
-        """Validate that correct_answer is one of the options for MCQ."""
+        """Validate MCQ options/key consistency and short_answer alias rules."""
         if self.question_type == "mcq":
             if not self.options:
                 raise ValueError("Options list is required for MCQ questions.")
@@ -212,6 +236,15 @@ class QuestionCreate(BaseModel):
                 raise ValueError(
                     f"Correct answer '{self.correct_answer}' must be present in the options: {self.options}"
                 )
+        if self.question_type != "short_answer" and self.accepted_answers:
+            raise ValueError("Multiple accepted answers are only supported for short_answer questions.")
+        if self.question_type == "short_answer":
+            merged = normalize_accepted_answers(self.correct_answer, self.accepted_answers)
+            if len(merged) > MAX_SHORT_ANSWER_ALIASES:
+                raise ValueError(
+                    f"Short answer questions cannot exceed {MAX_SHORT_ANSWER_ALIASES} accepted answer variants."
+                )
+            self.accepted_answers = merged
 
 
 class QuestionUpdate(BaseModel):
@@ -219,6 +252,7 @@ class QuestionUpdate(BaseModel):
     question_text: Optional[str] = Field(None, max_length=2000)
     options: Optional[List[str]] = None
     correct_answer: Optional[str] = Field(None, max_length=500)
+    accepted_answers: Optional[List[str]] = None
     points: Optional[int] = Field(None, ge=1, le=100)
     order_index: Optional[int] = Field(None, ge=0)
 
@@ -226,11 +260,34 @@ class QuestionUpdate(BaseModel):
     @classmethod
     def validate_non_empty(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
-            cleaned = " ".join(v.split())
+            cleaned = normalize_answer_text(v)
             if not cleaned:
                 raise ValueError("Field cannot be empty or whitespace only.")
             return cleaned
         return v
+
+    @field_validator("accepted_answers")
+    @classmethod
+    def validate_accepted_answers(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is None:
+            return None
+        cleaned: List[str] = []
+        seen: set[str] = set()
+        for item in v:
+            norm = normalize_answer_text(item)
+            if not norm:
+                continue
+            if len(norm) > 500:
+                raise ValueError("Each accepted answer variant must be 500 characters or fewer.")
+            key = norm.casefold()
+            if key not in seen:
+                seen.add(key)
+                cleaned.append(norm)
+        if len(cleaned) > MAX_SHORT_ANSWER_ALIASES:
+            raise ValueError(
+                f"Short answer questions cannot exceed {MAX_SHORT_ANSWER_ALIASES} accepted answer variants."
+            )
+        return cleaned
 
     @field_validator("options")
     @classmethod
@@ -255,6 +312,7 @@ class QuestionResponse(BaseModel):
     question_type: str
     options: Optional[List[str]] = None
     correct_answer: str
+    accepted_answers: Optional[List[str]] = None
     points: int
     order_index: int
     created_at: str
@@ -561,6 +619,7 @@ class SubmissionDetailResponse(BaseModel):
     question_text: str
     submitted_answer: str
     correct_answer: str
+    accepted_answers: Optional[List[str]] = None
     is_correct: bool
     points_awarded: Union[int, float]
     max_points: int

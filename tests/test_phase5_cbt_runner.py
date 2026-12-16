@@ -731,3 +731,72 @@ def test_cbt_live_sync_anchors_and_monitors_present(tmp_path):
     finally:
         app.dependency_overrides.clear()
         eng.dispose()
+
+
+def test_cbt_short_answer_alias_scoring_and_migration_twelve(tmp_path):
+    """Verify Real CBT evaluates short_answer aliases accurately and Alembic #12 upgrades/downgrades cleanly."""
+    db_file = tmp_path / "mig12.db"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite:///{db_file.as_posix()}"
+
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "d8a4c2f9e107"], env=env, check=True)
+    mig_eng = create_engine(env["DATABASE_URL"])
+    with mig_eng.connect() as conn:
+        rev_up = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(questions)")).fetchall()]
+    assert rev_up == "d8a4c2f9e107"
+    assert "accepted_answers_json" in cols
+
+    subprocess.run([sys.executable, "-m", "alembic", "downgrade", "b7f2d1e4c903"], env=env, check=True)
+    with mig_eng.connect() as conn:
+        rev_down = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        cols_down = [row[1] for row in conn.execute(text("PRAGMA table_info(questions)")).fetchall()]
+    assert rev_down == "b7f2d1e4c903"
+    assert "accepted_answers_json" not in cols_down
+    mig_eng.dispose()
+
+    # E2E Real CBT grading with alternate accepted answer
+    eng, SessionLocal, override = _make_isolated_app(tmp_path, "cbt_aliases.db")
+    app.dependency_overrides[get_db] = override
+    try:
+        with (
+            TestClient(app) as sa_client,
+            TestClient(app) as admin_client,
+            TestClient(app) as cand_client,
+        ):
+            s_data, quiz_id, _q_ids, regs = _bootstrap_cbt_exam(SessionLocal, sa_client, admin_client)
+            sid = s_data["session_id"]
+            s_code = s_data["session_code"]
+            admit_1 = regs[0]["admit_code"]
+
+            # Candidate checkin -> update short_answer question #3 in existing paper?
+            # Instead verify API rejects alias edits while CBT locked or add aliased question on fresh quiz:
+            q_list = admin_client.get(f"/api/quizzes/{quiz_id}/questions").json()
+            short_q = next(q for q in q_list if q["question_type"] == "short_answer")
+            db = SessionLocal()
+            try:
+                from backend.db_models import Question as QuestionORM
+                q_obj = db.get(QuestionORM, short_q["id"])
+                q_obj.accepted_answers = ["443", "Port 443", "TCP 443"]
+                db.commit()
+            finally:
+                db.close()
+
+            assert cand_client.post(f"/api/cbt/sessions/{s_code}/checkin", json={"admit_code": admit_1}).status_code == 200
+            start_data = cand_client.post(f"/api/cbt/sessions/{s_code}/start").json()
+            assert "accepted_answers" not in start_data["questions"][0]
+
+            assert cand_client.put(
+                f"/api/cbt/sessions/{s_code}/response",
+                json={"question_id": short_q["id"], "selected_answer": "  port   443 ", "palette_state": "answered"},
+            ).status_code == 200
+            assert cand_client.post(f"/api/cbt/sessions/{s_code}/submit").status_code == 200
+            assert admin_client.post(f"/api/controller/cbt/sessions/{sid}/publish").status_code == 200
+
+            result_resp = cand_client.get(f"/cbt/{s_code}/result", params={"admit_code": admit_1})
+            assert result_resp.status_code == 200
+            assert "Also accepted: Port 443, TCP 443" in result_resp.text
+            assert "4 / 4" in result_resp.text
+    finally:
+        app.dependency_overrides.clear()
+        eng.dispose()

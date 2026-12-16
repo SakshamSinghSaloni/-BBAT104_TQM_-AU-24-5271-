@@ -292,7 +292,10 @@ class SessionService:
         for q_id, question in questions.items():
             user_ans = submitted_map.get(q_id, "")
             is_correct, _, _ = GradingService.evaluate_answer(
-                question["question_type"], user_ans, question["correct_answer"]
+                question["question_type"],
+                user_ans,
+                question["correct_answer"],
+                accepted_answers=question.get("accepted_answers"),
             )
             points_awarded = question["points"] if is_correct else 0
             total_score += points_awarded
@@ -311,6 +314,7 @@ class SessionService:
                     question_text=question["question_text"],
                     submitted_answer=user_ans,
                     correct_answer=question["correct_answer"],
+                    accepted_answers=question.get("accepted_answers"),
                     is_correct=is_correct,
                     points_awarded=points_awarded,
                     max_points=question["points"],

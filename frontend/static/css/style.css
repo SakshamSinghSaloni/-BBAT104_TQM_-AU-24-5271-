@@ -1554,3 +1554,55 @@ body {
   text-align: center;
 }
 
+/* Short-answer alternate accepted answer chips */
+.alias-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.alias-chips-wrap:empty {
+  display: none;
+}
+
+.accepted-aliases-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+
+.accepted-aliases-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.alias-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 9999px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.alias-pill-remove {
+  background: none;
+  border: none;
+  color: #166534;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 0.1rem;
+}
+
+.alias-pill-remove:hover {
+  color: #dc2626;
+}
+

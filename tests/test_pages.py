@@ -952,3 +952,62 @@ def test_quiz_library_renders_three_modes_and_gates_cbt_launch(auth_client):
     launch_resp = auth_client.post(f"/quizzes/{cbt_quiz['id']}/sessions")
     assert launch_resp.status_code == 403
     assert "/controller/cbt" in launch_resp.text
+
+
+def test_short_answer_multiple_accepted_answers_ssr_authoring_and_grading(auth_client, client):
+    """Verify SSR short-answer alias chip authoring, live room grading on alternate answers, and scorecard display."""
+    quiz_resp = auth_client.post(
+        "/api/quizzes",
+        json={"title": "SSR Alias Grading Quiz", "mode": "class_test"},
+    )
+    assert quiz_resp.status_code == 201
+    quiz_id = quiz_resp.json()["id"]
+
+    # Author via HTML web form with JSON chip payload + un-added draft alias fallback
+    add_resp = auth_client.post(
+        f"/quizzes/{quiz_id}/questions",
+        data={
+            "question_text": "Name the 6Ms root-cause diagram.",
+            "question_type": "short_answer",
+            "points": "2",
+            "short_answer_text": "Ishikawa",
+            "short_answer_aliases": '["Fishbone"]',
+            "short_answer_alias_draft": "Cause and Effect",
+        },
+        follow_redirects=False,
+    )
+    assert add_resp.status_code == 303
+
+    q_page = auth_client.get(f"/quizzes/{quiz_id}/questions")
+    assert q_page.status_code == 200
+    assert "Also accepted:" in q_page.text
+    assert "Fishbone" in q_page.text
+    assert "Cause and Effect" in q_page.text
+
+    # Student joins and submits an accepted alternate answer ("Fishbone")
+    sess_resp = auth_client.post("/api/sessions", json={"quiz_id": quiz_id})
+    assert sess_resp.status_code == 201
+    sess_code = sess_resp.json()["session_code"]
+    join_resp = client.post(
+        "/join",
+        data={
+            "session_code": sess_code,
+            "student_name": "Arjun Kapoor",
+            "student_identifier": "AU-24-5273",
+        },
+        follow_redirects=True,
+    )
+    assert join_resp.status_code == 200
+
+    questions = client.get(f"/api/sessions/{sess_code}/questions").json()
+    qid = questions[0]["id"]
+    sub_resp = client.post(
+        f"/session/{sess_code}/submit",
+        data={"participant_id": join_resp.url.params["participant_id"], f"q_{qid}": "Fishbone"},
+        follow_redirects=True,
+    )
+    assert sub_resp.status_code == 200
+    assert "100.0%" in sub_resp.text
+    assert "Correct (+2 pt)" in sub_resp.text
+    assert "Ishikawa" in sub_resp.text
+    assert "Also accepted: Fishbone, Cause and Effect" in sub_resp.text

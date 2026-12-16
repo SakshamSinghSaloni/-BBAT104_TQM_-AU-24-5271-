@@ -86,9 +86,20 @@
       <!-- Short Answer Section -->
       <div id="text_answer_section" style="display: none;">
         <div class="form-group">
-          <label for="short_answer_input" class="form-label">Expected Answer</label>
-          <input type="text" id="short_answer_input" name="short_answer_text" class="form-control" placeholder="e.g. O(log n)">
-          <div class="form-hint">Grading is case-insensitive and ignores surrounding whitespace.</div>
+          <label for="short_answer_input" class="form-label">Expected Answer (Primary)</label>
+          <input type="text" id="short_answer_input" name="short_answer_text" class="form-control" placeholder="e.g. Ishikawa">
+          <div class="form-hint">Displayed as the official answer key. Grading is case-insensitive and whitespace-normalized.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="short_answer_aliases_input" class="form-label">Alternate Accepted Answers (Optional)</label>
+          <div id="shortAnswerAliasChips" class="alias-chips-wrap" aria-live="polite"></div>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="short_answer_aliases_input" name="short_answer_alias_draft" class="form-control" placeholder="e.g. Fishbone, Cause and Effect">
+            <button type="button" id="addShortAliasBtn" class="btn btn-secondary btn-sm" style="white-space: nowrap;">+ Add Variant</button>
+          </div>
+          <input type="hidden" id="shortAnswerAliasesHidden" name="short_answer_aliases" value="[]">
+          <div class="form-hint">Press Enter or click <strong>+ Add Variant</strong> (up to 10 total accepted answers, comma or pipe separated).</div>
         </div>
       </div>
 
@@ -130,6 +141,14 @@
           {% else %}
           <div style="font-size: 0.85rem; color: var(--text-muted);">
             Correct Answer: <strong style="color: #166534;">{{ q.correct_answer }}</strong>
+            {% if q.question_type == 'short_answer' and q.accepted_answers and q.accepted_answers|length > 1 %}
+            <div class="accepted-aliases-row">
+              <span class="accepted-aliases-label">Also accepted:</span>
+              {% for alt in q.accepted_answers[1:] %}
+              <span class="alias-pill alias-pill-readonly">{{ alt }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
           </div>
           {% endif %}
         </div>

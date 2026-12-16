@@ -156,7 +156,10 @@ class GameService:
 
         # Grade the response
         is_correct, _, _ = GradingService.evaluate_answer(
-            question.question_type, chosen_answer, question.correct_answer
+            question.question_type,
+            chosen_answer,
+            question.correct_answer,
+            accepted_answers=question.accepted_answers,
         )
 
         # Calculate Points with Active Multipliers

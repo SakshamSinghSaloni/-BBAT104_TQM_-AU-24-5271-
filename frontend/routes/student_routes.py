@@ -231,6 +231,7 @@ def get_student_results(
                     question_text=q["question_text"],
                     submitted_answer=s.answer_text,
                     correct_answer=q["correct_answer"],
+                    accepted_answers=q.get("accepted_answers"),
                     is_correct=is_correct,
                     points_awarded=clean_score_value(s.points_awarded),
                     max_points=q["points"],

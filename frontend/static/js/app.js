@@ -256,8 +256,101 @@ function initQuestionTypeSwitcher() {
   const tfSection = document.getElementById('tf_options_section');
   const textAnswerSection = document.getElementById('text_answer_section');
   const shortAnswerInput = document.getElementById('short_answer_input');
+  const aliasInput = document.getElementById('short_answer_aliases_input');
+  const addAliasBtn = document.getElementById('addShortAliasBtn');
+  const aliasesHidden = document.getElementById('shortAnswerAliasesHidden');
+  const aliasChipsWrap = document.getElementById('shortAnswerAliasChips');
+  const addQuestionForm = document.getElementById('addQuestionForm');
 
   if (!typeSelect) return;
+
+  const aliases = [];
+
+  function normalizeAlias(raw) {
+    return String(raw || '').trim().replace(/\s+/g, ' ');
+  }
+
+  function syncAliasesField() {
+    if (aliasesHidden) {
+      aliasesHidden.value = JSON.stringify(aliases);
+    }
+  }
+
+  function renderAliasChips() {
+    if (!aliasChipsWrap) return;
+    aliasChipsWrap.textContent = '';
+    aliases.forEach((label, idx) => {
+      const chip = document.createElement('span');
+      chip.className = 'alias-pill';
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = label;
+      chip.appendChild(textSpan);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'alias-pill-remove';
+      removeBtn.setAttribute('aria-label', `Remove ${label}`);
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        aliases.splice(idx, 1);
+        syncAliasesField();
+        renderAliasChips();
+      });
+      chip.appendChild(removeBtn);
+
+      aliasChipsWrap.appendChild(chip);
+    });
+  }
+
+  function addAliasesFromRaw(rawText) {
+    if (!rawText) return;
+    const primaryFolded = normalizeAlias(shortAnswerInput ? shortAnswerInput.value : '').toLowerCase();
+    const parts = String(rawText).split(/[|,]+/);
+    let changed = false;
+
+    for (const part of parts) {
+      const cleaned = normalizeAlias(part);
+      if (!cleaned) continue;
+      const folded = cleaned.toLowerCase();
+      if (folded === primaryFolded) continue;
+      if (aliases.some((existing) => existing.toLowerCase() === folded)) continue;
+      if (aliases.length >= 9) break; // Max 10 total accepted answers (1 primary + 9 alternates)
+      aliases.push(cleaned);
+      changed = true;
+    }
+
+    if (changed) {
+      syncAliasesField();
+      renderAliasChips();
+    }
+  }
+
+  if (addAliasBtn && aliasInput) {
+    addAliasBtn.addEventListener('click', () => {
+      addAliasesFromRaw(aliasInput.value);
+      aliasInput.value = '';
+      aliasInput.focus();
+    });
+
+    aliasInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addAliasesFromRaw(aliasInput.value);
+        aliasInput.value = '';
+      }
+    });
+  }
+
+  if (addQuestionForm && aliasInput) {
+    addQuestionForm.addEventListener('submit', () => {
+      if (typeSelect.value === 'short_answer' && aliasInput.value.trim()) {
+        addAliasesFromRaw(aliasInput.value);
+        aliasInput.value = '';
+      }
+      syncAliasesField();
+    });
+  }
 
   function updateVisibility() {
     const selected = typeSelect.value;
@@ -292,6 +385,9 @@ function initQuestionTypeSwitcher() {
         shortAnswerInput.disabled = !isShort;
         shortAnswerInput.required = isShort;
       }
+      if (aliasInput) aliasInput.disabled = !isShort;
+      if (addAliasBtn) addAliasBtn.disabled = !isShort;
+      if (aliasesHidden) aliasesHidden.disabled = !isShort;
     }
   }
 

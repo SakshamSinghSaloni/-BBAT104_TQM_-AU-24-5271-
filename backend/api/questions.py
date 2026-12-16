@@ -45,6 +45,7 @@ def add_question(
             question_type=q_in.question_type,
             options=q_in.options,
             correct_answer=q_in.correct_answer,
+            accepted_answers=q_in.accepted_answers,
             points=q_in.points,
             order_index=q_in.order_index,
         )
@@ -110,6 +111,7 @@ def update_question(
             question_text=q_in.question_text,
             options=q_in.options,
             correct_answer=q_in.correct_answer,
+            accepted_answers=q_in.accepted_answers,
             points=q_in.points,
             order_index=q_in.order_index,
         )

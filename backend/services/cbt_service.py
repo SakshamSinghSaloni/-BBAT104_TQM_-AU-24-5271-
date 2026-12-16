@@ -790,6 +790,7 @@ class CBTService:
                 selected_answer=selected_answer,
                 correct_answer=q["correct_answer"],
                 palette_state=palette_state,
+                accepted_answers=q.get("accepted_answers"),
             )
 
             evaluated_text = (
@@ -1804,6 +1805,7 @@ class CBTService:
                 "question_text": q["question_text"],
                 "submitted_answer": sub.answer_text if sub else "",
                 "correct_answer": q["correct_answer"],
+                "accepted_answers": q.get("accepted_answers"),
                 "is_correct": (bool(sub.is_correct) if (sub and sub.is_correct is not None) else None),
                 "points_awarded": pts,
                 "max_points": q["points"],

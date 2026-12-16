@@ -58,7 +58,14 @@
             <td>{{ loop.index }}</td>
             <td>{{ item.question_text }}</td>
             <td>{{ item.submitted_answer or '—' }}</td>
-            <td><strong>{{ item.correct_answer }}</strong></td>
+            <td>
+              <strong>{{ item.correct_answer }}</strong>
+              {% if item.accepted_answers and item.accepted_answers|length > 1 %}
+              <div style="margin-top: 0.2rem; font-size: 0.76rem; color: var(--text-muted);">
+                Also accepted: {{ item.accepted_answers[1:] | join(', ') }}
+              </div>
+              {% endif %}
+            </td>
             <td><span class="badge badge-secondary">{{ item.palette_state }}</span></td>
             <td style="text-align: right; font-weight: 700;">
               {{ item.points_awarded }} / {{ item.max_points }}
