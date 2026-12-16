@@ -28,18 +28,27 @@
 
 {% if analytics %}
 <!-- Official Governance, Publishing & Gradebook Analytics -->
-<div class="card" style="margin-bottom: 1.5rem; border-top: 4px solid #0ea5e9;">
+<div class="card"
+     id="controllerCbtMonitor"
+     data-session-id="{{ session.id }}"
+     data-results-published="{{ '1' if config.results_published else '0' }}"
+     style="margin-bottom: 1.5rem; border-top: 4px solid #0ea5e9;">
   <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
     <div>
-      <h2 class="card-title" style="margin-bottom: 0.25rem;">Exam Controller Verification &amp; Publishing</h2>
+      <h2 class="card-title" style="margin-bottom: 0.25rem; justify-content: flex-start; gap: 0.65rem;">
+        <span>Exam Controller Verification &amp; Publishing</span>
+        {% if not config.results_published %}
+        <span id="controllerLiveStatus" class="badge badge-active"><span class="pulse-dot" aria-hidden="true"></span> Live Sync</span>
+        {% endif %}
+      </h2>
       <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-        Completed: <strong>{{ analytics.completed_count }} / {{ analytics.total_registered }}</strong> &bull;
-        Average Score: <strong>{{ analytics.average_score }} / {{ analytics.max_score }}</strong> &bull;
-        Highest: <strong>{{ analytics.highest_score }}</strong> &bull;
-        Flagged Anomalies: <strong>{{ analytics.total_anomalies }}</strong>
+        Completed: <strong id="ctrlCompletedCount">{{ analytics.completed_count }} / {{ analytics.total_registered }}</strong> &bull;
+        Average Score: <strong id="ctrlAverageScore">{{ analytics.average_score }} / {{ analytics.max_score }}</strong> &bull;
+        Highest: <strong id="ctrlHighestScore">{{ analytics.highest_score }}</strong> &bull;
+        Flagged Anomalies: <strong id="ctrlTotalAnomalies">{{ analytics.total_anomalies }}</strong>
       </p>
     </div>
-    <div>
+    <div id="controllerPublishArea">
       {% if config.results_published %}
         <span class="badge badge-active">Official Results Published ({{ config.published_at }})</span>
       {% else %}
@@ -63,9 +72,9 @@
           <th>Anomalies</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="controllerGradebookBody">
         {% for row in analytics.gradebook %}
-        <tr>
+        <tr data-gradebook-sig="{{ row.registration_id }}:{{ row.attempt_status }}:{{ row.correct_count }}:{{ row.wrong_count }}:{{ row.score }}:{{ row.anomaly_count }}">
           <td><code>{{ row.roll_number }}</code></td>
           <td>{{ row.candidate_name }}</td>
           <td><span class="badge badge-secondary">{{ row.attempt_status }}</span></td>

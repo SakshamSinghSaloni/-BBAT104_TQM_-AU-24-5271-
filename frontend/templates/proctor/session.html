@@ -3,15 +3,16 @@
 {% block title %}Live Proctor — {{ proctor_data.session_code }}{% endblock %}
 
 {% block content %}
+<div id="proctorConsoleMonitor" data-session-id="{{ proctor_data.session_id }}">
 <div class="page-header">
   <div>
     <h1 class="page-title">Live Proctoring Console — {{ proctor_data.quiz_title }} (<code>{{ proctor_data.session_code }}</code>)</h1>
     <p class="page-subtitle">
-      Online: <strong>{{ proctor_data.summary.online }}</strong> &bull;
-      Stale: <strong>{{ proctor_data.summary.stale }}</strong> &bull;
-      Offline: <strong>{{ proctor_data.summary.offline }}</strong> &bull;
-      Submitted: <strong>{{ proctor_data.summary.submitted }}</strong> &bull;
-      Total Anomalies: <strong style="color: var(--danger);">{{ proctor_data.summary.total_anomalies }}</strong>
+      Online: <strong id="proctorOnlineCount">{{ proctor_data.summary.online }}</strong> &bull;
+      Stale: <strong id="proctorStaleCount">{{ proctor_data.summary.stale }}</strong> &bull;
+      Offline: <strong id="proctorOfflineCount">{{ proctor_data.summary.offline }}</strong> &bull;
+      Submitted: <strong id="proctorSubmittedCount">{{ proctor_data.summary.submitted }}</strong> &bull;
+      Total Anomalies: <strong id="proctorTotalAnomalies" style="color: var(--danger);">{{ proctor_data.summary.total_anomalies }}</strong>
     </p>
   </div>
   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
@@ -24,7 +25,10 @@
 
 <!-- Candidate Telemetry Grid -->
 <div class="card" style="margin-bottom: 1.5rem;">
-  <h2 class="card-title">Live Candidate Integrity Monitor ({{ proctor_data.summary.total_roster }})</h2>
+  <h2 class="card-title">
+    <span>Live Candidate Integrity Monitor (<span id="proctorRosterCount">{{ proctor_data.summary.total_roster }}</span>)</span>
+    <span id="proctorLiveStatus" class="badge badge-active"><span class="pulse-dot" aria-hidden="true"></span> Live Sync</span>
+  </h2>
   {% if proctor_data.candidates %}
   <div class="table-responsive">
     <table class="table">
@@ -39,7 +43,7 @@
           <th>Proctor Moderation Actions</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="proctorCandidatesBody">
         {% for c in proctor_data.candidates %}
         <tr>
           <td><code>{{ c.roll_number }}</code></td>
@@ -115,32 +119,35 @@
 
 <!-- Live Integrity Telemetry Event Stream -->
 <div class="card">
-  <h2 class="card-title">Recent Integrity &amp; Moderation Events ({{ proctor_data.recent_events|length }})</h2>
-  {% if proctor_data.recent_events %}
-  <div class="table-responsive">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Timestamp (UTC)</th>
-          <th>Roll No</th>
-          <th>Event Type</th>
-          <th>Details</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for ev in proctor_data.recent_events %}
-        <tr>
-          <td><code>{{ ev.occurred_at }}</code></td>
-          <td><code>{{ ev.roll_number }}</code></td>
-          <td><span class="badge badge-secondary">{{ ev.event_type }}</span></td>
-          <td><code style="font-size: 0.8rem;">{{ ev.details or '' }}</code></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <h2 class="card-title"><span>Recent Integrity &amp; Moderation Events (<span id="proctorEventsCount">{{ proctor_data.recent_events|length }}</span>)</span></h2>
+  <div id="proctorEventsContainer">
+    {% if proctor_data.recent_events %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Roll No</th>
+            <th>Event Type</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in proctor_data.recent_events %}
+          <tr>
+            <td><code>{{ ev.occurred_at }}</code></td>
+            <td><code>{{ ev.roll_number }}</code></td>
+            <td><span class="badge badge-secondary">{{ ev.event_type }}</span></td>
+            <td><code style="font-size: 0.8rem;">{{ ev.details or '' }}</code></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted); margin: 0;">No browser anomalies or proctor interventions recorded.</p>
+    {% endif %}
   </div>
-  {% else %}
-  <p style="color: var(--text-muted); margin: 0;">No browser anomalies or proctor interventions recorded.</p>
-  {% endif %}
+</div>
 </div>
 {% endblock %}

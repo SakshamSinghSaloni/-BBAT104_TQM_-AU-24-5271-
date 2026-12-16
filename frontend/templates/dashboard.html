@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% from "partials/_mode_badge.html" import mode_badge %}
+{% from "partials/_quiz_session_actions.html" import quiz_live_status, quiz_session_actions %}
 
 {% block title %}Teacher Dashboard{% endblock %}
 
 {% block content %}
+{% set can_manage_quizzes = not tenant_ctx or (tenant_ctx.is_active_member and tenant_ctx.role in ['institution_admin', 'instructor', 'exam_controller']) %}
 <div class="page-header">
   <div>
     <h1 class="page-title">Instructor Dashboard</h1>
@@ -13,19 +15,60 @@
     {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}
       <a href="/institution/members" class="btn btn-secondary">Manage Members</a>
     {% endif %}
-    {% if not tenant_ctx or (tenant_ctx.is_active_member and tenant_ctx.role in ['institution_admin', 'instructor', 'exam_controller']) %}
+    {% if can_manage_quizzes %}
       <a href="/quizzes" class="btn btn-primary">+ Create & Manage Quizzes</a>
     {% endif %}
   </div>
 </div>
 
 {% if tenant_ctx and not tenant_ctx.is_active_member %}
-<div class="card" style="border-left: 4px solid var(--warning); margin-bottom: 1.5rem;">
-  <h2 class="card-title" style="margin-bottom: 0.4rem;">Membership Awaiting Approval</h2>
-  <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
-    Your membership request for <strong>{{ tenant_ctx.institution.name if tenant_ctx.institution else 'this institution' }}</strong>
-    currently has status <strong>{{ tenant_ctx.membership_status or 'pending' }}</strong>. An Institution Admin must approve your request before you can author or host quizzes.
-  </p>
+  {% set mem_status = tenant_ctx.membership_status %}
+  {% set inst_name = tenant_ctx.institution.name if tenant_ctx.institution else 'this institution' %}
+  {% if tenant_ctx.institution is none %}
+  <div class="card" style="border-left: 4px solid var(--primary); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+    <div>
+      <h2 class="card-title" style="margin-bottom: 0.4rem;">No Active Institution Workspace</h2>
+      <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
+        You are not currently assigned to an institution workspace (a previous membership may have been removed). Join or register an institution to host quizzes.
+      </p>
+    </div>
+    <a href="/auth/register?tab=join" class="btn btn-primary btn-sm">Join an Institution &rarr;</a>
+  </div>
+  {% elif mem_status == 'suspended' %}
+  <div class="card" style="border-left: 4px solid var(--danger); margin-bottom: 1.5rem;">
+    <h2 class="card-title" style="margin-bottom: 0.4rem; color: #b91c1c;">Membership Suspended</h2>
+    <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
+      Your membership in <strong>{{ inst_name }}</strong> has been <strong>suspended</strong> by an Institution Admin. Contact your administrator to reactivate workspace access.
+    </p>
+  </div>
+  {% elif mem_status == 'rejected' %}
+  <div class="card" style="border-left: 4px solid var(--danger); margin-bottom: 1.5rem;">
+    <h2 class="card-title" style="margin-bottom: 0.4rem; color: #b91c1c;">Membership Request Declined</h2>
+    <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
+      Your request to join <strong>{{ inst_name }}</strong> was declined by an Institution Admin.
+    </p>
+  </div>
+  {% else %}
+  <div class="card" style="border-left: 4px solid var(--warning); margin-bottom: 1.5rem;">
+    <h2 class="card-title" style="margin-bottom: 0.4rem;">Membership Awaiting Approval</h2>
+    <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
+      Your membership request for <strong>{{ inst_name }}</strong> currently has status <strong>{{ mem_status or 'pending' }}</strong>. An Institution Admin must approve your request before you can author or host quizzes.
+    </p>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}
+<div id="dashboardPendingBanner"
+     class="card dashboard-pending-banner"
+     style="display: {{ 'flex' if tenant_ctx.pending_member_count else 'none' }};">
+  <div>
+    <strong class="dashboard-pending-title">Pending Membership Requests</strong>
+    <p id="dashboardPendingText" class="dashboard-pending-text">
+      {{ tenant_ctx.pending_member_count }} staff or candidate request{% if tenant_ctx.pending_member_count != 1 %}s{% endif %} awaiting your approval.
+    </p>
+  </div>
+  <a href="/institution/members" class="btn btn-primary btn-sm">Review in Members &rarr;</a>
 </div>
 {% endif %}
 
@@ -103,7 +146,7 @@
   </div>
   {% else %}
     <p style="color: var(--text-muted); text-align: center; padding: 2rem;">
-      No assessment sessions created yet. Launch one from your <a href="/quizzes" style="color: var(--primary);">Quiz Library</a>!
+      No assessment sessions created yet.{% if can_manage_quizzes %} Launch one from your <a href="/quizzes" style="color: var(--primary);">Quiz Library</a>!{% endif %}
     </p>
   {% endif %}
 </div>
@@ -112,7 +155,9 @@
 <div class="card">
   <div class="card-title">
     <span>📚 Quiz Library</span>
+    {% if can_manage_quizzes %}
     <a href="/quizzes" class="btn btn-secondary btn-sm">Manage All</a>
+    {% endif %}
   </div>
 
   {% if quizzes %}
@@ -129,12 +174,14 @@
       </thead>
       <tbody>
         {% for q in quizzes[:5] %}
+        {% set quiz_active_sessions = active_sessions_by_quiz.get(q.id, []) if active_sessions_by_quiz else [] %}
         <tr>
           <td>
             <strong>{{ q.title }}</strong>
             {% if q.description %}
               <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">{{ q.description }}</div>
             {% endif %}
+            {{ quiz_live_status(q, quiz_active_sessions) }}
           </td>
           <td>
             {{ mode_badge(q.mode) }}
@@ -142,21 +189,9 @@
           <td>{{ q.question_count }} question{% if q.question_count != 1 %}s{% endif %}</td>
           <td style="color: var(--text-muted); font-size: 0.85rem;">{{ q.created_at[:10] }}</td>
           <td style="text-align: right;">
-            <div class="table-actions-stack" style="display: inline-flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-              <a href="/quizzes/{{ q.id }}/questions" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Edit Questions</a>
-              {% if q.mode == 'cbt' %}
-                {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_cbt_mode and tenant_ctx.role in ['exam_controller', 'institution_admin'] %}
-                <a href="/controller/cbt" class="btn btn-primary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Schedule CBT</a>
-                {% elif tenant_ctx and tenant_ctx.is_active_member and not tenant_ctx.allow_cbt_mode and tenant_ctx.role == 'institution_admin' %}
-                <a href="/institution/billing" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Upgrade for CBT</a>
-                {% else %}
-                <button type="button" class="btn btn-secondary btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;" disabled title="Only an Exam Controller or Institution Admin can schedule Real CBT sessions">Controller Only</button>
-                {% endif %}
-              {% else %}
-              <form action="/quizzes/{{ q.id }}/sessions" method="post" style="margin: 0; display: block;">
-                <button type="submit" class="btn btn-success btn-sm btn-action-equal" style="width: 135px; min-width: 135px; height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap;">Launch Session</button>
-              </form>
-              {% endif %}
+            <div class="table-actions-stack">
+              <a href="/quizzes/{{ q.id }}/questions" class="btn btn-secondary btn-sm btn-action-equal">Edit Questions</a>
+              {{ quiz_session_actions(q, quiz_active_sessions, tenant_ctx, equal_width=true) }}
             </div>
           </td>
         </tr>
@@ -166,7 +201,7 @@
   </div>
   {% else %}
     <p style="color: var(--text-muted); text-align: center; padding: 2rem;">
-      No quizzes created yet. Click "+ Create & Manage Quizzes" above to build your first quiz!
+      No quizzes created yet.{% if can_manage_quizzes %} Click "+ Create & Manage Quizzes" above to build your first quiz!{% endif %}
     </p>
   {% endif %}
 </div>

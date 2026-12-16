@@ -11,10 +11,17 @@ document.addEventListener('DOMContentLoaded', () => {
   initProfileSettings();
   initLearningRunner();
   initSessionResultsMonitor();
+  initInstitutionMembersMonitor();
+  initAdminPendingMonitor();
+  initWorkspaceNotificationBanner();
+  initMemberWorkspaceSync();
   initSessionCodeCopy();
   initOnboardingTabs();
   initWorkspaceSwitcher();
   initCBTRunner();
+  initControllerCbtMonitor();
+  initProctorConsoleMonitor();
+  initCbtSubmittedMonitor();
 });
 
 /**
@@ -99,21 +106,33 @@ function initConfirmationModal() {
     return wrapper;
   }
 
-  document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      activeForm = form;
-      activeMode = 'confirm';
-      resetModalControls();
+  const allowedConfirmVariants = new Set(['btn-danger', 'btn-primary', 'btn-success', 'btn-secondary']);
 
-      const title = form.getAttribute('data-confirm-title') || 'Confirm Action';
-      const message = form.getAttribute('data-confirm') || 'Are you sure you want to proceed with this operation?';
+  document.addEventListener('submit', (e) => {
+    const form = e.target && typeof e.target.closest === 'function' ? e.target.closest('form[data-confirm]') : null;
+    if (!form) return;
 
-      if (modalTitle) modalTitle.textContent = title;
-      if (modalMessage) modalMessage.textContent = message;
+    e.preventDefault();
+    activeForm = form;
+    activeMode = 'confirm';
+    resetModalControls();
 
-      modalOverlay.classList.add('open');
-    });
+    const title = form.getAttribute('data-confirm-title') || 'Confirm Action';
+    const message = form.getAttribute('data-confirm') || 'Are you sure you want to proceed with this operation?';
+    const submitLabel = form.getAttribute('data-confirm-submit-label') || 'Confirm';
+    const cancelLabel = form.getAttribute('data-confirm-cancel-label') || 'Cancel';
+    const variant = form.getAttribute('data-confirm-variant') || 'btn-danger';
+
+    if (modalTitle) modalTitle.textContent = title;
+    if (modalMessage) modalMessage.textContent = message;
+    if (cancelBtn) cancelBtn.textContent = cancelLabel;
+    if (confirmBtn) {
+      confirmBtn.className = `btn ${allowedConfirmVariants.has(variant) ? variant : 'btn-danger'} btn-sm`;
+      confirmBtn.textContent = submitLabel;
+      confirmBtn.disabled = false;
+    }
+
+    modalOverlay.classList.add('open');
   });
 
   const joinForm = document.getElementById('joinForm');
@@ -580,9 +599,12 @@ function initLearningRunner() {
   const participantId = parseInt(runnerApp.dataset.participantId, 10);
   const totalQuestions = parseInt(runnerApp.dataset.totalQuestions, 10);
 
+  const AUTO_ADVANCE_DELAY_MS = 1500;
   const audio = new QuizAudioEngine();
   let currentStep = 0;
   let activeSurge = false;
+  let autoAdvanceTimer = null;
+  let isAdvancing = false;
 
   // UI Elements
   const progressBar = document.getElementById('learningProgressBar');
@@ -672,6 +694,11 @@ function initLearningRunner() {
       if (countDoubleSurge) countDoubleSurge.textContent = surgeCount;
       if (countSecondChance) countSecondChance.textContent = secondChanceCount;
 
+      if (isAdvancing) {
+        lockPowerupButtonsForTransition();
+        return;
+      }
+
       // Current Question Type check
       const currentCard = document.getElementById(`stepCard_${currentStep}`);
       const isMcq = currentCard && currentCard.dataset.questionType === 'mcq';
@@ -722,10 +749,39 @@ function initLearningRunner() {
     }
   }
 
+  function lockPowerupButtonsForTransition() {
+    [btnFiftyFifty, btnDoubleSurge, btnSecondChance].forEach((btn) => {
+      if (btn) btn.disabled = true;
+    });
+  }
+
+  function renderFeedbackBanner(feedbackBox, isCorrect, ptsText, isFinalQuestion) {
+    if (!feedbackBox) return;
+    feedbackBox.className = isCorrect
+      ? 'feedback-box feedback-correct'
+      : 'feedback-box feedback-incorrect';
+
+    const statusSpan = document.createElement('span');
+    statusSpan.textContent = isCorrect
+      ? `✓ Correct! Well done.${ptsText}`
+      : '✕ Incorrect';
+
+    const advanceHint = document.createElement('span');
+    advanceHint.className = 'feedback-advance-note';
+    advanceHint.textContent = isFinalQuestion ? 'Completing assessment...' : 'Next question...';
+
+    feedbackBox.textContent = '';
+    feedbackBox.appendChild(statusSpan);
+    feedbackBox.appendChild(advanceHint);
+    feedbackBox.style.display = 'flex';
+  }
+
   /**
    * Handle Single Question Submission
    */
   async function submitStepAnswer(stepIndex) {
+    if (isAdvancing || stepIndex !== currentStep) return;
+
     const card = document.getElementById(`stepCard_${stepIndex}`);
     if (!card) return;
 
@@ -750,7 +806,6 @@ function initLearningRunner() {
     }
 
     const submitBtn = document.getElementById(`submitBtn_${stepIndex}`);
-    const nextBtn = document.getElementById(`nextBtn_${stepIndex}`);
     const feedbackBox = document.getElementById(`feedback_${stepIndex}`);
 
     if (submitBtn) {
@@ -781,14 +836,17 @@ function initLearningRunner() {
         return;
       }
 
-      // Disable inputs on this card to prevent edits
+      isAdvancing = true;
+      lockPowerupButtonsForTransition();
+
+      // Disable inputs on this card to prevent edits during feedback flash
       card.querySelectorAll('input').forEach((input) => {
         input.disabled = true;
       });
 
-      // Hide Submit, Reveal Next
       if (submitBtn) submitBtn.style.display = 'none';
-      if (nextBtn) nextBtn.style.display = 'inline-block';
+
+      const isFinalQuestion = stepIndex + 1 >= totalQuestions;
 
       // Render Feedback & Audio
       if (data.is_correct) {
@@ -796,9 +854,7 @@ function initLearningRunner() {
         triggerStreakAnimation();
 
         const ptsText = data.points_awarded > 0 ? ` (+${data.points_awarded} pts)` : '';
-        feedbackBox.className = 'feedback-box feedback-correct';
-        feedbackBox.innerHTML = `<span>✓ Correct! Well done.${ptsText}</span>`;
-        feedbackBox.style.display = 'flex';
+        renderFeedbackBanner(feedbackBox, true, ptsText, isFinalQuestion);
 
         if (data.powerup_awarded) {
           audio.playPowerupUnlock();
@@ -812,9 +868,7 @@ function initLearningRunner() {
         }
       } else {
         audio.playError();
-        feedbackBox.className = 'feedback-box feedback-incorrect';
-        feedbackBox.innerHTML = `<span>✕ Incorrect</span>`;
-        feedbackBox.style.display = 'flex';
+        renderFeedbackBanner(feedbackBox, false, '', isFinalQuestion);
       }
 
       // Reset local surge state
@@ -822,7 +876,14 @@ function initLearningRunner() {
       const surgeBadge = document.getElementById(`surgeBadge_${stepIndex}`);
       if (surgeBadge) surgeBadge.style.display = 'none';
 
-      // Refresh status dock
+      if (autoAdvanceTimer !== null) {
+        clearTimeout(autoAdvanceTimer);
+      }
+      autoAdvanceTimer = setTimeout(() => {
+        advanceStep(stepIndex);
+      }, AUTO_ADVANCE_DELAY_MS);
+
+      // Update streak/inventory counters immediately while transition lock stays active
       await refreshGameStatus();
     } catch (err) {
       alert('A network error occurred while submitting your answer.');
@@ -837,6 +898,14 @@ function initLearningRunner() {
    * Advance to the next question step or complete quiz.
    */
   function advanceStep(stepIndex) {
+    if (stepIndex !== currentStep) return;
+
+    if (autoAdvanceTimer !== null) {
+      clearTimeout(autoAdvanceTimer);
+      autoAdvanceTimer = null;
+    }
+    isAdvancing = false;
+
     const currentCard = document.getElementById(`stepCard_${stepIndex}`);
     if (currentCard) currentCard.style.display = 'none';
 
@@ -872,18 +941,12 @@ function initLearningRunner() {
     });
   });
 
-  document.querySelectorAll('.btn-next-step').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const stepIdx = parseInt(btn.dataset.stepIndex, 10);
-      advanceStep(stepIdx);
-    });
-  });
-
   // --------------------------------------------------------------------------
   // Powerup 1: 50:50 Distractor Elimination
   // --------------------------------------------------------------------------
   if (btnFiftyFifty) {
     btnFiftyFifty.addEventListener('click', async () => {
+      if (isAdvancing) return;
       const currentCard = document.getElementById(`stepCard_${currentStep}`);
       if (!currentCard) return;
 
@@ -938,6 +1001,7 @@ function initLearningRunner() {
   // --------------------------------------------------------------------------
   if (btnDoubleSurge) {
     btnDoubleSurge.addEventListener('click', async () => {
+      if (isAdvancing) return;
       const currentCard = document.getElementById(`stepCard_${currentStep}`);
       if (!currentCard) return;
 
@@ -982,6 +1046,7 @@ function initLearningRunner() {
   // Powerup 3: Spaced Retrieval Second Chance & Final Redemption
   // --------------------------------------------------------------------------
   async function triggerSecondChance(isFinal = false) {
+    if (isAdvancing && !isFinal) return;
     const currentCard = document.getElementById(`stepCard_${currentStep}`);
     const currentQId = currentCard ? parseInt(currentCard.dataset.questionId, 10) : null;
 
@@ -1363,40 +1428,622 @@ function initSessionResultsMonitor() {
 }
 
 /**
+ * Shared helpers for Institution Admin live pending notifications.
+ */
+function updateAdminPendingChrome(pendingCount) {
+  const badge = document.getElementById('navPendingMembersBadge');
+  const navLink = document.getElementById('navMembersLink');
+  const dashBanner = document.getElementById('dashboardPendingBanner');
+  const dashText = document.getElementById('dashboardPendingText');
+
+  const safeCount = Math.max(0, Number(pendingCount) || 0);
+  if (navLink) navLink.dataset.pendingCount = String(safeCount);
+  if (badge) {
+    badge.textContent = String(safeCount);
+    badge.style.display = safeCount > 0 ? 'inline-flex' : 'none';
+  }
+  if (dashBanner && dashText) {
+    dashText.textContent = `${safeCount} staff or candidate request${safeCount === 1 ? '' : 's'} awaiting your approval.`;
+    dashBanner.style.display = safeCount > 0 ? 'flex' : 'none';
+  }
+}
+
+function showLiveAlertBanner(message, options = {}) {
+  const container = document.getElementById('adminLiveAlertContainer');
+  if (!container) return;
+
+  const opts = typeof options === 'boolean'
+    ? { variant: 'warning', actionHref: options ? '/institution/members' : '', actionLabel: options ? 'Review Requests →' : '' }
+    : options;
+  const allowedAlerts = new Set(['warning', 'danger', 'success', 'info']);
+  const variant = allowedAlerts.has(opts.variant) ? opts.variant : 'warning';
+
+  container.textContent = '';
+  const alertEl = document.createElement('div');
+  alertEl.className = `alert alert-${variant}`;
+  alertEl.setAttribute('role', 'alert');
+
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  alertEl.appendChild(msgSpan);
+
+  const actionsWrap = document.createElement('div');
+  actionsWrap.className = 'admin-alert-actions';
+
+  if (opts.actionHref && opts.actionLabel) {
+    const link = document.createElement('a');
+    link.href = opts.actionHref;
+    link.className = 'btn btn-primary btn-sm';
+    link.textContent = opts.actionLabel;
+    actionsWrap.appendChild(link);
+  }
+
+  if (typeof opts.onAction === 'function' && opts.buttonLabel) {
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'btn btn-primary btn-sm';
+    actionBtn.textContent = opts.buttonLabel;
+    actionBtn.addEventListener('click', opts.onAction);
+    actionsWrap.appendChild(actionBtn);
+  }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'alert-close';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.textContent = '×';
+  closeBtn.addEventListener('click', () => {
+    container.style.display = 'none';
+    container.textContent = '';
+  });
+  actionsWrap.appendChild(closeBtn);
+
+  alertEl.appendChild(actionsWrap);
+  container.appendChild(alertEl);
+  container.style.display = 'block';
+}
+
+function showAdminJoinAlert(message, showReviewLink) {
+  showLiveAlertBanner(message, showReviewLink);
+}
+
+function initWorkspaceNotificationBanner() {
+  try {
+    const raw = window.sessionStorage.getItem('quizzup_ws_notice');
+    if (!raw) return;
+    window.sessionStorage.removeItem('quizzup_ws_notice');
+    const notice = JSON.parse(raw);
+    if (notice && notice.message) {
+      showLiveAlertBanner(notice.message, { variant: notice.variant || 'info' });
+    }
+  } catch (err) {
+    // Ignore storage parse/access errors
+  }
+}
+
+function setLiveBadgeStatus(badgeEl, label, isWarning = false) {
+  if (!badgeEl) return;
+  badgeEl.className = `badge ${isWarning ? 'badge-warning' : 'badge-active'}`;
+  badgeEl.textContent = '';
+  const dot = document.createElement('span');
+  dot.className = 'pulse-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  badgeEl.appendChild(dot);
+  badgeEl.appendChild(document.createTextNode(` ${label}`));
+}
+
+/**
+ * Institution Members Live Sync (~4s differential, focus-safe polling on /institution/members).
+ */
+function initInstitutionMembersMonitor() {
+  const monitor = document.getElementById('institutionMembersMonitor');
+  if (!monitor) return;
+
+  const membersBody = document.getElementById('institutionMembersBody');
+  const totalCountSpan = document.getElementById('membersTotalCount');
+  const pendingPill = document.getElementById('membersPendingPill');
+  const liveStatusBadge = document.getElementById('membersLiveStatus');
+  const invitesContainer = document.getElementById('institutionInvitesContainer');
+  const invitesCountSpan = document.getElementById('invitesTotalCount');
+
+  const ROLE_OPTIONS = [
+    { value: 'instructor', label: 'Instructor' },
+    { value: 'exam_controller', label: 'Exam Controller' },
+    { value: 'proctor', label: 'Proctor' },
+    { value: 'cbt_candidate', label: 'CBT Candidate' },
+    { value: 'institution_admin', label: 'Institution Admin' },
+  ];
+
+  function getInitialSignature() {
+    const mParts = [];
+    if (membersBody) {
+      membersBody.querySelectorAll('tr[data-member-id]').forEach((row) => {
+        mParts.push(`${row.dataset.memberId}:${row.dataset.memberRole}:${row.dataset.memberStatus}`);
+      });
+    }
+    const iParts = [];
+    if (invitesContainer) {
+      invitesContainer.querySelectorAll('tr[data-invite-id]').forEach((row) => {
+        iParts.push(`${row.dataset.inviteId}:${row.dataset.inviteAccepted}`);
+      });
+    }
+    return `${mParts.join('|')}::${iParts.join('|')}`;
+  }
+
+  function getPayloadSignature(data) {
+    const mParts = (data.members || []).map((m) => `${m.id}:${m.role}:${m.status}`);
+    const iParts = (data.invites || []).map((inv) => `${inv.id}:${inv.accepted_at ? '1' : '0'}`);
+    return `${mParts.join('|')}::${iParts.join('|')}`;
+  }
+
+  function buildMemberRow(m, institutionName) {
+    const tr = document.createElement('tr');
+    if (m.status === 'pending') tr.className = 'row-pending';
+    tr.dataset.memberId = String(m.id);
+    tr.dataset.memberRole = m.role || '';
+    tr.dataset.memberStatus = m.status || '';
+
+    const nameTd = document.createElement('td');
+    const nameStrong = document.createElement('strong');
+    nameStrong.textContent = m.name || `User #${m.user_id}`;
+    nameTd.appendChild(nameStrong);
+    tr.appendChild(nameTd);
+
+    const emailTd = document.createElement('td');
+    const emailCode = document.createElement('code');
+    emailCode.textContent = m.email || '';
+    emailTd.appendChild(emailCode);
+    tr.appendChild(emailTd);
+
+    const roleTd = document.createElement('td');
+    const roleBadge = document.createElement('span');
+    roleBadge.className = 'badge badge-secondary';
+    roleBadge.style.textTransform = 'capitalize';
+    roleBadge.textContent = (m.role || '').replace(/_/g, ' ');
+    roleTd.appendChild(roleBadge);
+    tr.appendChild(roleTd);
+
+    const statusTd = document.createElement('td');
+    const statusBadge = document.createElement('span');
+    if (m.status === 'active') {
+      statusBadge.className = 'badge badge-active';
+      statusBadge.textContent = 'Active';
+    } else if (m.status === 'pending') {
+      statusBadge.className = 'badge badge-warning';
+      statusBadge.textContent = 'Pending Approval';
+    } else {
+      statusBadge.className = 'badge badge-ended';
+      statusBadge.textContent = m.status || '';
+    }
+    statusTd.appendChild(statusBadge);
+    tr.appendChild(statusTd);
+
+    const actionTd = document.createElement('td');
+    actionTd.style.textAlign = 'right';
+    const actionsWrap = document.createElement('div');
+    actionsWrap.className = 'member-actions-wrap';
+
+    const form = document.createElement('form');
+    form.action = `/institution/members/${m.id}/review`;
+    form.method = 'post';
+
+    const select = document.createElement('select');
+    select.name = 'role';
+    select.className = 'form-control member-role-select';
+    ROLE_OPTIONS.forEach((opt) => {
+      const optionEl = document.createElement('option');
+      optionEl.value = opt.value;
+      optionEl.textContent = opt.label;
+      if (m.role === opt.value) optionEl.selected = true;
+      select.appendChild(optionEl);
+    });
+    form.appendChild(select);
+
+    function addSubmitBtn(label, statusVal, btnClass) {
+      const btn = document.createElement('button');
+      btn.type = 'submit';
+      btn.name = 'member_status';
+      btn.value = statusVal;
+      btn.className = `btn ${btnClass} btn-sm`;
+      btn.textContent = label;
+      form.appendChild(btn);
+    }
+
+    if (m.status === 'pending') {
+      addSubmitBtn('Approve', 'active', 'btn-success');
+      addSubmitBtn('Reject', 'rejected', 'btn-danger');
+    } else if (m.status === 'active') {
+      addSubmitBtn('Update Role', 'active', 'btn-secondary');
+      addSubmitBtn('Suspend', 'suspended', 'btn-danger');
+    } else {
+      addSubmitBtn('Reactivate', 'active', 'btn-success');
+    }
+
+    actionsWrap.appendChild(form);
+
+    if (m.status !== 'active' && m.status !== 'pending') {
+      const removeForm = document.createElement('form');
+      removeForm.action = `/institution/members/${m.id}/remove`;
+      removeForm.method = 'post';
+      removeForm.setAttribute(
+        'data-confirm',
+        `Remove ${m.name || 'this member'} from ${institutionName}? This clears their membership record and frees any workspace seat.`
+      );
+      removeForm.setAttribute('data-confirm-title', 'Remove Member');
+      removeForm.setAttribute('data-confirm-submit-label', 'Remove Member');
+      removeForm.setAttribute('data-confirm-variant', 'btn-danger');
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'submit';
+      removeBtn.className = 'btn btn-danger btn-sm';
+      removeBtn.title = 'Remove inactive member from directory';
+      removeBtn.textContent = 'Remove';
+      removeForm.appendChild(removeBtn);
+      actionsWrap.appendChild(removeForm);
+    }
+
+    actionTd.appendChild(actionsWrap);
+    tr.appendChild(actionTd);
+    return tr;
+  }
+
+  function renderInvites(invites) {
+    if (!invitesContainer) return;
+    if (invitesCountSpan) invitesCountSpan.textContent = String(invites.length);
+    invitesContainer.textContent = '';
+
+    if (invites.length === 0) {
+      const empty = document.createElement('p');
+      empty.style.color = 'var(--text-muted)';
+      empty.style.textAlign = 'center';
+      empty.style.padding = '1.5rem';
+      empty.textContent = 'No invitations sent yet.';
+      invitesContainer.appendChild(empty);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'table-responsive';
+    const table = document.createElement('table');
+    table.className = 'table';
+
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    ['Email', 'Intended Role', 'Status', 'Expires At'].forEach((hdr) => {
+      const th = document.createElement('th');
+      th.textContent = hdr;
+      headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    invites.forEach((inv) => {
+      const tr = document.createElement('tr');
+      tr.dataset.inviteId = String(inv.id);
+      tr.dataset.inviteAccepted = inv.accepted_at ? '1' : '0';
+
+      const emailTd = document.createElement('td');
+      const code = document.createElement('code');
+      code.textContent = inv.email || '';
+      emailTd.appendChild(code);
+      tr.appendChild(emailTd);
+
+      const roleTd = document.createElement('td');
+      roleTd.textContent = inv.intended_role || '';
+      tr.appendChild(roleTd);
+
+      const statusTd = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = `badge ${inv.accepted_at ? 'badge-active' : 'badge-warning'}`;
+      badge.textContent = inv.accepted_at ? 'Accepted' : 'Pending';
+      statusTd.appendChild(badge);
+      tr.appendChild(statusTd);
+
+      const expTd = document.createElement('td');
+      expTd.style.fontSize = '0.85rem';
+      expTd.style.color = 'var(--text-muted)';
+      expTd.textContent = (inv.expires_at || '').slice(0, 19).replace('T', ' ');
+      tr.appendChild(expTd);
+
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    invitesContainer.appendChild(wrap);
+  }
+
+  function setLiveStatusLabel(label, isWarning = false) {
+    setLiveBadgeStatus(liveStatusBadge, label, isWarning);
+  }
+
+  let lastSignature = getInitialSignature();
+  const navLink = document.getElementById('navMembersLink');
+  let lastPendingCount = navLink ? (parseInt(navLink.dataset.pendingCount || '0', 10) || 0) : 0;
+  let deferredPayload = null;
+
+  function applyMembersPayload(data) {
+    const members = data.members || [];
+    const invites = data.invites || [];
+    const pendingCount = Number(data.pending_count || 0);
+    const institutionName = (data.institution && data.institution.name) || 'this institution';
+
+    if (membersBody) {
+      membersBody.textContent = '';
+      members.forEach((m) => membersBody.appendChild(buildMemberRow(m, institutionName)));
+    }
+    if (totalCountSpan) totalCountSpan.textContent = String(members.length);
+    if (pendingPill) {
+      pendingPill.textContent = `${pendingCount} Pending`;
+      pendingPill.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+    }
+    updateAdminPendingChrome(pendingCount);
+    renderInvites(invites);
+
+    if (pendingCount > lastPendingCount) {
+      showAdminJoinAlert(
+        `New membership request received (${pendingCount} awaiting approval below).`,
+        false
+      );
+    }
+
+    lastPendingCount = pendingCount;
+    lastSignature = getPayloadSignature(data);
+    deferredPayload = null;
+    setLiveStatusLabel('Live Sync', false);
+  }
+
+  if (membersBody) {
+    membersBody.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (deferredPayload && !membersBody.contains(document.activeElement)) {
+          applyMembersPayload(deferredPayload);
+        }
+      }, 0);
+    });
+  }
+
+  async function pollMembers() {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const res = await fetch('/api/institutions/current/members', {
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) clearInterval(pollTimer);
+        return;
+      }
+
+      const data = await res.json();
+      const nextSignature = getPayloadSignature(data);
+      if (nextSignature === lastSignature) return;
+
+      // Avoid interrupting an admin mid-interaction with role dropdowns/action buttons
+      if (membersBody && membersBody.contains(document.activeElement)) {
+        deferredPayload = data;
+        setLiveStatusLabel('Updates Waiting', true);
+        return;
+      }
+
+      applyMembersPayload(data);
+    } catch (err) {
+      // Ignore transient polling failures
+    }
+  }
+
+  const pollTimer = setInterval(pollMembers, 4000);
+}
+
+/**
+ * Global Institution Admin Notification Monitor (~10s polling on non-Members admin pages).
+ */
+function initAdminPendingMonitor() {
+  const navLink = document.getElementById('navMembersLink');
+  if (!navLink || document.getElementById('institutionMembersMonitor')) return;
+
+  let lastKnownCount = parseInt(navLink.dataset.pendingCount || '0', 10) || 0;
+
+  async function pollPendingCount() {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const res = await fetch('/api/institutions/current/pending-count', {
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) clearInterval(pollTimer);
+        return;
+      }
+
+      const data = await res.json();
+      const count = Math.max(0, Number(data.pending_count || 0));
+      updateAdminPendingChrome(count);
+
+      if (count > lastKnownCount) {
+        const latest = data.latest_pending;
+        const applicant = latest && latest.name
+          ? `${latest.name}${latest.email ? ` (${latest.email})` : ''}`
+          : 'a new user';
+        showAdminJoinAlert(
+          `New membership request from ${applicant} — ${count} pending approval.`,
+          true
+        );
+      }
+      lastKnownCount = count;
+    } catch (err) {
+      // Ignore transient polling failures
+    }
+  }
+
+  const pollTimer = setInterval(pollPendingCount, 10000);
+}
+
+/**
+ * Two-Way Member Workspace Monitor (~4s visibility-aware polling on GET /api/auth/me).
+ * Detects approval/reactivation, suspension/rejection/removal, and role changes in real time.
+ */
+function initMemberWorkspaceSync() {
+  const wsContainer = document.getElementById('mainWorkspaceContainer');
+  if (!wsContainer || wsContainer.dataset.wsWatch !== '1') return;
+  if (document.getElementById('learningRunnerApp') || document.getElementById('cbtRunnerApp')) return;
+
+  const initInstId = wsContainer.dataset.wsInstId || '';
+  const initRole = wsContainer.dataset.wsRole || '';
+  const initStatus = wsContainer.dataset.wsStatus || 'none';
+  let lastNoticeSignature = `${initInstId}:${initRole}:${initStatus}`;
+
+  function formatRoleLabel(role) {
+    return (role || '').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+  }
+
+  function isUserEditingNonNavForm() {
+    const activeEl = document.activeElement;
+    if (!activeEl) return false;
+    const tag = activeEl.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+    return !activeEl.closest('#workspaceSwitchForm');
+  }
+
+  function saveNoticeAndSync(message, variant, redirectPath = null) {
+    try {
+      window.sessionStorage.setItem('quizzup_ws_notice', JSON.stringify({ message, variant }));
+    } catch (err) {
+      // Ignore storage failures
+    }
+    clearInterval(pollTimer);
+    if (redirectPath && window.location.pathname !== redirectPath) {
+      window.location.assign(redirectPath);
+    } else {
+      window.location.reload();
+    }
+  }
+
+  async function pollWorkspaceStatus() {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const res = await fetch('/api/auth/me', { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) {
+        if (res.status === 401) clearInterval(pollTimer);
+        return;
+      }
+
+      const data = await res.json();
+      const nextInstId = data.active_institution_id != null ? String(data.active_institution_id) : '';
+      const nextRole = data.active_role || '';
+      let nextStatus = null;
+      if (Object.prototype.hasOwnProperty.call(data, 'active_membership_status')) {
+        nextStatus = data.active_membership_status || 'none';
+      } else if (Array.isArray(data.memberships)) {
+        const matched = nextInstId
+          ? data.memberships.find((m) => String(m.institution_id) === nextInstId)
+          : null;
+        nextStatus = matched ? (matched.status || 'active') : 'none';
+      } else {
+        return;
+      }
+      const nextSig = `${nextInstId}:${nextRole}:${nextStatus}`;
+
+      if (nextSig === lastNoticeSignature) return;
+
+      const isRevoked = (
+        nextStatus === 'suspended'
+        || nextStatus === 'rejected'
+        || nextStatus === 'none'
+        || (initInstId && nextInstId !== initInstId)
+      );
+
+      if (isRevoked && initStatus !== 'none') {
+        let msg = 'Your workspace membership status changed.';
+        let variant = 'warning';
+        if (nextStatus === 'suspended') {
+          msg = 'Your institution membership was suspended by an administrator. Workspace tools have been locked.';
+          variant = 'danger';
+        } else if (nextStatus === 'rejected') {
+          msg = 'Your institution membership request was declined by an administrator.';
+          variant = 'danger';
+        } else if (nextStatus === 'none' || (initInstId && nextInstId !== initInstId)) {
+          msg = 'Your institution membership was removed by an administrator.';
+          variant = 'warning';
+        }
+        const safePath = (window.location.pathname === '/dashboard' || window.location.pathname === '/profile')
+          ? null
+          : '/dashboard';
+        saveNoticeAndSync(msg, variant, safePath);
+        return;
+      }
+
+      if (initStatus !== 'active' && nextStatus === 'active') {
+        const orgName = data.active_institution_name || 'your institution';
+        saveNoticeAndSync(
+          `Your membership in ${orgName} is now active (${formatRoleLabel(nextRole)}).`,
+          'success'
+        );
+        return;
+      }
+
+      if (initStatus === 'active' && nextStatus === 'active' && nextRole !== initRole) {
+        const msg = `Your workspace role was updated to ${formatRoleLabel(nextRole)}.`;
+        if (isUserEditingNonNavForm()) {
+          lastNoticeSignature = nextSig;
+          showLiveAlertBanner(msg, {
+            variant: 'info',
+            buttonLabel: 'Reload Workspace',
+            onAction: () => window.location.reload(),
+          });
+          return;
+        }
+        saveNoticeAndSync(msg, 'info');
+      }
+    } catch (err) {
+      // Ignore transient network errors
+    }
+  }
+
+  const pollTimer = setInterval(pollWorkspaceStatus, 4000);
+}
+
+/**
  * Click-to-Copy interaction for Session Code Hero Badge
  */
 function initSessionCodeCopy() {
   const badge = document.getElementById('sessionCodeBadge');
   if (!badge) return;
 
-  badge.addEventListener('click', async () => {
-    const code = badge.dataset.code || badge.textContent.trim();
-    if (!code) return;
+  // Capture canonical code once at init so repeat clicks never overwrite it with feedback text.
+  const canonicalCode = (badge.dataset.code || badge.textContent || '').trim();
+  if (!canonicalCode) return;
+  badge.dataset.code = canonicalCode;
 
+  let copyResetTimer = null;
+
+  badge.addEventListener('click', async () => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(code);
+        await navigator.clipboard.writeText(canonicalCode);
       } else {
         const temp = document.createElement('textarea');
-        temp.value = code;
+        temp.value = canonicalCode;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
         document.body.appendChild(temp);
         temp.select();
         document.execCommand('copy');
         document.body.removeChild(temp);
       }
 
-      const originalText = badge.textContent;
-      badge.textContent = '✓ COPIED!';
-      badge.style.background = 'rgba(16, 185, 129, 0.2)';
-      badge.style.borderColor = 'var(--success)';
-      badge.style.color = 'var(--success)';
+      if (copyResetTimer !== null) {
+        clearTimeout(copyResetTimer);
+      }
 
-      setTimeout(() => {
-        badge.textContent = originalText;
-        badge.style.background = 'rgba(59, 130, 246, 0.1)';
-        badge.style.borderColor = 'rgba(59, 130, 246, 0.35)';
-        badge.style.color = 'var(--primary)';
-      }, 1500);
+      badge.textContent = '✓ COPIED!';
+      badge.classList.add('is-copied');
+
+      copyResetTimer = setTimeout(() => {
+        badge.textContent = canonicalCode;
+        badge.classList.remove('is-copied');
+        copyResetTimer = null;
+      }, 1000);
     } catch (e) {
       // Graceful fallback: text is already highlighted via user-select: all
     }
@@ -1603,9 +2250,8 @@ function initCBTRunner() {
   }
 
   function advanceNext() {
-    if (currentIdx < cards.length - 1) {
-      showQuestion(currentIdx + 1);
-    }
+    if (cards.length === 0) return;
+    showQuestion((currentIdx + 1) % cards.length);
   }
 
   // Initial question Q1 enters as not_answered if never visited yet
@@ -1831,6 +2477,552 @@ function initCBTRunner() {
   });
   window.addEventListener('offline', () => sendTelemetry('disconnected', null));
   window.addEventListener('online', () => sendTelemetry('reconnected', null));
+}
+
+/**
+ * Exam Controller CBT Analytics & Publishing Live Monitor (~4s scoped differential polling).
+ */
+function initControllerCbtMonitor() {
+  const monitor = document.getElementById('controllerCbtMonitor');
+  if (!monitor) return;
+
+  const sessionId = monitor.dataset.sessionId;
+  if (!sessionId || monitor.dataset.resultsPublished === '1') return;
+
+  const completedEl = document.getElementById('ctrlCompletedCount');
+  const averageEl = document.getElementById('ctrlAverageScore');
+  const highestEl = document.getElementById('ctrlHighestScore');
+  const anomaliesEl = document.getElementById('ctrlTotalAnomalies');
+  const liveBadge = document.getElementById('controllerLiveStatus');
+  const publishArea = document.getElementById('controllerPublishArea');
+  const gradebookBody = document.getElementById('controllerGradebookBody');
+
+  function getInitialSig() {
+    const rows = [];
+    if (gradebookBody) {
+      gradebookBody.querySelectorAll('tr[data-gradebook-sig]').forEach((tr) => {
+        rows.push(tr.dataset.gradebookSig);
+      });
+    }
+    return `${monitor.dataset.resultsPublished}::${rows.join('|')}`;
+  }
+
+  function buildGradebookSig(data) {
+    const rows = (data.gradebook || []).map(
+      (r) => `${r.registration_id}:${r.attempt_status}:${r.correct_count}:${r.wrong_count}:${r.score}:${r.anomaly_count}`
+    );
+    return `${data.results_published ? '1' : '0'}::${rows.join('|')}`;
+  }
+
+  function buildGradebookRow(r) {
+    const tr = document.createElement('tr');
+    tr.dataset.gradebookSig = `${r.registration_id}:${r.attempt_status}:${r.correct_count}:${r.wrong_count}:${r.score}:${r.anomaly_count}`;
+
+    const rollTd = document.createElement('td');
+    const rollCode = document.createElement('code');
+    rollCode.textContent = r.roll_number || '';
+    rollTd.appendChild(rollCode);
+    tr.appendChild(rollTd);
+
+    const nameTd = document.createElement('td');
+    nameTd.textContent = r.candidate_name || '';
+    tr.appendChild(nameTd);
+
+    const statusTd = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'badge badge-secondary';
+    badge.textContent = r.attempt_status || '';
+    statusTd.appendChild(badge);
+    tr.appendChild(statusTd);
+
+    const cwTd = document.createElement('td');
+    cwTd.textContent = `${r.correct_count} / ${r.wrong_count}`;
+    tr.appendChild(cwTd);
+
+    const scoreTd = document.createElement('td');
+    const scoreStrong = document.createElement('strong');
+    scoreStrong.textContent = `${r.score} / ${r.max_score}`;
+    scoreTd.appendChild(scoreStrong);
+    scoreTd.appendChild(document.createTextNode(` (${r.percentage}%)`));
+    tr.appendChild(scoreTd);
+
+    const anomTd = document.createElement('td');
+    anomTd.textContent = String(r.anomaly_count ?? 0);
+    tr.appendChild(anomTd);
+    return tr;
+  }
+
+  let lastSig = getInitialSig();
+
+  async function pollAnalytics() {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const res = await fetch(`/api/controller/cbt/sessions/${sessionId}/analytics`, {
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403 || res.status === 404) clearInterval(pollTimer);
+        return;
+      }
+
+      const data = await res.json();
+      const nextSig = buildGradebookSig(data);
+      if (nextSig === lastSig) return;
+      lastSig = nextSig;
+
+      if (completedEl) completedEl.textContent = `${data.completed_count} / ${data.total_registered}`;
+      if (averageEl) averageEl.textContent = `${data.average_score} / ${data.max_score}`;
+      if (highestEl) highestEl.textContent = String(data.highest_score ?? 0);
+      if (anomaliesEl) anomaliesEl.textContent = String(data.total_anomalies ?? 0);
+
+      if (gradebookBody) {
+        gradebookBody.textContent = '';
+        (data.gradebook || []).forEach((row) => gradebookBody.appendChild(buildGradebookRow(row)));
+      }
+
+      if (data.results_published) {
+        monitor.dataset.resultsPublished = '1';
+        if (liveBadge) liveBadge.style.display = 'none';
+        if (publishArea) {
+          publishArea.textContent = '';
+          const pubSpan = document.createElement('span');
+          pubSpan.className = 'badge badge-active';
+          pubSpan.textContent = `Official Results Published (${data.published_at || ''})`;
+          publishArea.appendChild(pubSpan);
+        }
+        clearInterval(pollTimer);
+      }
+    } catch (err) {
+      // Ignore transient network errors
+    }
+  }
+
+  const pollTimer = setInterval(pollAnalytics, 4000);
+}
+
+/**
+ * Live Proctoring Console Monitor (~4s visibility-aware, input/focus-safe polling).
+ */
+function initProctorConsoleMonitor() {
+  const monitor = document.getElementById('proctorConsoleMonitor');
+  if (!monitor) return;
+
+  const sessionId = monitor.dataset.sessionId;
+  if (!sessionId) return;
+
+  const onlineEl = document.getElementById('proctorOnlineCount');
+  const staleEl = document.getElementById('proctorStaleCount');
+  const offlineEl = document.getElementById('proctorOfflineCount');
+  const submittedEl = document.getElementById('proctorSubmittedCount');
+  const anomaliesEl = document.getElementById('proctorTotalAnomalies');
+  const rosterEl = document.getElementById('proctorRosterCount');
+  const liveBadge = document.getElementById('proctorLiveStatus');
+  const candidatesBody = document.getElementById('proctorCandidatesBody');
+  const eventsCountEl = document.getElementById('proctorEventsCount');
+  const eventsContainer = document.getElementById('proctorEventsContainer');
+
+  let lastCandidatesSig = '';
+  let lastEventsSig = '';
+  let deferredCandidates = null;
+
+  function buildCandidatesSig(candidates) {
+    return (candidates || [])
+      .map(
+        (c) =>
+          `${c.registration_id}:${c.participant_id || ''}:${c.attempt_status}:${c.connection_state}:${c.heartbeat_age_seconds ?? ''}:${c.remaining_seconds}:${c.time_extension_minutes}:${c.anomaly_count}:${c.warning_count}`
+      )
+      .join('|');
+  }
+
+  function buildEventsSig(events) {
+    return (events || []).map((ev) => `${ev.id}:${ev.event_type}`).join('|');
+  }
+
+  function isProctorInteracting() {
+    if (!candidatesBody) return false;
+    if (candidatesBody.contains(document.activeElement)) return true;
+    const inputs = candidatesBody.querySelectorAll('input[type="text"], input[type="checkbox"]');
+    for (const inp of inputs) {
+      if (inp.type === 'checkbox' && inp.checked) return true;
+      if (inp.type === 'text' && inp.value.trim().length > 0) return true;
+    }
+    return false;
+  }
+
+  function buildConnectionBadge(state) {
+    const span = document.createElement('span');
+    if (state === 'online') span.className = 'badge badge-active';
+    else if (state === 'stale') span.className = 'badge badge-warning';
+    else if (state === 'offline') span.className = 'badge badge-danger';
+    else span.className = 'badge badge-secondary';
+    span.textContent = state || '';
+    return span;
+  }
+
+  function buildProctorCandidateRow(c) {
+    const tr = document.createElement('tr');
+
+    const rollTd = document.createElement('td');
+    const rollCode = document.createElement('code');
+    rollCode.textContent = c.roll_number || '';
+    rollTd.appendChild(rollCode);
+    tr.appendChild(rollTd);
+
+    const nameTd = document.createElement('td');
+    const nameStrong = document.createElement('strong');
+    nameStrong.textContent = c.candidate_name || '';
+    nameTd.appendChild(nameStrong);
+    const attDiv = document.createElement('div');
+    attDiv.style.fontSize = '0.78rem';
+    attDiv.style.color = 'var(--text-muted)';
+    attDiv.textContent = c.attempt_status || '';
+    nameTd.appendChild(attDiv);
+    tr.appendChild(nameTd);
+
+    const connTd = document.createElement('td');
+    connTd.appendChild(buildConnectionBadge(c.connection_state));
+    tr.appendChild(connTd);
+
+    const hbTd = document.createElement('td');
+    hbTd.textContent = c.heartbeat_age_seconds != null ? `${c.heartbeat_age_seconds}s ago` : '—';
+    tr.appendChild(hbTd);
+
+    const remTd = document.createElement('td');
+    const mins = Math.floor((Number(c.remaining_seconds) || 0) / 60);
+    const secs = (Number(c.remaining_seconds) || 0) % 60;
+    remTd.appendChild(document.createTextNode(`${mins}m ${secs}s`));
+    if ((Number(c.time_extension_minutes) || 0) > 0) {
+      remTd.appendChild(document.createTextNode(' '));
+      const extSpan = document.createElement('span');
+      extSpan.className = 'badge badge-warning';
+      extSpan.textContent = `+${c.time_extension_minutes}m`;
+      remTd.appendChild(extSpan);
+    }
+    tr.appendChild(remTd);
+
+    const flagsTd = document.createElement('td');
+    const anomBadge = document.createElement('span');
+    anomBadge.className = `badge ${(Number(c.anomaly_count) || 0) > 0 ? 'badge-danger' : 'badge-secondary'}`;
+    anomBadge.textContent = `${c.anomaly_count || 0} flags`;
+    flagsTd.appendChild(anomBadge);
+    flagsTd.appendChild(document.createTextNode(' '));
+    const warnBadge = document.createElement('span');
+    warnBadge.className = 'badge badge-secondary';
+    warnBadge.textContent = `${c.warning_count || 0} warns`;
+    flagsTd.appendChild(warnBadge);
+    tr.appendChild(flagsTd);
+
+    const actionTd = document.createElement('td');
+    if (c.participant_id) {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = 'column';
+      wrap.style.gap = '0.35rem';
+      wrap.style.minWidth = '240px';
+
+      const warnForm = document.createElement('form');
+      warnForm.action = `/proctor/sessions/${sessionId}/participants/${c.participant_id}/warn`;
+      warnForm.method = 'post';
+      warnForm.style.display = 'flex';
+      warnForm.style.gap = '0.25rem';
+      const warnIn = document.createElement('input');
+      warnIn.type = 'text';
+      warnIn.name = 'message';
+      warnIn.className = 'form-control';
+      warnIn.placeholder = 'Warning message...';
+      warnIn.required = true;
+      warnIn.minLength = 2;
+      warnIn.style.padding = '0.25rem 0.45rem';
+      warnIn.style.fontSize = '0.8rem';
+      const warnBtn = document.createElement('button');
+      warnBtn.type = 'submit';
+      warnBtn.className = 'btn btn-secondary btn-sm';
+      warnBtn.textContent = 'Warn';
+      warnForm.appendChild(warnIn);
+      warnForm.appendChild(warnBtn);
+      wrap.appendChild(warnForm);
+
+      if (c.attempt_status === 'active') {
+        const extForm = document.createElement('form');
+        extForm.action = `/proctor/sessions/${sessionId}/participants/${c.participant_id}/extend-time`;
+        extForm.method = 'post';
+        extForm.style.display = 'flex';
+        extForm.style.gap = '0.25rem';
+        extForm.setAttribute(
+          'data-confirm',
+          `Grant extra CBT timer minutes to ${c.roll_number}? This extension is recorded in audit logs.`
+        );
+        const minIn = document.createElement('input');
+        minIn.type = 'number';
+        minIn.name = 'extra_minutes';
+        minIn.className = 'form-control';
+        minIn.min = '1';
+        minIn.max = '120';
+        minIn.value = '5';
+        minIn.style.width = '62px';
+        minIn.style.padding = '0.25rem 0.35rem';
+        minIn.style.fontSize = '0.8rem';
+        minIn.required = true;
+        const extReason = document.createElement('input');
+        extReason.type = 'text';
+        extReason.name = 'reason';
+        extReason.className = 'form-control';
+        extReason.placeholder = 'Extension reason...';
+        extReason.required = true;
+        extReason.minLength = 4;
+        extReason.style.padding = '0.25rem 0.45rem';
+        extReason.style.fontSize = '0.8rem';
+        const extBtn = document.createElement('button');
+        extBtn.type = 'submit';
+        extBtn.className = 'btn btn-primary btn-sm';
+        extBtn.textContent = '+Min';
+        extForm.appendChild(minIn);
+        extForm.appendChild(extReason);
+        extForm.appendChild(extBtn);
+        wrap.appendChild(extForm);
+
+        const fsForm = document.createElement('form');
+        fsForm.action = `/proctor/sessions/${sessionId}/participants/${c.participant_id}/force-submit`;
+        fsForm.method = 'post';
+        fsForm.style.display = 'flex';
+        fsForm.style.gap = '0.25rem';
+        fsForm.style.alignItems = 'center';
+        fsForm.setAttribute(
+          'data-confirm',
+          `Force-submit candidate ${c.roll_number} immediately? Answers cannot be resumed afterward.`
+        );
+        const fsReason = document.createElement('input');
+        fsReason.type = 'text';
+        fsReason.name = 'reason';
+        fsReason.className = 'form-control';
+        fsReason.placeholder = 'Force-submit reason...';
+        fsReason.required = true;
+        fsReason.minLength = 4;
+        fsReason.style.padding = '0.25rem 0.45rem';
+        fsReason.style.fontSize = '0.8rem';
+        const dqLabel = document.createElement('label');
+        dqLabel.style.fontSize = '0.75rem';
+        dqLabel.style.display = 'inline-flex';
+        dqLabel.style.alignItems = 'center';
+        dqLabel.style.gap = '0.2rem';
+        dqLabel.style.whiteSpace = 'nowrap';
+        const dqBox = document.createElement('input');
+        dqBox.type = 'checkbox';
+        dqBox.name = 'disqualify';
+        dqBox.value = '1';
+        dqLabel.appendChild(dqBox);
+        dqLabel.appendChild(document.createTextNode(' DQ'));
+        const fsBtn = document.createElement('button');
+        fsBtn.type = 'submit';
+        fsBtn.className = 'btn btn-danger btn-sm';
+        fsBtn.textContent = 'Force End';
+        fsForm.appendChild(fsReason);
+        fsForm.appendChild(dqLabel);
+        fsForm.appendChild(fsBtn);
+        wrap.appendChild(fsForm);
+      }
+      actionTd.appendChild(wrap);
+    } else {
+      const waitSpan = document.createElement('span');
+      waitSpan.style.color = 'var(--text-muted)';
+      waitSpan.style.fontSize = '0.82rem';
+      waitSpan.textContent = 'Not entered exam room';
+      actionTd.appendChild(waitSpan);
+    }
+    tr.appendChild(actionTd);
+    return tr;
+  }
+
+  function renderProctorEvents(events) {
+    if (!eventsContainer) return;
+    if (eventsCountEl) eventsCountEl.textContent = String(events.length);
+    eventsContainer.textContent = '';
+
+    if (events.length === 0) {
+      const p = document.createElement('p');
+      p.style.color = 'var(--text-muted)';
+      p.style.margin = '0';
+      p.textContent = 'No browser anomalies or proctor interventions recorded.';
+      eventsContainer.appendChild(p);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'table-responsive';
+    const table = document.createElement('table');
+    table.className = 'table';
+
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    ['Timestamp (UTC)', 'Roll No', 'Event Type', 'Details'].forEach((hdr) => {
+      const th = document.createElement('th');
+      th.textContent = hdr;
+      headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    events.forEach((ev) => {
+      const tr = document.createElement('tr');
+      const tsTd = document.createElement('td');
+      const tsCode = document.createElement('code');
+      tsCode.textContent = ev.occurred_at || '';
+      tsTd.appendChild(tsCode);
+      tr.appendChild(tsTd);
+
+      const rTd = document.createElement('td');
+      const rCode = document.createElement('code');
+      rCode.textContent = ev.roll_number || '';
+      rTd.appendChild(rCode);
+      tr.appendChild(rTd);
+
+      const tTd = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = 'badge badge-secondary';
+      badge.textContent = ev.event_type || '';
+      tTd.appendChild(badge);
+      tr.appendChild(tTd);
+
+      const dTd = document.createElement('td');
+      const dCode = document.createElement('code');
+      dCode.style.fontSize = '0.8rem';
+      dCode.textContent = ev.details || '';
+      dTd.appendChild(dCode);
+      tr.appendChild(dTd);
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    eventsContainer.appendChild(wrap);
+  }
+
+  function applyCandidates(candidates) {
+    if (candidatesBody) {
+      candidatesBody.textContent = '';
+      candidates.forEach((c) => candidatesBody.appendChild(buildProctorCandidateRow(c)));
+    }
+    lastCandidatesSig = buildCandidatesSig(candidates);
+    deferredCandidates = null;
+    setLiveBadgeStatus(liveBadge, 'Live Sync', false);
+  }
+
+  if (candidatesBody) {
+    candidatesBody.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (deferredCandidates && !isProctorInteracting()) {
+          applyCandidates(deferredCandidates);
+        }
+      }, 0);
+    });
+  }
+
+  async function pollProctor() {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const res = await fetch(`/api/proctor/sessions/${sessionId}`, {
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403 || res.status === 404) clearInterval(pollTimer);
+        return;
+      }
+
+      const data = await res.json();
+      const summary = data.summary || {};
+      if (onlineEl) onlineEl.textContent = String(summary.online ?? 0);
+      if (staleEl) staleEl.textContent = String(summary.stale ?? 0);
+      if (offlineEl) offlineEl.textContent = String(summary.offline ?? 0);
+      if (submittedEl) submittedEl.textContent = String(summary.submitted ?? 0);
+      if (anomaliesEl) anomaliesEl.textContent = String(summary.total_anomalies ?? 0);
+      if (rosterEl) rosterEl.textContent = String(summary.total_roster ?? 0);
+
+      const events = data.recent_events || [];
+      const nextEventsSig = buildEventsSig(events);
+      if (nextEventsSig !== lastEventsSig) {
+        lastEventsSig = nextEventsSig;
+        renderProctorEvents(events);
+      }
+
+      const candidates = data.candidates || [];
+      const nextCandSig = buildCandidatesSig(candidates);
+      if (nextCandSig !== lastCandidatesSig) {
+        if (isProctorInteracting()) {
+          deferredCandidates = candidates;
+          setLiveBadgeStatus(liveBadge, 'Updates Waiting', true);
+        } else {
+          applyCandidates(candidates);
+        }
+      }
+    } catch (err) {
+      // Ignore transient polling failures
+    }
+  }
+
+  const pollTimer = setInterval(pollProctor, 4000);
+}
+
+/**
+ * Candidate Post-Submit Receipt Live Publish Watcher (~4s polling until Exam Controller publishes).
+ */
+function initCbtSubmittedMonitor() {
+  const monitor = document.getElementById('cbtReceiptMonitor');
+  if (!monitor || monitor.dataset.resultsPublished === '1') return;
+
+  const sessionCode = monitor.dataset.sessionCode;
+  const admitCode = monitor.dataset.admitCode || '';
+  if (!sessionCode) return;
+
+  const statusCell = document.getElementById('cbtReceiptPublishStatus');
+  const actionsWrap = document.getElementById('cbtReceiptActions');
+
+  async function pollPublishStatus() {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const qs = admitCode ? `?admit_code=${encodeURIComponent(admitCode)}` : '';
+      const res = await fetch(`/api/cbt/sessions/${encodeURIComponent(sessionCode)}/receipt${qs}`, {
+        headers: { 'Accept': 'application/json' },
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403 || res.status === 404) clearInterval(pollTimer);
+        return;
+      }
+
+      const data = await res.json();
+      if (!data.results_published) return;
+
+      monitor.dataset.resultsPublished = '1';
+      clearInterval(pollTimer);
+
+      if (statusCell) {
+        statusCell.textContent = '';
+        const pubBadge = document.createElement('span');
+        pubBadge.className = 'badge badge-active';
+        pubBadge.textContent = 'Published';
+        statusCell.appendChild(pubBadge);
+      }
+
+      const targetAdmit = data.admit_code || admitCode;
+      if (actionsWrap && !document.getElementById('viewOfficialScorecardBtn')) {
+        const btn = document.createElement('a');
+        btn.id = 'viewOfficialScorecardBtn';
+        btn.href = `/cbt/${encodeURIComponent(sessionCode)}/result${targetAdmit ? `?admit_code=${encodeURIComponent(targetAdmit)}` : ''}`;
+        btn.className = 'btn btn-primary';
+        btn.textContent = 'View Official Scorecard & Answer Key';
+        actionsWrap.insertBefore(btn, actionsWrap.firstChild);
+      }
+
+      showLiveAlertBanner(
+        'Official CBT results have been published! Click below to view your scorecard and answer key.',
+        { variant: 'success' }
+      );
+    } catch (err) {
+      // Ignore transient network errors
+    }
+  }
+
+  const pollTimer = setInterval(pollPublishStatus, 4000);
 }
 
 

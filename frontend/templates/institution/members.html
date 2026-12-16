@@ -68,8 +68,14 @@
 </div>
 
 <!-- Members Table -->
-<div class="card" style="margin-bottom: 1.5rem;">
-  <div class="card-title">Institution Memberships ({{ memberships|length }})</div>
+<div class="card" id="institutionMembersMonitor" style="margin-bottom: 1.5rem;">
+  <div class="card-title" style="justify-content: space-between; gap: 0.75rem;">
+    <span>Institution Memberships (<span id="membersTotalCount">{{ memberships|length }}</span>)</span>
+    <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+      <span id="membersPendingPill" class="badge badge-warning" {% if not pending_count %}style="display:none;"{% endif %}>{{ pending_count or 0 }} Pending</span>
+      <span id="membersLiveStatus" class="badge badge-active"><span class="pulse-dot" aria-hidden="true"></span> Live Sync</span>
+    </span>
+  </div>
   <div class="table-responsive">
     <table class="table">
       <thead>
@@ -81,9 +87,12 @@
           <th style="text-align: right;">Governance Action</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="institutionMembersBody">
         {% for mem in memberships %}
-        <tr>
+        <tr class="{% if mem.status == 'pending' %}row-pending{% endif %}"
+            data-member-id="{{ mem.id }}"
+            data-member-role="{{ mem.role }}"
+            data-member-status="{{ mem.status }}">
           <td><strong>{{ mem.user.name if mem.user else 'User #' ~ mem.user_id }}</strong></td>
           <td><code>{{ mem.user.email if mem.user else '' }}</code></td>
           <td><span class="badge badge-secondary" style="text-transform: capitalize;">{{ mem.role.replace('_', ' ') }}</span></td>
@@ -97,24 +106,36 @@
             {% endif %}
           </td>
           <td style="text-align: right;">
-            <form action="/institution/members/{{ mem.id }}/review" method="post" style="display: inline-flex; gap: 0.4rem; align-items: center;">
-              <select name="role" class="form-control" style="padding: 0.2rem 0.4rem; font-size: 0.8rem; width: auto;">
-                <option value="instructor" {% if mem.role == 'instructor' %}selected{% endif %}>Instructor</option>
-                <option value="exam_controller" {% if mem.role == 'exam_controller' %}selected{% endif %}>Exam Controller</option>
-                <option value="proctor" {% if mem.role == 'proctor' %}selected{% endif %}>Proctor</option>
-                <option value="cbt_candidate" {% if mem.role == 'cbt_candidate' %}selected{% endif %}>CBT Candidate</option>
-                <option value="institution_admin" {% if mem.role == 'institution_admin' %}selected{% endif %}>Institution Admin</option>
-              </select>
-              {% if mem.status == 'pending' %}
-                <button type="submit" name="member_status" value="active" class="btn btn-success btn-sm">Approve</button>
-                <button type="submit" name="member_status" value="rejected" class="btn btn-danger btn-sm">Reject</button>
-              {% elif mem.status == 'active' %}
-                <button type="submit" name="member_status" value="active" class="btn btn-secondary btn-sm">Update Role</button>
-                <button type="submit" name="member_status" value="suspended" class="btn btn-danger btn-sm">Suspend</button>
-              {% else %}
-                <button type="submit" name="member_status" value="active" class="btn btn-success btn-sm">Reactivate</button>
+            <div class="member-actions-wrap">
+              <form action="/institution/members/{{ mem.id }}/review" method="post">
+                <select name="role" class="form-control member-role-select">
+                  <option value="instructor" {% if mem.role == 'instructor' %}selected{% endif %}>Instructor</option>
+                  <option value="exam_controller" {% if mem.role == 'exam_controller' %}selected{% endif %}>Exam Controller</option>
+                  <option value="proctor" {% if mem.role == 'proctor' %}selected{% endif %}>Proctor</option>
+                  <option value="cbt_candidate" {% if mem.role == 'cbt_candidate' %}selected{% endif %}>CBT Candidate</option>
+                  <option value="institution_admin" {% if mem.role == 'institution_admin' %}selected{% endif %}>Institution Admin</option>
+                </select>
+                {% if mem.status == 'pending' %}
+                  <button type="submit" name="member_status" value="active" class="btn btn-success btn-sm">Approve</button>
+                  <button type="submit" name="member_status" value="rejected" class="btn btn-danger btn-sm">Reject</button>
+                {% elif mem.status == 'active' %}
+                  <button type="submit" name="member_status" value="active" class="btn btn-secondary btn-sm">Update Role</button>
+                  <button type="submit" name="member_status" value="suspended" class="btn btn-danger btn-sm">Suspend</button>
+                {% else %}
+                  <button type="submit" name="member_status" value="active" class="btn btn-success btn-sm">Reactivate</button>
+                {% endif %}
+              </form>
+              {% if mem.status not in ('active', 'pending') %}
+              <form action="/institution/members/{{ mem.id }}/remove"
+                    method="post"
+                    data-confirm="Remove {{ mem.user.name if mem.user else 'this member' }} from {{ institution.name }}? This clears their membership record and frees any workspace seat."
+                    data-confirm-title="Remove Member"
+                    data-confirm-submit-label="Remove Member"
+                    data-confirm-variant="btn-danger">
+                <button type="submit" class="btn btn-danger btn-sm" title="Remove inactive member from directory">Remove</button>
+              </form>
               {% endif %}
-            </form>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -124,33 +145,35 @@
 </div>
 
 <!-- Sent Invites -->
-<div class="card">
-  <div class="card-title">Invitation Log ({{ invites|length }})</div>
-  {% if invites %}
-  <div class="table-responsive">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Email</th>
-          <th>Intended Role</th>
-          <th>Status</th>
-          <th>Expires At</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for inv in invites %}
-        <tr>
-          <td><code>{{ inv.email }}</code></td>
-          <td>{{ inv.intended_role }}</td>
-          <td>{% if inv.accepted_at %}<span class="badge badge-active">Accepted</span>{% else %}<span class="badge badge-warning">Pending</span>{% endif %}</td>
-          <td style="font-size: 0.85rem; color: var(--text-muted);">{{ inv.expires_at[:19].replace('T', ' ') }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<div class="card" id="institutionInvitesCard">
+  <div class="card-title"><span>Invitation Log (<span id="invitesTotalCount">{{ invites|length }}</span>)</span></div>
+  <div id="institutionInvitesContainer">
+    {% if invites %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Intended Role</th>
+            <th>Status</th>
+            <th>Expires At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invites %}
+          <tr data-invite-id="{{ inv.id }}" data-invite-accepted="{{ '1' if inv.accepted_at else '0' }}">
+            <td><code>{{ inv.email }}</code></td>
+            <td>{{ inv.intended_role }}</td>
+            <td>{% if inv.accepted_at %}<span class="badge badge-active">Accepted</span>{% else %}<span class="badge badge-warning">Pending</span>{% endif %}</td>
+            <td style="font-size: 0.85rem; color: var(--text-muted);">{{ inv.expires_at[:19].replace('T', ' ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p style="color: var(--text-muted); text-align: center; padding: 1.5rem;">No invitations sent yet.</p>
+    {% endif %}
   </div>
-  {% else %}
-    <p style="color: var(--text-muted); text-align: center; padding: 1.5rem;">No invitations sent yet.</p>
-  {% endif %}
 </div>
 {% endblock %}

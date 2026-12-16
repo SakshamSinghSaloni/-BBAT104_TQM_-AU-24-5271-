@@ -1,0 +1,41 @@
+{% macro quiz_live_status(quiz, active_sessions) -%}
+{% if quiz.mode != 'cbt' and active_sessions -%}
+<div class="quiz-live-indicator">
+  <span class="quiz-live-label"><span class="pulse-dot" aria-hidden="true"></span> Live:</span>
+  {% for s in active_sessions[:3] -%}
+  <a href="/sessions/{{ s.id }}/results" class="quiz-live-code" title="Open live room {{ s.session_code }} ({{ s.participants|length }} enrolled)">{{ s.session_code }}</a>
+  {%- endfor %}
+  {% if active_sessions|length > 3 -%}
+  <span class="quiz-live-more">+{{ active_sessions|length - 3 }} more</span>
+  {%- endif %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{% macro quiz_session_actions(quiz, active_sessions, tenant_ctx, equal_width=false) -%}
+{% set btn_cls = "btn-action-equal" if equal_width else "" -%}
+{% if quiz.mode == 'cbt' -%}
+  {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.allow_cbt_mode and tenant_ctx.role in ['exam_controller', 'institution_admin'] -%}
+  <a href="/controller/cbt" class="btn btn-primary btn-sm {{ btn_cls }}" title="Schedule Real CBT exam window, lock paper, and import roster">Schedule CBT</a>
+  {%- elif tenant_ctx and tenant_ctx.is_active_member and not tenant_ctx.allow_cbt_mode and tenant_ctx.role == 'institution_admin' -%}
+  <a href="/institution/billing" class="btn btn-secondary btn-sm {{ btn_cls }}" title="Upgrade plan to schedule Real CBT exams">Upgrade for CBT</a>
+  {%- else -%}
+  <button type="button" class="btn btn-secondary btn-sm {{ btn_cls }}" disabled title="Only an Exam Controller or Institution Admin on an Institutional Pro+ plan can schedule Real CBT sessions">Controller Only</button>
+  {%- endif %}
+{%- elif active_sessions -%}
+  {% set primary_live = active_sessions[0] -%}
+  {% set active_codes = active_sessions | map(attribute='session_code') | join(', ') -%}
+  <a href="/sessions/{{ primary_live.id }}/results" class="btn btn-success btn-sm {{ btn_cls }}" title="Open active session {{ primary_live.session_code }}">View Live</a>
+  <form action="/quizzes/{{ quiz.id }}/sessions" method="post"
+        data-confirm="This quiz already has {{ active_sessions|length }} active session{% if active_sessions|length != 1 %}s{% endif %} ({{ active_codes }}). Launching another session will generate a separate room code. Continue?"
+        data-confirm-title="Launch Another Live Session?"
+        data-confirm-submit-label="Launch New Room"
+        data-confirm-variant="btn-primary">
+    <button type="submit" class="btn btn-secondary btn-sm {{ btn_cls }}" title="Start an additional parallel room with a new session code">+ New Session</button>
+  </form>
+{%- else -%}
+  <form action="/quizzes/{{ quiz.id }}/sessions" method="post">
+    <button type="submit" class="btn btn-success btn-sm {{ btn_cls }}">Launch Session</button>
+  </form>
+{%- endif %}
+{%- endmacro %}

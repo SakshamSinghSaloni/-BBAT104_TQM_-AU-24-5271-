@@ -93,6 +93,8 @@ def get_register(
 ):
     """Render the unified Solo Educator / Institution / Join-By-Code onboarding view."""
     if ctx and tab not in ("join",):
+        if ctx.institution is None:
+            return RedirectResponse(url="/auth/register?tab=join", status_code=status.HTTP_303_SEE_OTHER)
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
     active_tab = tab if tab in ("solo", "institution", "join") else "solo"
     return templates.TemplateResponse(
@@ -224,7 +226,7 @@ def post_join_institution(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    target_inst_id = ctx.institution_id if ctx and ctx.institution_id else inst.id
+    target_inst_id = ctx.institution_id if (ctx and ctx.is_active_member and ctx.institution_id) else inst.id
     response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, user.id, institution_id=target_inst_id)
     return response

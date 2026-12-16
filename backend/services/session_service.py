@@ -118,6 +118,15 @@ class SessionService:
         """List sessions created by a specific instructor."""
         return self.session_repo.list_sessions_by_creator(creator_id, institution_id=institution_id)
 
+    @staticmethod
+    def group_active_sessions_by_quiz(sessions: List[Session]) -> Dict[int, List[Session]]:
+        """Group active sessions by quiz_id, preserving caller ordering (newest-first)."""
+        grouped: Dict[int, List[Session]] = {}
+        for session in sessions:
+            if session.status == "active":
+                grouped.setdefault(session.quiz_id, []).append(session)
+        return grouped
+
     def get_instructor_stats(
         self,
         instructor_id: int,

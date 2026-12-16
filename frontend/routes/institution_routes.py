@@ -39,6 +39,37 @@ def _require_admin_ctx(ctx: Optional[TenantContext]):
     return None
 
 
+def _render_members_page(
+    request: Request,
+    db: Session,
+    ctx: TenantContext,
+    *,
+    invited_link: Optional[str] = None,
+    flash_message: Optional[str] = None,
+    flash_type: str = "info",
+    status_code: int = status.HTTP_200_OK,
+):
+    assert ctx.institution_id is not None
+    data = InstitutionService(db).list_members_and_invites(ctx.institution_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="institution/members.html",
+        context={
+            "request": request,
+            "current_user": ctx.user,
+            "tenant_ctx": ctx,
+            "institution": data["institution"],
+            "memberships": data["memberships"],
+            "invites": data["invites"],
+            "pending_count": data["pending_count"],
+            "invited_link": invited_link,
+            "flash_message": flash_message,
+            "flash_type": flash_type,
+        },
+        status_code=status_code,
+    )
+
+
 @router.get("/members", response_class=HTMLResponse)
 def institution_members_page(
     request: Request,
@@ -74,6 +105,7 @@ def institution_members_page(
             "institution": data["institution"],
             "memberships": data["memberships"],
             "invites": data["invites"],
+            "pending_count": data["pending_count"],
             "invited_link": invited_link,
             "flash_message": flash_msg,
             "flash_type": flash_type,
@@ -113,20 +145,12 @@ def send_institution_invite_form(
             if isinstance(exc, ValidationError)
             else (exc.detail if isinstance(exc, HTTPException) else str(exc))
         )
-        data = inst_service.list_members_and_invites(ctx.institution_id)
-        return templates.TemplateResponse(
-            request=request,
-            name="institution/members.html",
-            context={
-                "request": request,
-                "current_user": ctx.user,
-                "tenant_ctx": ctx,
-                "institution": data["institution"],
-                "memberships": data["memberships"],
-                "invites": data["invites"],
-                "flash_message": err_msg,
-                "flash_type": "danger",
-            },
+        return _render_members_page(
+            request,
+            db,
+            ctx,
+            flash_message=err_msg,
+            flash_type="danger",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -155,6 +179,36 @@ def review_member_form(
         new_role=payload.role,
         new_status=payload.status,
     )
+    return RedirectResponse(url="/institution/members", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/members/{membership_id}/remove")
+def remove_member_form(
+    membership_id: int,
+    request: Request,
+    ctx: Optional[TenantContext] = Depends(get_tenant_context_optional),
+    db: Session = Depends(get_db),
+):
+    """Remove a suspended or rejected member record from the institution."""
+    guard = _require_admin_ctx(ctx)
+    if guard:
+        return guard
+    assert ctx is not None and ctx.institution_id is not None
+
+    try:
+        InstitutionService(db).remove_membership(
+            institution_id=ctx.institution_id,
+            membership_id=membership_id,
+        )
+    except HTTPException as exc:
+        return _render_members_page(
+            request,
+            db,
+            ctx,
+            flash_message=exc.detail,
+            flash_type="danger",
+            status_code=exc.status_code,
+        )
     return RedirectResponse(url="/institution/members", status_code=status.HTTP_303_SEE_OTHER)
 
 

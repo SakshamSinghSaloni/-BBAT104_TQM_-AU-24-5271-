@@ -218,6 +218,140 @@ def test_session_results_page_renders_live_sync_monitor(auth_client):
     assert 'id="leaderboardContainer"' in html
 
 
+def test_session_code_copy_resets_via_canonical_code_and_css_class(auth_client):
+    """Ensure #sessionCodeBadge copies canonical code, flashes ~1s via CSS class, and never sticks on COPIED!."""
+    quiz_resp = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Copy Badge Reset Quiz", "description": "Verify click-to-copy reset."},
+    ).json()
+    sess_resp = auth_client.post("/api/sessions", json={"quiz_id": quiz_resp["id"]}).json()
+    session_id = sess_resp["id"]
+    session_code = sess_resp["session_code"]
+
+    results_page = auth_client.get(f"/sessions/{session_id}/results")
+    assert results_page.status_code == 200
+    assert 'id="sessionCodeBadge"' in results_page.text
+    assert f'data-code="{session_code}"' in results_page.text
+
+    js_resp = auth_client.get("/static/js/app.js")
+    assert js_resp.status_code == 200
+    js_block = js_resp.text.split("function initSessionCodeCopy()")[1].split("/**", 1)[0]
+    assert "canonicalCode" in js_block
+    assert "clearTimeout(copyResetTimer)" in js_block
+    assert "classList.add('is-copied')" in js_block
+    assert "classList.remove('is-copied')" in js_block
+    assert "1000" in js_block
+    assert "badge.style.background" not in js_block
+
+    css_resp = auth_client.get("/static/css/style.css")
+    assert css_resp.status_code == 200
+    assert ".session-code-hero.is-copied" in css_resp.text
+
+
+def test_dashboard_and_quiz_library_surface_live_sessions_and_poka_yoke_guard(auth_client):
+    """
+    Verify state-aware Quiz Library & /quizzes UI (Option 1):
+    - Idle quiz shows 'Launch Session' without live pill.
+    - Active quiz shows live code pill, 'View Live', and Poka-Yoke '+ New Session' confirm guard.
+    - Multiple active sessions remain supported when confirmed and revert cleanly to 'Launch Session' after ending.
+    """
+    quiz = auth_client.post(
+        "/api/quizzes",
+        json={"title": "State-Aware Live Quiz", "description": "Verify Option 1 parity.", "mode": "learning"},
+    ).json()
+    quiz_id = quiz["id"]
+
+    for path in ("/dashboard", "/quizzes"):
+        html = auth_client.get(path).text
+        assert "Launch Session" in html
+        assert "View Live" not in html
+        assert "+ New Session" not in html
+        assert "quiz-live-indicator" not in html
+
+    sess1 = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    code1 = sess1["session_code"]
+    sid1 = sess1["id"]
+
+    for path in ("/dashboard", "/quizzes"):
+        html = auth_client.get(path).text
+        assert "quiz-live-indicator" in html
+        assert code1 in html
+        assert f'href="/sessions/{sid1}/results"' in html
+        assert "View Live" in html
+        assert "+ New Session" in html
+        assert 'data-confirm-title="Launch Another Live Session?"' in html
+        assert 'data-confirm-variant="btn-primary"' in html
+        assert f"1 active session ({code1})" in html
+        assert ">Launch Session<" not in html
+
+    sess2 = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    code2 = sess2["session_code"]
+    sid2 = sess2["id"]
+
+    for path in ("/dashboard", "/quizzes"):
+        html = auth_client.get(path).text
+        assert code1 in html
+        assert code2 in html
+        assert f'href="/sessions/{sid2}/results"' in html
+        assert "2 active sessions" in html
+
+    auth_client.post(f"/sessions/{sid1}/end")
+    auth_client.post(f"/sessions/{sid2}/end")
+
+    for path in ("/dashboard", "/quizzes"):
+        html = auth_client.get(path).text
+        assert "quiz-live-indicator" not in html
+        assert "View Live" not in html
+        assert "+ New Session" not in html
+        assert ">Launch Session<" in html
+
+
+def test_learning_mode_take_page_renders_auto_advance_without_next_button(client, auth_client):
+    """Verify Learning Mode removes manual Next button and ships guarded 1.5s auto-advance feedback."""
+    quiz = auth_client.post(
+        "/api/quizzes",
+        json={"title": "Auto Advance Drill", "description": "Learning mode flow.", "mode": "learning"},
+    ).json()
+    quiz_id = quiz["id"]
+    q_resp = auth_client.post(
+        f"/api/quizzes/{quiz_id}/questions",
+        json={
+            "question_text": "Which TQM tool graphs causes?",
+            "question_type": "mcq",
+            "options": ["Fishbone Diagram", "Checklist"],
+            "correct_answer": "Fishbone Diagram",
+            "points": 1,
+        },
+    )
+    assert q_resp.status_code == 201
+    sess = auth_client.post("/api/sessions", json={"quiz_id": quiz_id}).json()
+    join_resp = client.post(
+        "/join",
+        data={"session_code": sess["session_code"], "student_name": "Auto Tester", "student_identifier": "LM-01"},
+        follow_redirects=False,
+    )
+    assert join_resp.status_code == 303
+
+    take_page = client.get(join_resp.headers["location"])
+    assert take_page.status_code == 200
+    assert 'id="learningRunnerApp"' in take_page.text
+    assert 'id="submitBtn_0"' in take_page.text
+    assert "btn-next-step" not in take_page.text
+    assert 'id="nextBtn_0"' not in take_page.text
+
+    js_resp = client.get("/static/js/app.js")
+    assert js_resp.status_code == 200
+    runner_js = js_resp.text.split("function initLearningRunner()")[1].split("/**\n * Live Session Results", 1)[0]
+    assert "AUTO_ADVANCE_DELAY_MS = 1500" in runner_js
+    assert "lockPowerupButtonsForTransition" in runner_js
+    assert "renderFeedbackBanner" in runner_js
+    assert "setTimeout(() => {\n        advanceStep(stepIndex);\n      }, AUTO_ADVANCE_DELAY_MS);" in runner_js.replace("\r\n", "\n")
+
+    css_resp = client.get("/static/css/style.css")
+    assert css_resp.status_code == 200
+    assert ".feedback-advance-note" in css_resp.text
+
+
 def test_take_page_and_submit_redirects_when_session_ended(client, auth_client):
     """Verify DEF-016: Student refreshing or submitting on ended session is redirected to /join with notice."""
     quiz_resp = auth_client.post(

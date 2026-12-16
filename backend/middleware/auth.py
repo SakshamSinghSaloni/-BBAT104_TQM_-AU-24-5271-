@@ -36,6 +36,7 @@ class TenantContext:
     active_plan: Optional[Any] = None
     allow_cbt_mode: bool = False
     allow_proctoring: bool = False
+    pending_member_count: int = 0
 
     def __post_init__(self) -> None:
         if self.active_plan is not None:
@@ -45,6 +46,15 @@ class TenantContext:
     @property
     def is_solo(self) -> bool:
         return bool(self.institution and self.institution.inst_type == "solo")
+
+    @property
+    def workspace_badge_label(self) -> Optional[str]:
+        """Return clean navbar badge label: account type ('Solo') or org name for institutions."""
+        if self.institution is None:
+            return None
+        if self.institution.inst_type == "solo":
+            return "Solo"
+        return self.institution.name
 
     @property
     def plan_code(self) -> str:
@@ -181,12 +191,23 @@ def get_tenant_context_optional(
         else:
             fallback_code = "solo" if inst.inst_type == "solo" else "free_trial"
             active_plan = sub_repo.get_plan_by_code(fallback_code)
+    pending_member_count = 0
+    if (
+        inst is not None
+        and inst.inst_type != "solo"
+        and active_mem is not None
+        and active_mem.status == "active"
+        and active_mem.role == "institution_admin"
+    ):
+        pending_member_count = inst_repo.count_pending_memberships(inst.id)
+
     return TenantContext(
         user=user,
         active_membership=active_mem,
         institution=inst,
         memberships=memberships,
         active_plan=active_plan,
+        pending_member_count=pending_member_count,
     )
 
 

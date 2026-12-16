@@ -3,7 +3,11 @@
 {% block title %}CBT Submission Confirmed — {{ receipt.session_code }}{% endblock %}
 
 {% block content %}
-<div style="max-width: 640px; margin: 2.5rem auto;">
+<div style="max-width: 640px; margin: 2.5rem auto;"
+     id="cbtReceiptMonitor"
+     data-session-code="{{ receipt.session_code }}"
+     data-admit-code="{{ receipt.admit_code }}"
+     data-results-published="{{ '1' if receipt.results_published else '0' }}">
   <div class="card" style="border-top: 4px solid #16a34a; padding: 2rem;">
     <div style="text-align: center; margin-bottom: 1.5rem;">
       <span class="badge badge-active">CBT Submission Receipt</span>
@@ -48,7 +52,7 @@
           </tr>
           <tr>
             <th>Official Scorecard Status</th>
-            <td>
+            <td id="cbtReceiptPublishStatus">
               {% if receipt.results_published %}
                 <span class="badge badge-active">Published</span>
               {% else %}
@@ -60,9 +64,9 @@
       </table>
     </div>
 
-    <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+    <div id="cbtReceiptActions" style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
       {% if receipt.results_published %}
-      <a href="/cbt/{{ receipt.session_code }}/result?admit_code={{ receipt.admit_code }}" class="btn btn-primary">View Official Scorecard &amp; Answer Key</a>
+      <a href="/cbt/{{ receipt.session_code }}/result?admit_code={{ receipt.admit_code }}" id="viewOfficialScorecardBtn" class="btn btn-primary">View Official Scorecard &amp; Answer Key</a>
       {% endif %}
       <a href="/cbt/admit-card/{{ receipt.admit_code }}" class="btn btn-secondary">View Hall Ticket</a>
       <a href="/cbt/checkin" class="btn btn-secondary">CBT Check-In Home</a>

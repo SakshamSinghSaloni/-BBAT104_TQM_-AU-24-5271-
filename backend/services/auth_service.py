@@ -113,6 +113,7 @@ class AuthService:
                 active_mem.institution.name if active_mem and active_mem.institution else None
             ),
             active_role=active_mem.role if active_mem else None,
+            active_membership_status=active_mem.status if active_mem else None,
             memberships=summaries,
             created_at=user.created_at,
         )
@@ -147,6 +148,13 @@ class AuthService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User not found.",
             )
+        # Keep any owned Solo workspace name synchronized so Super Admin/API never sees stale names
+        solo_inst = InstitutionRepository(self.db).get_by_canonical_name(
+            f"solo:{user.email.strip().lower()}"
+        )
+        if solo_inst is not None and solo_inst.inst_type == "solo":
+            solo_inst.name = f"{name} (Solo)"
+            self.db.commit()
         return user
 
     def change_password(self, user_id: int, current_pwd: str, new_pwd: str) -> bool:

@@ -40,6 +40,22 @@ STRICT_CSP_HEADER = (
     "form-action 'self'"
 )
 
+# Swagger UI (/docs) & ReDoc (/redoc) load CDN bundles and Swagger's inline initializer;
+# keep STRICT_CSP_HEADER enforced everywhere else in the application.
+DOCS_CSP_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc"})
+DOCS_CSP_HEADER = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+    "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.jsdelivr.net https://cdn.redoc.ly; "
+    "font-src 'self' data: https://fonts.gstatic.com; "
+    "worker-src 'self' blob:; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none'; "
+    "form-action 'self'"
+)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -82,7 +98,8 @@ async def security_and_cache_middleware(request: Request, call_next):
             )
 
     response = await call_next(request)
-    response.headers["Content-Security-Policy"] = STRICT_CSP_HEADER
+    csp_policy = DOCS_CSP_HEADER if request.url.path in DOCS_CSP_PATHS else STRICT_CSP_HEADER
+    response.headers["Content-Security-Policy"] = csp_policy
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

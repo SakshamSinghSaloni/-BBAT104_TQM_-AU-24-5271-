@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import List, Optional
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from backend.db_models import Institution, InstitutionInvite, InstitutionMembership, User
@@ -106,12 +106,41 @@ class InstitutionRepository:
         return list(self.db.execute(stmt).scalars().all())
 
     def list_memberships_for_institution(self, institution_id: int) -> List[InstitutionMembership]:
+        status_priority = case(
+            (InstitutionMembership.status == "pending", 0),
+            (InstitutionMembership.status == "active", 1),
+            else_=2,
+        )
+        secondary_order = case(
+            (InstitutionMembership.status == "pending", -InstitutionMembership.id),
+            else_=InstitutionMembership.id,
+        )
         stmt = (
             select(InstitutionMembership)
             .where(InstitutionMembership.institution_id == institution_id)
-            .order_by(InstitutionMembership.id.asc())
+            .order_by(status_priority.asc(), secondary_order.asc())
         )
         return list(self.db.execute(stmt).scalars().all())
+
+    def list_pending_memberships(self, institution_id: int) -> List[InstitutionMembership]:
+        """List pending join requests for an institution ordered newest-first."""
+        stmt = (
+            select(InstitutionMembership)
+            .where(
+                InstitutionMembership.institution_id == institution_id,
+                InstitutionMembership.status == "pending",
+            )
+            .order_by(InstitutionMembership.id.desc())
+        )
+        return list(self.db.execute(stmt).scalars().all())
+
+    def count_pending_memberships(self, institution_id: int) -> int:
+        """Count memberships awaiting admin approval for an institution."""
+        stmt = select(func.count(InstitutionMembership.id)).where(
+            InstitutionMembership.institution_id == institution_id,
+            InstitutionMembership.status == "pending",
+        )
+        return int(self.db.execute(stmt).scalar() or 0)
 
     def count_active_admins(self, institution_id: int) -> int:
         stmt = select(InstitutionMembership).where(
@@ -149,6 +178,13 @@ class InstitutionRepository:
             self.db.flush()
         return membership
 
+    def delete_membership(self, membership: InstitutionMembership, *, commit: bool = True) -> None:
+        self.db.delete(membership)
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
+
     def update_membership(
         self,
         membership: InstitutionMembership,
@@ -168,6 +204,13 @@ class InstitutionRepository:
         else:
             self.db.flush()
         return membership
+
+    def delete_membership(self, membership: InstitutionMembership, *, commit: bool = True) -> None:
+        self.db.delete(membership)
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
     # =========================================================================
     # Invitation Operations

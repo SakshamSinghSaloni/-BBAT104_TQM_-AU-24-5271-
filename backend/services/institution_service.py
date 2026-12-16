@@ -444,10 +444,32 @@ class InstitutionService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Institution not found.")
         memberships = self.repo.list_memberships_for_institution(institution_id)
         invites = self.repo.list_invites_for_institution(institution_id)
+        pending_count = sum(1 for m in memberships if m.status == "pending")
         return {
             "institution": inst,
             "memberships": memberships,
             "invites": invites,
+            "pending_count": pending_count,
+        }
+
+    def get_pending_summary(self, institution_id: int) -> Dict[str, Any]:
+        """Return pending approval count and newest pending applicant metadata for admin alerts."""
+        pending = self.repo.list_pending_memberships(institution_id)
+        latest = pending[0] if pending else None
+        return {
+            "pending_count": len(pending),
+            "latest_pending": (
+                {
+                    "id": latest.id,
+                    "user_id": latest.user_id,
+                    "name": latest.user.name if latest.user else f"User #{latest.user_id}",
+                    "email": latest.user.email if latest.user else "",
+                    "role": latest.role,
+                    "created_at": latest.created_at,
+                }
+                if latest is not None
+                else None
+            ),
         }
 
     def review_membership(
@@ -492,6 +514,21 @@ class InstitutionService:
             )
 
         return self.repo.update_membership(membership, role=new_role, status=new_status)
+
+    def remove_membership(self, *, institution_id: int, membership_id: int) -> None:
+        """Remove a non-active (suspended or rejected) membership row from an institution."""
+        membership = self.repo.get_membership_by_id(membership_id)
+        if not membership or membership.institution_id != institution_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Membership record not found in this institution.",
+            )
+        if membership.status == "active":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Suspend an active member before removing them from the institution.",
+            )
+        self.repo.delete_membership(membership)
 
     def rotate_join_code(self, institution_id: int) -> Institution:
         inst = self.repo.get_by_id(institution_id)

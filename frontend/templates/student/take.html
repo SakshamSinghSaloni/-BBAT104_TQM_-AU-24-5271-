@@ -113,16 +113,13 @@
         </div>
       {% endif %}
 
-      <!-- Feedback Banner (Appears after answer submission) -->
+      <!-- Feedback Banner (Appears after answer submission before auto-advance) -->
       <div class="feedback-container" id="feedback_{{ loop.index0 }}" style="display:none;"></div>
 
-      <!-- Action Buttons -->
+      <!-- Action Button -->
       <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
         <button type="button" class="btn btn-primary btn-submit-step" id="submitBtn_{{ loop.index0 }}" data-step-index="{{ loop.index0 }}">
           Submit Answer & Check &rarr;
-        </button>
-        <button type="button" class="btn btn-success btn-next-step" id="nextBtn_{{ loop.index0 }}" data-step-index="{{ loop.index0 }}" style="display:none;">
-          {% if loop.last %}Complete Assessment &rarr;{% else %}Next Question &rarr;{% endif %}
         </button>
       </div>
     </div>

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Online Quiz System{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
-  <link rel="stylesheet" href="/static/css/style.css?v=3.0.2">
+  <link rel="stylesheet" href="/static/css/style.css?v=3.0.10">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -35,7 +35,12 @@
           <li><a href="/proctor">Proctor Console</a></li>
           {% endif %}
           {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' and tenant_ctx.institution and tenant_ctx.institution.inst_type != 'solo' %}
-          <li><a href="/institution/members">Members</a></li>
+          <li>
+            <a href="/institution/members" id="navMembersLink" data-pending-count="{{ tenant_ctx.pending_member_count or 0 }}">
+              Members
+              <span id="navPendingMembersBadge" class="nav-count-badge" {% if not tenant_ctx.pending_member_count %}style="display:none;"{% endif %}>{{ tenant_ctx.pending_member_count or 0 }}</span>
+            </a>
+          </li>
           {% endif %}
           {% if tenant_ctx and tenant_ctx.is_active_member and tenant_ctx.role == 'institution_admin' %}
           <li><a href="/institution/billing">Billing</a></li>
@@ -47,7 +52,11 @@
                 {% for mem in tenant_ctx.memberships %}
                   {% if mem.status == 'active' %}
                   <option value="{{ mem.institution_id }}" {% if mem.institution_id == tenant_ctx.institution_id %}selected{% endif %}>
-                    {{ mem.institution.name if mem.institution else ('Org #' ~ mem.institution_id) }} ({{ mem.role }})
+                    {% if mem.institution and mem.institution.inst_type == 'solo' %}
+                      Solo
+                    {% else %}
+                      {{ mem.institution.name if mem.institution else ('Org #' ~ mem.institution_id) }} ({{ mem.role }})
+                    {% endif %}
                   </option>
                   {% endif %}
                 {% endfor %}
@@ -56,7 +65,9 @@
           </li>
           {% elif tenant_ctx and tenant_ctx.institution %}
           <li>
-            <span class="badge badge-secondary" title="Active Workspace">{{ tenant_ctx.institution.name }}</span>
+            {% set is_solo_ws = tenant_ctx.institution.inst_type == 'solo' %}
+            {% set badge_label = tenant_ctx.workspace_badge_label if tenant_ctx.workspace_badge_label is defined else ('Solo' if is_solo_ws else tenant_ctx.institution.name) %}
+            <span class="badge badge-secondary" id="navWorkspaceBadge" title="{{ 'Account Type' if is_solo_ws else 'Active Workspace' }}">{{ badge_label }}</span>
           </li>
           {% endif %}
           <li>
@@ -80,8 +91,16 @@
   </header>
 
   <!-- Main View Container -->
-  <main class="main-content">
+  <main class="main-content"
+        id="mainWorkspaceContainer"
+        {% if current_user and (not tenant_ctx or not tenant_ctx.is_solo) %}
+        data-ws-watch="1"
+        data-ws-inst-id="{{ tenant_ctx.institution_id if tenant_ctx and tenant_ctx.institution_id else '' }}"
+        data-ws-role="{{ tenant_ctx.role if tenant_ctx and tenant_ctx.role else '' }}"
+        data-ws-status="{{ tenant_ctx.membership_status if tenant_ctx and tenant_ctx.membership_status else 'none' }}"
+        {% endif %}>
     {% include "partials/_flash.html" %}
+    <div id="adminLiveAlertContainer" class="flash-container" style="display:none;" aria-live="polite"></div>
     {% block content %}{% endblock %}
   </main>
 
@@ -93,7 +112,7 @@
     <p>&copy; 2026 Online Quiz Assessment Platform. All rights reserved.</p>
   </footer>
 
-  <script src="/static/js/app.js?v=3.0.2"></script>
+  <script src="/static/js/app.js?v=3.0.10"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

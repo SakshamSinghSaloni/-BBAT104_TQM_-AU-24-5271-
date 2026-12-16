@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}Subscription &amp; Quotas — {{ overview.institution_name }}{% endblock %}
+{% block title %}Subscription &amp; Quotas — {{ 'Solo' if tenant_ctx and tenant_ctx.institution and tenant_ctx.institution.inst_type == 'solo' else overview.institution_name }}{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
     <h1 class="page-title">Subscription &amp; Quotas</h1>
     <p class="page-subtitle">
+      {% if tenant_ctx and tenant_ctx.institution and tenant_ctx.institution.inst_type == 'solo' %}
+      Account Type: <strong>Solo</strong> &bull;
+      {% else %}
       Workspace: <strong>{{ overview.institution_name }}</strong> &bull;
+      {% endif %}
       Plan: <span class="badge badge-primary">{{ overview.plan.name }}</span> &bull;
       Status: <span class="badge {% if overview.subscription_status in ['active', 'trialing'] %}badge-active{% else %}badge-ended{% endif %}" style="text-transform: capitalize;">{{ overview.subscription_status }}</span>
     </p>

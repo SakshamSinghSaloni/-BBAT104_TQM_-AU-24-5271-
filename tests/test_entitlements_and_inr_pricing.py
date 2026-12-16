@@ -260,3 +260,33 @@ def test_alembic_migration_11_inr_currency_upgrade_and_downgrade(tmp_path):
         _run_alembic("upgrade", "head")
     finally:
         engine.dispose()
+
+
+def test_solo_navbar_shows_account_type_without_stale_username(auth_client: TestClient):
+    """Ensure Solo Educator navbar & billing show account type ('Solo'), not redundant/stale username."""
+    dash = auth_client.get("/dashboard")
+    assert dash.status_code == 200
+    assert 'id="navWorkspaceBadge"' in dash.text
+    assert '>Solo</span>' in dash.text
+    assert "(Solo)" not in dash.text
+
+    billing = auth_client.get("/institution/billing")
+    assert billing.status_code == 200
+    assert "Account Type: <strong>Solo</strong>" in billing.text
+    assert "(Solo)" not in billing.text
+
+    # Renaming profile keeps navbar clean and syncs internal Solo workspace record
+    upd = auth_client.put("/api/auth/profile", json={"name": "Prof. Neo Anderson"})
+    assert upd.status_code == 200
+    assert upd.json()["name"] == "Prof. Neo Anderson"
+
+    dash_after = auth_client.get("/dashboard")
+    assert "Prof. Neo Anderson" in dash_after.text
+    assert "Prof. Neo Anderson (Solo)" not in dash_after.text
+    assert "(Solo)" not in dash_after.text
+    assert '>Solo</span>' in dash_after.text
+
+    # Internal institution record stays in sync for Super Admin visibility
+    inst = auth_client.get("/api/institutions/current").json()
+    assert inst["name"] == "Prof. Neo Anderson (Solo)"
+

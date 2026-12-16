@@ -604,3 +604,130 @@ def test_alembic_migration_nine_cbt_responses_and_downgrade(tmp_path):
     assert "cbt_responses" not in tables_after
     assert "server_deadline_utc" not in p_cols_after
     eng.dispose()
+
+
+def test_cbt_save_and_next_loops_back_to_first_question(client):
+    """Verify CBT runner advanceNext() wraps cleanly from the last question back to index 0."""
+    js_resp = client.get("/static/js/app.js")
+    assert js_resp.status_code == 200
+    cbt_block = js_resp.text.split("function initCBTRunner()")[1]
+    assert "function advanceNext()" in cbt_block
+    assert "showQuestion((currentIdx + 1) % cards.length)" in cbt_block
+
+
+def test_cbt_live_sync_anchors_and_monitors_present(tmp_path):
+    """Verify Controller, Proctor, and Candidate Receipt templates expose live-sync anchors and JS monitors."""
+    eng, SessionLocal, override = _make_isolated_app(tmp_path, "cbt_live_sync.db")
+    app.dependency_overrides[get_db] = override
+    try:
+        with (
+            TestClient(app) as sa_client,
+            TestClient(app) as admin_client,
+            TestClient(app) as cand_client,
+        ):
+            s_data, _quiz_id, q_ids, regs = _bootstrap_cbt_exam(SessionLocal, sa_client, admin_client)
+            sid = s_data["session_id"]
+            s_code = s_data["session_code"]
+            admit_1 = regs[0]["admit_code"]
+
+            # 1. Controller Session Detail SSR anchors (before publish)
+            ctrl_html = admin_client.get(f"/controller/sessions/{sid}")
+            assert ctrl_html.status_code == 200
+            for anchor in (
+                'id="controllerCbtMonitor"',
+                f'data-session-id="{sid}"',
+                'data-results-published="0"',
+                'id="controllerLiveStatus"',
+                'id="ctrlCompletedCount"',
+                'id="ctrlAverageScore"',
+                'id="ctrlHighestScore"',
+                'id="ctrlTotalAnomalies"',
+                'id="controllerPublishArea"',
+                'id="controllerGradebookBody"',
+            ):
+                assert anchor in ctrl_html.text
+
+            # 2. Proctor Console SSR anchors
+            proc_html = admin_client.get(f"/proctor/sessions/{sid}")
+            assert proc_html.status_code == 200
+            for anchor in (
+                'id="proctorConsoleMonitor"',
+                f'data-session-id="{sid}"',
+                'id="proctorLiveStatus"',
+                'id="proctorOnlineCount"',
+                'id="proctorStaleCount"',
+                'id="proctorOfflineCount"',
+                'id="proctorSubmittedCount"',
+                'id="proctorTotalAnomalies"',
+                'id="proctorRosterCount"',
+                'id="proctorCandidatesBody"',
+                'id="proctorEventsCount"',
+                'id="proctorEventsContainer"',
+            ):
+                assert anchor in proc_html.text
+
+            # 3. Candidate checks in, answers one question, and submits -> receipt withheld initially
+            assert cand_client.post(
+                f"/api/cbt/sessions/{s_code}/checkin",
+                json={"admit_code": admit_1},
+            ).status_code == 200
+            assert cand_client.post(f"/api/cbt/sessions/{s_code}/start").status_code == 200
+            assert cand_client.put(
+                f"/api/cbt/sessions/{s_code}/response",
+                json={"question_id": q_ids[0], "selected_answer": "O(n log n)", "palette_state": "answered"},
+            ).status_code == 200
+            assert cand_client.post(f"/api/cbt/sessions/{s_code}/submit").status_code == 200
+
+            sub_html_before = cand_client.get(f"/cbt/{s_code}/submitted")
+            assert sub_html_before.status_code == 200
+            assert 'id="cbtReceiptMonitor"' in sub_html_before.text
+            assert f'data-session-code="{s_code}"' in sub_html_before.text
+            assert 'data-results-published="0"' in sub_html_before.text
+            assert 'id="cbtReceiptPublishStatus"' in sub_html_before.text
+            assert 'id="cbtReceiptActions"' in sub_html_before.text
+            assert 'id="viewOfficialScorecardBtn"' not in sub_html_before.text
+
+            receipt_before = cand_client.get(f"/api/cbt/sessions/{s_code}/receipt", params={"admit_code": admit_1})
+            assert receipt_before.status_code == 200
+            assert receipt_before.json()["results_published"] is False
+
+            # 4. Controller publishes results -> analytics, proctor & receipt API/SSR flip cleanly
+            pub_resp = admin_client.post(f"/api/controller/cbt/sessions/{sid}/publish")
+            assert pub_resp.status_code == 200
+
+            analytics_after = admin_client.get(f"/api/controller/cbt/sessions/{sid}/analytics")
+            assert analytics_after.status_code == 200
+            assert analytics_after.json()["results_published"] is True
+            assert analytics_after.json()["completed_count"] == 1
+
+            proctor_after = admin_client.get(f"/api/proctor/sessions/{sid}")
+            assert proctor_after.status_code == 200
+            assert proctor_after.json()["summary"]["submitted"] == 1
+
+            receipt_after = cand_client.get(f"/api/cbt/sessions/{s_code}/receipt", params={"admit_code": admit_1})
+            assert receipt_after.status_code == 200
+            assert receipt_after.json()["results_published"] is True
+
+            sub_html_after = cand_client.get(f"/cbt/{s_code}/submitted")
+            assert sub_html_after.status_code == 200
+            assert 'data-results-published="1"' in sub_html_after.text
+            assert 'id="viewOfficialScorecardBtn"' in sub_html_after.text
+
+            # 5. Live monitor JS hooks & guard present in /static/js/app.js
+            js_resp = admin_client.get("/static/js/app.js")
+            assert js_resp.status_code == 200
+            for symbol in (
+                "function initControllerCbtMonitor()",
+                "function initProctorConsoleMonitor()",
+                "function initCbtSubmittedMonitor()",
+                "function setLiveBadgeStatus(",
+                "isProctorInteracting()",
+                "/api/controller/cbt/sessions/",
+                "/api/proctor/sessions/",
+                "/receipt",
+                "admit_code=",
+            ):
+                assert symbol in js_resp.text
+    finally:
+        app.dependency_overrides.clear()
+        eng.dispose()

@@ -26,7 +26,7 @@ from sqlalchemy.schema import CreateIndex, CreateTable
 from backend.config import validate_production_security
 from backend.database import get_db, init_db
 from backend.db_models import AuditLog, Base, ProctorEvent
-from backend.main import STRICT_CSP_HEADER, app
+from backend.main import DOCS_CSP_HEADER, STRICT_CSP_HEADER, app
 from backend.middleware.rate_limit import app_rate_limiter
 from backend.services.super_admin_service import ensure_super_admin
 
@@ -488,3 +488,17 @@ def test_security_hardening_csp_headers_rate_limiting_and_prod_secret_check(clie
         app_rate_limiter.auth_limit_per_min = prev_auth
         app_rate_limiter.join_limit_per_min = prev_join
         app_rate_limiter.reset()
+
+
+def test_docs_routes_use_scoped_csp_while_app_keeps_strict_csp(client):
+    """Swagger (/docs) and ReDoc (/redoc) get CDN/inline CSP while app routes enforce STRICT_CSP_HEADER."""
+    for app_path in ("/", "/cbt/checkin", "/api/health"):
+        resp = client.get(app_path)
+        assert resp.status_code == 200
+        assert resp.headers["Content-Security-Policy"] == STRICT_CSP_HEADER
+
+    for docs_path in ("/docs", "/redoc"):
+        resp = client.get(docs_path)
+        assert resp.status_code == 200
+        assert resp.headers["Content-Security-Policy"] == DOCS_CSP_HEADER
+        assert "https://cdn.jsdelivr.net" in resp.headers["Content-Security-Policy"]

@@ -441,6 +441,198 @@ def test_solo_educators_with_identical_names_and_web_onboarding_pages(client):
     assert "Staff Join Code" in members_page.text
 
 
+def test_admin_pending_notifications_and_live_members_ordering(tmp_path):
+    """
+    Verify Institution Admin notifications & live Members visibility:
+    - /api/institutions/current/pending-count enforces admin RBAC and reports latest applicant.
+    - /api/institutions/current/members & /institution/members surface pending requests BEFORE active members (newest-first).
+    - Navbar badge & Dashboard banner render pending count and clear to 0 after approval.
+    """
+    engine, _SessionLocal, override = _make_client(tmp_path, "notif.db")
+    app.dependency_overrides[get_db] = override
+    try:
+        with TestClient(app) as admin, TestClient(app) as staff1, TestClient(app) as staff2:
+            reg = admin.post(
+                "/api/institutions/register",
+                json={
+                    "institution_name": "Apex Engineering University",
+                    "inst_type": "university",
+                    "admin_name": "Dr. Elena Vance",
+                    "admin_email": "vance@apex.edu",
+                    "password": "password123",
+                },
+            ).json()
+            join_code = reg["institution"]["join_code"]
+
+            # Initially 0 pending requests
+            init_summary = admin.get("/api/institutions/current/pending-count")
+            assert init_summary.status_code == 200
+            assert init_summary.json()["pending_count"] == 0
+            assert init_summary.json()["latest_pending"] is None
+            assert 'id="navPendingMembersBadge"' in admin.get("/dashboard").text
+
+            # Staff 1 joins -> pending
+            s1_join = staff1.post(
+                "/api/institutions/join-by-code",
+                json={
+                    "join_code": join_code,
+                    "name": "Prof. Moriarty",
+                    "email": "moriarty@apex.edu",
+                    "password": "password123",
+                },
+            )
+            assert s1_join.status_code == 201
+            mem1_id = s1_join.json()["membership"]["id"]
+            assert staff1.get("/api/institutions/current/pending-count").status_code == 403
+
+            # Staff 2 joins -> pending
+            s2_join = staff2.post(
+                "/api/institutions/join-by-code",
+                json={
+                    "join_code": join_code,
+                    "name": "Dr. Watson",
+                    "email": "watson@apex.edu",
+                    "password": "password123",
+                },
+            )
+            assert s2_join.status_code == 201
+            mem2_id = s2_join.json()["membership"]["id"]
+
+            # Admin summary returns count=2 and newest applicant first
+            summary = admin.get("/api/institutions/current/pending-count").json()
+            assert summary["pending_count"] == 2
+            assert summary["latest_pending"]["name"] == "Dr. Watson"
+            assert summary["latest_pending"]["email"] == "watson@apex.edu"
+
+            # Members REST list places pending rows ahead of active admin row (newest pending first)
+            members_payload = admin.get("/api/institutions/current/members").json()
+            assert members_payload["pending_count"] == 2
+            member_rows = members_payload["members"]
+            assert [m["status"] for m in member_rows] == ["pending", "pending", "active"]
+            assert [m["id"] for m in member_rows[:2]] == [mem2_id, mem1_id]
+
+            # Dashboard & Members SSR pages render live count + telemetry anchors
+            dash_html = admin.get("/dashboard").text
+            assert 'id="dashboardPendingBanner"' in dash_html
+            assert "2 staff or candidate requests awaiting your approval." in dash_html
+            assert 'id="navMembersLink" data-pending-count="2"' in dash_html
+
+            members_html = admin.get("/institution/members").text
+            assert 'id="institutionMembersMonitor"' in members_html
+            assert "2 Pending" in members_html
+            members_tbody = members_html.split('id="institutionMembersBody"')[1]
+            assert members_tbody.index("Dr. Watson") < members_tbody.index("Prof. Moriarty") < members_tbody.index("Dr. Elena Vance")
+
+            # Approve both -> count clears cleanly
+            admin.put(f"/api/institutions/current/members/{mem1_id}", json={"status": "active"})
+            admin.put(f"/api/institutions/current/members/{mem2_id}", json={"status": "active"})
+            assert admin.get("/api/institutions/current/pending-count").json()["pending_count"] == 0
+            cleared_html = admin.get("/institution/members").text
+            assert 'id="membersPendingPill" class="badge badge-warning" style="display:none;">0 Pending<' in cleared_html
+            assert 'id="navPendingMembersBadge" class="nav-count-badge" style="display:none;">0<' in cleared_html
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_suspend_remove_member_flow_and_status_sync_banners(tmp_path):
+    """
+    Verify two-way membership lifecycle & inactive member removal:
+    - /api/auth/me exposes active_membership_status cleanly.
+    - Suspended/rejected members see accurate status banners (not 'Awaiting Approval') and [Reactivate] + [Remove].
+    - Active members cannot be removed until suspended (409 Conflict).
+    - Suspended members can be removed via SSR POST and DELETE REST API, clearing clutter and freeing seat quota.
+    """
+    engine, _SessionLocal, override = _make_client(tmp_path, "remove.db")
+    app.dependency_overrides[get_db] = override
+    try:
+        with TestClient(app) as admin, TestClient(app) as staff:
+            reg = admin.post(
+                "/api/institutions/register",
+                json={
+                    "institution_name": "Removal Academy",
+                    "inst_type": "university",
+                    "admin_name": "Dean One",
+                    "admin_email": "dean@remove.edu",
+                    "password": "password123",
+                },
+            ).json()
+            join_code = reg["institution"]["join_code"]
+
+            joined = staff.post(
+                "/api/institutions/join-by-code",
+                json={
+                    "join_code": join_code,
+                    "name": "Prof. Moriarty",
+                    "email": "moriarty@remove.edu",
+                    "password": "password123",
+                },
+            )
+            assert joined.status_code == 201
+            mem_id = joined.json()["membership"]["id"]
+
+            # Approve -> /api/auth/me reports active_membership_status='active'
+            admin.put(f"/api/institutions/current/members/{mem_id}", json={"role": "instructor", "status": "active"})
+            assert staff.get("/api/auth/me").json()["active_membership_status"] == "active"
+
+            # Active member cannot be deleted directly (409)
+            blocked_del = admin.delete(f"/api/institutions/current/members/{mem_id}")
+            assert blocked_del.status_code == 409
+
+            # Suspend -> /api/auth/me reports suspended; dashboard banner shows 'Membership Suspended' (not 'Awaiting Approval')
+            admin.put(f"/api/institutions/current/members/{mem_id}", json={"status": "suspended"})
+            assert staff.get("/api/auth/me").json()["active_membership_status"] == "suspended"
+            susp_dash = staff.get("/dashboard").text
+            assert "Membership Suspended" in susp_dash
+            assert "Membership Awaiting Approval" not in susp_dash
+            assert 'data-ws-watch="1"' in susp_dash
+            assert 'data-ws-status="suspended"' in susp_dash
+
+            # Members page shows Reactivate + Remove beside suspended member and fixed Invitation Log header span
+            members_html = admin.get("/institution/members").text
+            assert "Reactivate" in members_html
+            assert f'/institution/members/{mem_id}/remove' in members_html
+            assert '<span>Invitation Log (<span id="invitesTotalCount">' in members_html
+
+            # Non-admin cannot call remove
+            assert staff.post(f"/institution/members/{mem_id}/remove").status_code == 403
+
+            # Admin removes suspended member via SSR route -> row deleted & user dashboard shows No Active Institution Workspace
+            rem_resp = admin.post(f"/institution/members/{mem_id}/remove", follow_redirects=False)
+            assert rem_resp.status_code == 303
+            assert all(m["id"] != mem_id for m in admin.get("/api/institutions/current/members").json()["members"])
+            assert staff.get("/api/auth/me").json()["active_membership_status"] is None
+            no_ws_dash = staff.get("/dashboard").text
+            assert "No Active Institution Workspace" in no_ws_dash
+            assert 'href="/auth/register?tab=join"' in no_ws_dash
+
+            # Unaffiliated logged-in user hitting /auth/register redirects to ?tab=join (not back to /dashboard!)
+            reg_plain = staff.get("/auth/register", follow_redirects=False)
+            assert reg_plain.status_code == 303
+            assert reg_plain.headers["location"] == "/auth/register?tab=join"
+
+            # Unaffiliated logged-in user renders Join Institution onboarding cleanly and can rejoin via code
+            reg_join = staff.get("/auth/register?tab=join")
+            assert reg_join.status_code == 200
+            assert "moriarty@remove.edu" in reg_join.text
+            assert 'data-onboarding-tab="solo"' not in reg_join.text
+            assert 'id="onboarding-panel-solo"' not in reg_join.text
+
+            rejoin = staff.post(
+                "/auth/join-institution",
+                data={"join_code": join_code},
+                follow_redirects=False,
+            )
+            assert rejoin.status_code == 303
+            assert staff.get("/api/auth/me").json()["active_membership_status"] == "pending"
+
+            js_text = admin.get("/static/js/app.js").text
+            assert "hasOwnProperty.call(data, 'active_membership_status')" in js_text
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
 def test_alembic_migration_six_backfills_solo_orgs_and_downgrades(tmp_path):
     """Migration #6 upgrades e7a19c4d8b10 -> f3b8c9e21a04, backfills solo tenants, and cleanly downgrades."""
     mig_db = tmp_path / "mig6_test.db"

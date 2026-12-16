@@ -109,7 +109,13 @@ def capture_all() -> None:
             print("Launching fresh session and capturing 06-session-launch.png...")
             page.goto(f"{BASE_URL}/quizzes")
             page.wait_for_selector(".card")
-            page.locator("button:has-text('Launch Session')").first.click()
+            launch_btn = page.locator("button:has-text('Launch Session')")
+            if launch_btn.count() > 0:
+                launch_btn.first.click()
+            else:
+                page.locator("button:has-text('+ New Session')").first.click()
+                page.wait_for_selector("#confirmModal.open")
+                page.click("#confirmModalSubmit")
             page.wait_for_url("**/sessions/*/results")
             time.sleep(0.5)
             page.screenshot(path=str(SCREENSHOT_DIR / "06-session-launch.png"))

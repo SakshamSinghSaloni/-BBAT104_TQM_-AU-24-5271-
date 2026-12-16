@@ -325,6 +325,7 @@ class UserResponse(BaseModel):
     active_institution_id: Optional[int] = None
     active_institution_name: Optional[str] = None
     active_role: Optional[str] = None
+    active_membership_status: Optional[str] = None
     memberships: List[MembershipSummary] = Field(default_factory=list)
     created_at: str
 

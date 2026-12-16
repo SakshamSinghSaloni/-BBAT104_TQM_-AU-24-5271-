@@ -5,7 +5,7 @@ Web page routes for Teacher & Institutional Operations (Landing, Dashboard, Quiz
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -64,6 +64,40 @@ def _authorize_quiz_or_404(db: Session, quiz_id: int, ctx: TenantContext) -> Dic
     return quiz
 
 
+def _build_quiz_library_context(
+    db: Session,
+    request: Request,
+    ctx: TenantContext,
+    *,
+    quizzes: Optional[List[Dict[str, Any]]] = None,
+    flash_message: Optional[str] = None,
+    flash_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Assemble consistent context including active sessions per quiz for Quiz Library views."""
+    if quizzes is None:
+        quizzes = QuizService(db).list_quizzes(
+            creator_id=ctx.user.id,
+            institution_id=ctx.institution_id,
+            role=ctx.role,
+        )
+    sessions = SessionService(db).list_all_sessions(
+        creator_id=ctx.user.id,
+        institution_id=ctx.institution_id,
+        role=ctx.role,
+    )
+    context: Dict[str, Any] = {
+        "request": request,
+        "current_user": ctx.user,
+        "tenant_ctx": ctx,
+        "quizzes": quizzes,
+        "active_sessions_by_quiz": SessionService.group_active_sessions_by_quiz(sessions),
+    }
+    if flash_message is not None:
+        context["flash_message"] = flash_message
+        context["flash_type"] = flash_type or "danger"
+    return context
+
+
 @router.get("/", response_class=HTMLResponse)
 def index_page(
     request: Request,
@@ -116,10 +150,12 @@ def dashboard_page(
             institution_id=ctx.institution_id,
             role=ctx.role,
         )
+        active_sessions_by_quiz = SessionService.group_active_sessions_by_quiz(sessions)
     else:
         quizzes = []
         sessions = []
         stats = dict(_EMPTY_STATS)
+        active_sessions_by_quiz = {}
 
     return templates.TemplateResponse(
         request=request,
@@ -132,6 +168,7 @@ def dashboard_page(
             "stats": stats,
             "sessions": sessions,
             "quizzes": quizzes,
+            "active_sessions_by_quiz": active_sessions_by_quiz,
         },
     )
 
@@ -148,20 +185,10 @@ def quizzes_page(
         return guard
     assert ctx is not None
 
-    quizzes = QuizService(db).list_quizzes(
-        creator_id=ctx.user.id,
-        institution_id=ctx.institution_id,
-        role=ctx.role,
-    )
     return templates.TemplateResponse(
         request=request,
         name="quizzes/list.html",
-        context={
-            "request": request,
-            "current_user": ctx.user,
-            "tenant_ctx": ctx,
-            "quizzes": quizzes,
-        },
+        context=_build_quiz_library_context(db, request, ctx),
     )
 
 
@@ -206,23 +233,17 @@ def create_quiz_form(
             err_msg = "; ".join(err.get("msg", str(err)) for err in e.errors())
         else:
             err_msg = e.detail if isinstance(e, HTTPException) else str(e)
-        quizzes = quiz_service.list_quizzes(
-            creator_id=ctx.user.id,
-            institution_id=ctx.institution_id,
-            role=ctx.role,
-        )
         err_status = e.status_code if isinstance(e, HTTPException) else status.HTTP_400_BAD_REQUEST
         return templates.TemplateResponse(
             request=request,
             name="quizzes/list.html",
-            context={
-                "request": request,
-                "current_user": ctx.user,
-                "tenant_ctx": ctx,
-                "quizzes": quizzes,
-                "flash_message": err_msg,
-                "flash_type": "danger",
-            },
+            context=_build_quiz_library_context(
+                db,
+                request,
+                ctx,
+                flash_message=err_msg,
+                flash_type="danger",
+            ),
             status_code=err_status,
         )
 
@@ -406,22 +427,16 @@ def launch_session_action(
     try:
         session = session_service.create_session(quiz_id)
     except HTTPException as exc:
-        quizzes = QuizService(db).list_quizzes(
-            creator_id=ctx.user.id,
-            institution_id=ctx.institution_id,
-            role=ctx.role,
-        )
         return templates.TemplateResponse(
             request=request,
             name="quizzes/list.html",
-            context={
-                "request": request,
-                "current_user": ctx.user,
-                "tenant_ctx": ctx,
-                "quizzes": quizzes,
-                "flash_message": exc.detail,
-                "flash_type": "danger",
-            },
+            context=_build_quiz_library_context(
+                db,
+                request,
+                ctx,
+                flash_message=exc.detail,
+                flash_type="danger",
+            ),
             status_code=exc.status_code,
         )
 

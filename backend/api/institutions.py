@@ -60,7 +60,7 @@ def join_by_code(
     inst_service = InstitutionService(db)
     current_user = ctx.user if ctx else None
     user, inst, membership = inst_service.join_by_code(payload, current_user=current_user)
-    target_inst_id = ctx.institution_id if ctx and ctx.institution_id else inst.id
+    target_inst_id = ctx.institution_id if (ctx and ctx.is_active_member and ctx.institution_id) else inst.id
     set_session_cookie(response, user.id, institution_id=target_inst_id)
     return {
         "institution": InstitutionResponse.model_validate(inst).model_dump(),
@@ -132,6 +132,7 @@ def list_current_members(
     data = InstitutionService(db).list_members_and_invites(ctx.institution_id)
     return {
         "institution": InstitutionResponse.model_validate(data["institution"]).model_dump(),
+        "pending_count": data["pending_count"],
         "members": [
             {
                 "id": m.id,
@@ -156,6 +157,18 @@ def list_current_members(
             for inv in data["invites"]
         ],
     }
+
+
+@router.get("/current/pending-count", response_model=Dict[str, Any])
+def get_pending_members_count(
+    ctx: TenantContext = Depends(require_roles("institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Lightweight poll endpoint returning pending join request count for admin notifications."""
+    assert ctx.institution_id is not None
+    if ctx.is_solo:
+        return {"pending_count": 0, "latest_pending": None}
+    return InstitutionService(db).get_pending_summary(ctx.institution_id)
 
 
 @router.post("/current/invites", response_model=Dict[str, Any], status_code=status.HTTP_201_CREATED)
@@ -206,6 +219,21 @@ def review_member(
         "role": updated.role,
         "status": updated.status,
     }
+
+
+@router.delete("/current/members/{membership_id}", response_model=Dict[str, str])
+def remove_member(
+    membership_id: int,
+    ctx: TenantContext = Depends(require_roles("institution_admin")),
+    db: Session = Depends(get_db),
+):
+    """Remove a suspended or rejected membership from the active institution."""
+    assert ctx.institution_id is not None
+    InstitutionService(db).remove_membership(
+        institution_id=ctx.institution_id,
+        membership_id=membership_id,
+    )
+    return {"message": "Member removed from institution."}
 
 
 @router.post("/current/join-code/rotate", response_model=Dict[str, Any])
