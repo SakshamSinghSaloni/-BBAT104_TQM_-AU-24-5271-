@@ -1,8 +1,8 @@
 # Scope Definition
 
 **Project:** Online Quiz System (**QuizzUp**) — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (Multi-Tenant SaaS, INR Billing, Proctored Real CBT, 18-Mode Module FMEA, HOQ & 134-Test Suite)  
-**Date:** 2026-12-12  
+**Version:** 3.1 (Multi-Tenant SaaS, INR Billing, Proctored Real CBT, Assessment Diagnostic Reports, 18-Mode Module FMEA, HOQ & 152-Test Suite)  
+**Date:** 2026-12-16  
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Architecture:** Unified Web Platform (FastAPI + Jinja2 + SQLAlchemy 2.0 ORM + Alembic)  
 
@@ -26,15 +26,15 @@
 | Module | Core Operations | Entities |
 |--------|-----------------|----------|
 | Authentication & Profile (`M01`) | Register, Login (`login_count` tracking), Logout (anti-bfcache), Profile Name & Password Update | `User` |
-| Quiz & Question Management (`M02`) | Create, Read (tenant-scoped by `creator_id`), Update, Delete, Dual Mode (`assessment` / `learning`), MCQ/T-F/Short Answer | `Quiz`, `Question` |
+| Question & Quiz Management (`M02`) | Create, Read (tenant-scoped by `creator_id`), Update, Delete, Dual Mode (`assessment` / `learning`), MCQ/T-F/Short Answer (up to 10 `accepted_answers`), optional `topic` tags | `Quiz`, `Question` |
 | Live Sessions & Student Join (`M03`) | 6-char collision-free session creation, termination enforcement, ephemeral PIN join with sticky recovery | `Session`, `Participant` |
-| Evaluation & Gamified Runner (`M04`–`M05`) | Deterministic option shuffling, normalized auto-grading, interactive Learning Mode streaks, 3 core powerups (`50:50`, `Double Surge`, `Second Chance` with 3-Q cooldown) | `Question`, `Participant`, `Submission` |
-| Live Analytics & Reporting (`M06`) | Real-time 4s background-polling leaderboard, Learning Mode engagement metrics, item-wise SQC accuracy, unified instructor KPIs | `Quiz`, `Session`, `Participant`, `Submission` |
+| Evaluation & Gamified Runner (`M04`–`M05`) | Deterministic option shuffling, normalized multi-key auto-grading, interactive Learning Mode streaks, 3 core powerups (`50:50`, `Double Surge`, `Second Chance` with 3-Q cooldown) | `Question`, `Participant`, `Submission` |
+| Live Analytics & Diagnostic Reporting (`M06`) | Real-time 4s background-polling leaderboard, item-wise SQC accuracy, unified instructor KPIs, and Student/Topic/Question-Type Assessment Diagnostic Reports + CSV/PDF export | `Quiz`, `Session`, `Participant`, `Submission` |
 
 **Implementation scope:**
-- Backend REST API endpoints (`/api/auth`, `/api/quizzes`, `/api/questions`, `/api/sessions`, `/health`, `/api/health`).
-- Decoupled Domain Service layer (`AuthService`, `QuizService`, `QuestionService`, `SessionService`, `GradingService`, `GameService`).
-- SQLAlchemy 2.0 Repository layer with **11 Alembic schema migrations** and full PostgreSQL / SQLite WAL parity.
+- Backend REST API endpoints (`/api/auth`, `/api/quizzes`, `/api/questions`, `/api/sessions`, `/api/controller/cbt`, `/health`, `/api/health`).
+- Decoupled Domain Service layer (`AuthService`, `QuizService`, `QuestionService`, `SessionService`, `GradingService`, `GameService`, `DiagnosticService`, `CBTService`, etc. — `11` service modules total).
+- SQLAlchemy 2.0 Repository layer with **13 Alembic schema migrations** (head `f4a9c2e81b15`) and full PostgreSQL / SQLite WAL parity.
 - Unified Web Application (**QuizzUp** UI via FastAPI + Jinja2 SSR + Deep Purple/Cyan responsive CSS + CSP Level 3 Vanilla JS).
 
 ### 2.2 Q06 Quality Goal Features (4 features)
@@ -72,7 +72,7 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 | Pre-Release QA Pareto (`DEF-001`–`026`) | Internal dev & browser QA Pareto (`tqm/pareto.md` / `pareto_chart.png` — pre-release QA only) | ✅ Complete |
 | Pre-Release 6M Ishikawa Diagram | Proactive design & internal QA cause-and-effect map (`tqm/fishbone.md` / `ishikawa_fishbone.png`) | ✅ Complete |
 | Deming PDCA Improvement Cycle | **5 evolutionary Kaizen cycles** tracing progression from Cycle 1 schema to Cycle 5 Multi-Tenant SaaS & walkthrough hardening | ✅ Complete |
-| Automated & Manual QA Suite | **143 automated pytest tests** (`15` modules) + **34 manual test cases** = **177 verified checks (100% passing)** | ✅ Complete |
+| Automated & Manual QA Suite | **152 automated pytest tests** (`16` modules) + **36 manual test cases** = **188 verified checks (100% passing)** | ✅ Complete |
 
 ### Final Demonstration & Viva (10 marks)
 
@@ -108,7 +108,7 @@ The following items remain explicitly **out of scope** for both the `v2.0` relea
 
 ### 4.2 Delivered in `QuizzUp v3.0` (Promoted from Roadmap Phases 1–6 to Production Scope)
 
-All capabilities from **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) are **implemented and verified in `v3.0`** across Alembic revisions `#5`–`#11`:
+All capabilities from **Phases 1–6** and **Post-Review Diagnostic & Grading Enhancements** are **implemented and verified in `v3.1`** across Alembic revisions `#5`–`#13`:
 
 | Delivered Capability | Phase | Notes |
 |--------------------|:-----:|-------|
@@ -117,6 +117,7 @@ All capabilities from **Phases 1–6** in [QuizzUp v3.0 Roadmap](roadmap-v3.md) 
 | Commercial Subscription Plans, Quotas & Super Admin Control Plane | Phase 3 | Trial vs paid quotas, KYB verification gating Real CBT, webhook idempotency |
 | Real CBT Candidate Roster, Exam Scheduling, Paper Locking & 5-State NTA Runner | Phases 4–5 | Verified CSV/OTP roster, server timer, continuous autosave & reconnect resume |
 | Live Browser-Telemetry Proctor Console, Controller Official Publish & PG Parity | Phase 6 | Tab/fullscreen alerts, audited extra time/force-submit, delayed official publish, `func.lower()` DDL |
+| Multi-Answer Short Answer & Assessment Diagnostic Report (`<50%`/`50–74%`/`>=75%`) | Post-Walkthrough (`#12`–`#13`) | Up to 10 normalized `accepted_answers` aliases; `Question.topic` Pareto breakdowns + clickable Student Matrix + CSV/PDF export across Live & CBT |
 
 ---
 

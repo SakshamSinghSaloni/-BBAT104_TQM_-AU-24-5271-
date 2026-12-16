@@ -4,7 +4,7 @@
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Academic Session:** 2026–27  
-**Version:** 3.0 (Multi-Tenant SaaS, 3 Modes, INR Billing, Proctored Real CBT, PG/SQLite Parity & 143-Test QA Suite)  
+**Version:** 3.1 (Multi-Tenant SaaS, 3 Modes, INR Billing, Proctored Real CBT, Multi-Alias Short Answer, Topic Diagnostics, PG/SQLite Parity & 152-Test QA Suite)  
 **Date:** 2026-12-16  
 
 ---
@@ -19,9 +19,9 @@ In strict compliance with the TQM engineering pipeline, this specification is **
 ### 1.2 Scope
 The Online Quiz System encompasses:
 - A **backend server** (FastAPI + Uvicorn) owning application routing, relational persistence, tenant ownership checks, multi-tier Q06 validation, auto-grading, and gamified Learning Mode mechanics.
-- A **relational persistence layer** (SQLAlchemy 2.0 ORM + `11` Alembic migrations over PostgreSQL/SQLite WAL) enforcing primary keys, dialect-safe `func.lower()` unique indexes (`0 NOCASE`), and foreign key cascading rules.
-- A **web-based SSR & interactive interface** (**QuizzUp** via Jinja2 templates, Deep Purple/Cyan CSS3, and CSP Level 3 compliant Vanilla JS) supporting zero-install desktop and mobile participation.
-- An **automated and manual QA verification harness** (**143 automated pytest tests across `15` modules + `34` manual browser scenarios = `177` verified checks**).
+- A **relational persistence layer** (SQLAlchemy 2.0 ORM + `13` Alembic migrations over PostgreSQL/SQLite WAL) enforcing primary keys, dialect-safe `func.lower()` unique indexes (`0 NOCASE`), and foreign key cascading rules.
+- A **web-based SSR & interactive interface** (**QuizzUp** via `33` Jinja2 templates, Deep Purple/Cyan CSS3, and CSP Level 3 compliant Vanilla JS) supporting zero-install desktop and mobile participation.
+- An **automated and manual QA verification harness** (**152 automated pytest tests across `16` modules + `36` manual browser scenarios = `188` verified checks**).
 
 ### 1.3 Stakeholder Foundation & Voice Traceability
 In alignment with Stages 1 and 2 of the TQM pipeline, all requirements trace from **12 registered stakeholder groups (`SH-01`–`SH-12`)** and **33 verified stakeholder voices (`VoS-01`–`VoS-33`)** across **13 implemented modules (`M01`–`M13`)** (`§8` specifies Phases 1–6 multi-tenant SaaS & Real CBT extensions delivered in `v3.0`):
@@ -33,10 +33,10 @@ In alignment with Stages 1 and 2 of the TQM pipeline, all requirements trace fro
 | :--- | :--- | :--- | :--- |
 | **SH-01** | Teacher / Instructor | Auth & profile security; duplicate quiz/question prevention; deletion safety nets; live analytics | `VoS-01`, `VoS-02`, `VoS-03`, `VoS-04`, `VoS-18`, `VoS-19`, `VoS-21` |
 | **SH-02** | Student / Participant | Fair normalized grading; idempotent joins & submissions; Dual Mode learning & spaced recovery | `VoS-05`, `VoS-06`, `VoS-07`, `VoS-19`, `VoS-20` |
-| **SH-03** | Quality Manager / QA Lead | Quality governance; QA defect logging (`DEF-001`–`DEF-022`); HOQ, FMEA, pre-release QA defect analysis & QA release gates | `VoS-08`, `VoS-09`, `VoS-10` |
+| **SH-03** | Quality Manager / QA Lead | Quality governance; QA defect logging (`DEF-001`–`DEF-026`); HOQ, FMEA, pre-release QA defect analysis & QA release gates | `VoS-08`, `VoS-09`, `VoS-10` |
 | **SH-04** | Institution / Assessment Governance | Relational integrity; ISO 8601 audit timestamps; answer-key omission & option shuffling | `VoS-11`, `VoS-12` |
 | **SH-05** | Software Engineering Team | Three-tier decoupling; canonical pre-add validation; CSP Level 3 & bfcache safety | `VoS-13`, `VoS-14` |
-| **SH-06** | System Administrator / Platform Ops | Concurrency support; 11 reproducible Alembic migrations; `/health` probes | `VoS-15`, `VoS-16`, `VoS-17` |
+| **SH-06** | System Administrator / Platform Ops | Concurrency support; 13 reproducible Alembic migrations; `/health` probes | `VoS-15`, `VoS-16`, `VoS-17` |
 
 ### 1.4 Definitions and Abbreviations
 | Term | Definition |
@@ -68,7 +68,7 @@ flowchart TD
         MW["Middleware Layer\n(Auth Cookies + no-store Anti-bfcache)"]
         WEB["SSR Web Router\n(auth_routes, teacher_routes, student_routes)"]
         API["REST API Layer\n(/api/auth, /api/quizzes, /api/questions, /api/sessions, /health)"]
-        SVC["Service Layer\n(AuthService, QuizService, QuestionService,\nSessionService, GradingService, GameService)"]
+        SVC["Service Layer\n(AuthService, QuizService, QuestionService, SessionService,\nGradingService, GameService, DiagnosticService, CBTService)"]
         REPO["Repository Layer\n(SQLAlchemy 2.0 ORM)"]
     end
 
@@ -119,9 +119,9 @@ flowchart TD
 
 | ID | Requirement Specification | Source Voice | Priority | Target Release |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-05** | **Add Question to Quiz:** Owners add questions (`mcq`, `true_false`, `short_answer`) with points ($1\text{–}100$), order index, options list ($2\text{–}6$ for MCQ), and correct answer. Canonical Search-Before-Add blocks duplicate prompts within the same `quiz_id`. | `VoS-02` (SH-01), `VoS-14` (SH-05) | Must | Review 2 |
+| **FR-05** | **Add Question to Quiz:** Owners add questions (`mcq`, `true_false`, `short_answer`) with points ($1\text{–}100$), order index, optional `topic` concept tag (defaulting to `"General"` in diagnostics), options list ($2\text{–}6$ for MCQ), primary `correct_answer`, and up to `10` canonical `accepted_answers` aliases for `short_answer`. Search-Before-Add blocks duplicate prompts within the same `quiz_id`. | `VoS-02` (SH-01), `VoS-14` (SH-05) | Must | Review 2+ |
 | **FR-06** | **List Questions by Quiz:** System retrieves ordered questions for a quiz (enforcing instructor ownership on teacher web views). | `VoS-02` (SH-01) | Must | Review 2 |
-| **FR-07** | **Update Question:** Instructors modify prompt text, options, answer key, and points; validates that MCQ answer key remains in options and blocks intra-quiz duplicate prompts. | `VoS-02` (SH-01), `VoS-14` (SH-05) | Must | Review 2 |
+| **FR-07** | **Update Question:** Instructors modify prompt text, optional `topic`, options, answer key/`accepted_answers`, and points; validates that MCQ answer key remains in options and blocks intra-quiz duplicate prompts. | `VoS-02` (SH-01), `VoS-14` (SH-05) | Must | Review 2+ |
 | **FR-08** | **Delete Question:** Owners remove individual questions after explicit Poka-Yoke modal confirmation, cascading to child submissions. | `VoS-03` (SH-01), `VoS-11` (SH-04) | Must | Review 2 |
 
 ### 3.3 Live Session, Evaluation & Learning Engine
@@ -131,9 +131,9 @@ flowchart TD
 | **FR-09** | **Start & End Quiz Session:** Owners initiate live sessions generating collision-free 6-character alphanumeric codes (omitting ambiguous `0, O, 1, I`) and can terminate active sessions (after confirmation modal) to block subsequent joins or submissions (`DEF-016`). | `VoS-03`, `VoS-06` | Must | Reviews 2–4 |
 | **FR-10** | **Ephemeral Student Join:** Students join active sessions with Name and Roll Number (`student_identifier` uppercased) without accounts. Closed sessions reject joins (`400`); duplicate Roll Numbers in the same session are rejected (`409` API / sticky SSR form preserving Name while clearing & autofocusing Roll No. per `DEF-014`). | `VoS-06` (SH-02) | Must | Reviews 2–4 |
 | **FR-11** | **Submit Answer & Integrity Lock:** In Assessment Mode, participants submit batch answers (including skipped/unanswered items per `DEF-017`). Closed sessions reject submissions (`DEF-016`); repeat submissions by the same participant are blocked (`HTTP 409`). Student question fetch payloads strip `correct_answer` and deterministically shuffle choices (`get_shuffled_options`). | `VoS-06`, `VoS-11` | Must | Reviews 2–4 |
-| **FR-12** | **Automated Objective Grading:** `GradingService` evaluates MCQ, True/False, and Short Answer responses using whitespace-trimmed, case-insensitive comparison (`strip().casefold()`), cleanly scoring blank items as $0$ points (`"No answer provided."`). | `VoS-05` (SH-02) | Must | Reviews 2–3 |
+| **FR-12** | **Automated Objective Grading:** `GradingService` evaluates MCQ, True/False, and multi-answer `short_answer` responses (up to `10` normalized canonical aliases via `accepted_answers_json`) using whitespace-trimmed, case-insensitive comparison (`strip().casefold()`), cleanly scoring blank items as $0$ points (`"No answer provided."`). | `VoS-05` (SH-02) | Must | Reviews 2–4 |
 | **FR-13** | **Student Scorecard & Breakdown:** Students immediately view Total Score, Max Score, Accuracy Percentage, itemized response breakdown, and (in Learning Mode) Peak Streak and Powerups Used. | `VoS-07` (SH-02) | Must | Reviews 2–4 |
-| **FR-14** | **Instructor Analytics & Live Sync Monitor:** Instructors inspect session participant counts, completion totals, average/highest score, ranked leaderboard (with `Peak Streak`, `Powerups`, `Retries` in Learning Mode), item-wise accuracy bars, and automated 4-second live background polling (`DEF-015`). | `VoS-04` (SH-01) | Should | Reviews 3–4 |
+| **FR-14** | **Instructor Analytics, Live Sync & Diagnostic Report:** Instructors inspect session counts, completion totals, average/highest score, ranked leaderboard, item-wise accuracy bars (`4 s` live polling per `DEF-015`), and the **Assessment Diagnostic Report** (`/sessions/{id}/diagnostics`) pinpointing `< 50%` Struggling students, Topics (`"General"` fallback), and Question Types (Pareto worst-first) with clickable cross-filters and RFC-4180 CSV / block-paginated PDF exports. | `VoS-04` (SH-01) | Should | Reviews 3–4 |
 | **FR-15** | **Instructor Profile & Account Management:** Instructors view unified Teaching Activity & Impact metrics (`SessionService.get_instructor_stats` SSOT shared with `/dashboard` per `DEF-012`), update display name via AJAX (`1–100` chars), and securely change password via current `bcrypt` verification. | `VoS-18` (SH-01) | Should | Review 4 |
 | **FR-16** | **Dual Assessment Modes:** Instructors configure quizzes as **Assessment Mode** (summative proctored exam, deterministic shuffling, batch submit, zero powerups/retries) or **Learning Mode** (interactive single-question stepper, instant feedback per `DEF-018`, streak counter, powerups, and Web Audio toggle). | `VoS-19` (SH-01, SH-02) | Must | Review 4 |
 | **FR-17** | **Gamified Powerup & Spaced Retrieval Engine:** In Learning Mode, 3 consecutive correct answers award a distinct unearned powerup (drawing without replacement per `DEF-019`) up to `MAX_POWERUPS = 3`: `fifty_fifty` (masks 2 distractors), `double_surge` (2× question points), and `second_chance` (requires $\ge 3$ question cooldown gap or Final Redemption Round, reshuffles options with `attempt=2`, and executes in-place SQL `UPDATE` on the existing `Submission` row preserving `uq_participant_question`). | `VoS-20` (SH-02) | Must | Review 4 |
@@ -158,9 +158,9 @@ flowchart TD
 | **NFR-03** | **Evaluation Fairness** | Automated grading normalizes whitespace and Unicode casing via `strip().casefold()`. False negative rate $= 0\%$; omitted answers cleanly yield $0$ pts. | `VoS-05` (SH-02) | Must |
 | **NFR-04** | **Architectural Decoupling & CSP** | Strict API $\rightarrow$ Service $\rightarrow$ Repository separation (`services/` has zero SQL; `repositories/` has zero HTTP/UI); frontend complies with CSP Level 3 (zero inline handlers or embedded scripts). | `VoS-13` (SH-05) | Must |
 | **NFR-05** | **Concurrency & Scalability** | Supports concurrent multi-user sessions via PostgreSQL connection pooling or SQLite WAL mode + `check_same_thread=False`. Write lock failures $= 0$. | `VoS-15` (SH-06) | Must |
-| **NFR-06** | **Schema Versioning** | Database DDL changes are strictly tracked via Alembic migrations (**11 versioned revisions** under `alembic/versions/`). | `VoS-16` (SH-06) | Must |
+| **NFR-06** | **Schema Versioning** | Database DDL changes are strictly tracked via Alembic migrations (**13 versioned revisions** under `alembic/versions/`, head `f4a9c2e81b15`). | `VoS-16` (SH-06) | Must |
 | **NFR-07** | **Observability & Cache Control** | `GET /health` and `GET /api/health` return `200 OK` JSON readiness payloads in $< 50\text{ ms}$; static assets serve `no-cache, must-revalidate` while dynamic HTML serves `no-store`. | `VoS-17` (SH-06) | Must |
-| **NFR-08** | **Testability & QA Coverage** | Comprehensive test harness maintains **$100\%$ pass rate** across **134 automated pytest tests** (`15` modules) and **34 manual test cases** (**168 total verified checks**). | `VoS-10` (SH-03) | Must |
+| **NFR-08** | **Testability & QA Coverage** | Comprehensive test harness maintains **$100\%$ pass rate** across **152 automated pytest tests** (`16` modules) and **36 manual test cases** (**188 total verified checks**). | `VoS-10` (SH-03) | Must |
 
 ---
 
@@ -183,7 +183,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- |
 | `users` | `id` (INTEGER PK) | None | `ix_users_email` (`email` UNIQUE) | `password_hash`, `name`, `role` (`'teacher'`), `login_count` (`INTEGER DEFAULT 0`), `created_at` |
 | `quizzes` | `id` (INTEGER PK) | `creator_id` $\rightarrow$ `users(id)` `ON DELETE SET NULL`, `institution_id` $\rightarrow$ `institutions(id)` | `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci` | `description`, `mode` (`learning`\|`class_test`\|`cbt`), `created_at`, `updated_at` |
-| `questions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `uq_quiz_question_text_ci` (`quiz_id`, `func.lower(question_text)`) | `question_type`, `options_json`, `correct_answer`, `points`, `order_index` |
+| `questions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `uq_quiz_question_text_ci` (`quiz_id`, `func.lower(question_text)`) | `question_type`, `topic`, `options_json`, `correct_answer`, `accepted_answers_json`, `points`, `order_index` |
 | `sessions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE` | `ix_sessions_session_code` (`session_code` UNIQUE) | `status` (`'active'`/`'ended'`), `started_at`, `ended_at` |
 | `participants`| `id` (INTEGER PK) | `session_id` $\rightarrow$ `sessions(id)` `ON DELETE CASCADE` | `uq_session_participant` (`session_id`, `student_identifier` UNIQUE) | `student_name`, `joined_at`, `game_state_json` (`TEXT NULL`) |
 | `submissions` | `id` (INTEGER PK) | `participant_id` $\rightarrow$ `participants(id)` `ON DELETE CASCADE`<br>`question_id` $\rightarrow$ `questions(id)` `ON DELETE CASCADE` | `uq_participant_question` (`participant_id`, `question_id` UNIQUE) | `answer_text`, `is_correct`, `points_awarded`, `submitted_at` |
@@ -203,13 +203,13 @@ flowchart TD
 | **VoS-07** | SH-02 (Student) | `FR-13` | `frontend/templates/student/results.html` | `test_student_web_flow`, `test_session_results_analytics`, `TC-MAN-24` | ✅ Verified |
 | **VoS-08** | SH-03 (QA Lead) | `SRS §1.3`, `SRS §7` | `docs/` (`stakeholders.md` $\rightarrow$ `SRS.md`) | Bidirectional document consistency & traceability audit | ✅ Verified |
 | **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 26 closed QA defects (`DEF-001`–`DEF-026`), HOQ, FMEA, pre-release QA Pareto/Fishbone, PDCA | ✅ Verified |
-| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (143 automated tests across 15 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**143/143 passed**, **34/34 manual**) | ✅ Verified |
+| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (152 automated tests across 16 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**152/152 passed**, **36/36 manual**) | ✅ Verified |
 | **VoS-11** | SH-04 (Institution) | `NFR-01`, `FR-16` | `backend/db_models.py`, `backend/services/session_service.py` | `test_foreign_key_cascade_deletion`, `test_get_session_questions_omits_answers`, `test_deterministic_option_shuffling` | ✅ Verified |
 | **VoS-12** | SH-04 (Institution) | `NFR-02` | `backend/db_models.py`, `backend/repositories/` | `test_tables_created_successfully` (schema inspection across all `16` ORM tables) | ✅ Verified |
 | **VoS-13** | SH-05 (Engineering) | `NFR-04` | `backend/` & `frontend/static/js/app.js` | Architectural audit + `TC-MAN-25` (CSP Level 3 zero violations) | ✅ Verified |
 | **VoS-14** | SH-05 (Engineering) | `FR-Q2` | `backend/models.py` | `test_services.py` (all 7 tests), `test_api_q06_pre_add_validation_rejects_empty_title` | ✅ Verified |
 | **VoS-15** | SH-06 (Platform Ops) | `NFR-05` | `backend/database.py` | SQLite WAL + `check_same_thread=False` + PostgreSQL pooling (`ADR-002`) | ✅ Verified |
-| **VoS-16** | SH-06 (Platform Ops) | `NFR-06` | `alembic/versions/` | `alembic upgrade head` across all 11 sequential revisions | ✅ Verified |
+| **VoS-16** | SH-06 (Platform Ops) | `NFR-06` | `alembic/versions/` | `alembic upgrade head` across all 13 sequential revisions (`f4a9c2e81b15`) | ✅ Verified |
 | **VoS-17** | SH-06 (Platform Ops) | `NFR-07` | `backend/main.py` | `GET /health` & `GET /api/health` readiness probes; `test_html_and_static_cache_control_headers` | ✅ Verified |
 | **VoS-18** | SH-01 (Teacher) | `FR-15` | `backend/api/auth.py`, `backend/services/session_service.py`, `profile.html` | `test_profile_page_renders_for_authenticated_teacher`, `test_dashboard_and_profile_stats_consistency_with_activity` | ✅ Verified |
 | **VoS-19** | SH-01, SH-02 | `FR-16` | `backend/api/quizzes.py`, `frontend/templates/student/take.html` | `test_quiz_creation_with_modes`, `test_assessment_mode_strictly_forbids_powerups_and_retries` | ✅ Verified |
@@ -221,7 +221,7 @@ flowchart TD
 ## 8. `v3.0` Specifications: Multi-Institutional SaaS and Real CBT
 
 > [!NOTE]
-> **Status — Implemented (`v3.0` Roadmap Phases 1–6):** Sections 8.1–8.5 specify the commercial SaaS, Solo Tutor, 3-Mode, Real CBT runner, live Proctoring, and Controller Result Publishing features now implemented across Alembic Migrations `#5`–`#11` and verified by the automated suite.
+> **Status — Implemented (`QuizzUp v3.1`):** Sections 8.1–8.5 specify the commercial SaaS, Solo Tutor, 3-Mode, Real CBT runner, live Proctoring, Controller Result Publishing, Multi-Answer Short Answer, and Assessment Diagnostic Report features now implemented across Alembic Migrations `#5`–`#13` and verified by the automated suite.
 
 ### 8.1 Implemented Three-Mode Architecture & Onboarding Paths
 
@@ -254,7 +254,7 @@ flowchart TD
 | **FR-PROCTOR-01** | **Non-Invasive Browser Integrity Telemetry:** Record monotonic `proctor_events` (`tab_blur`, `fullscreen_exit`, `copy_attempt`, heartbeat drop/reconnect) during active `cbt` sessions (webcam/WebRTC deferred beyond `v3.0`). | `VoS-31` (SH-10) | Phase 6 |
 | **FR-PROCTOR-02** | **Live Proctor Console & Audited Interventions:** Proctors monitor candidate statuses live and execute Poka-Yoke guarded actions (`Issue Warning`, audited `Extend Time`, `Force Submit / Disqualify`) logged to `audit_logs`. | `VoS-31` (SH-10) | Phase 6 |
 | **FR-CTRL-01** | **Delayed Official Result Publishing:** Completed CBT sessions hold results in private review state until `Exam Controller` confirms **Publish Official Results** (`results_published=True`). | `VoS-32` (SH-09, SH-11) | Phase 6 |
-| **FR-CTRL-02** | **CBT Scorecards & Official Exports:** Once published, candidates view graded breakdown (incl. negative marks) and Controllers export official CSV/PDF grade sheets. | `VoS-32` (SH-09, SH-11) | Phase 6 |
+| **FR-CTRL-02** | **CBT Scorecards, Official Exports & CBT Diagnostic Reports:** Once published, candidates view graded breakdown (incl. negative marks + multi-answer short answer credit); Controllers export official CSV/PDF grade sheets and inspect **Assessment Diagnostic Reports** (`/controller/sessions/{id}/diagnostics`, JSON + CSV/PDF) separating Weak Question Types and Weak Topics (treating unattempted CBT items as non-mastered without altering official negative-marked scores). | `VoS-32` (SH-09, SH-11) | Phase 6+ |
 | **FR-Q5** | **Canonical Organization & Invite Deduplication:** Enforce `institutions.canonical_name` (`UNIQUE`), exclude free consumer email domains from org domain matching, and rotate `InstitutionInvite` tokens on resend. | `VoS-23` (SH-08) | Phase 2 |
 | **FR-Q6** | **Webhook Idempotency & Role Escalation Prevention:** Enforce unique billing webhook `idempotency_key`; strip/reject untrusted `role` and `platform_role` form fields. | `VoS-25`, `VoS-26` | Phase 3 |
 | **FR-Q7** | **Roster & Draft Response Deduplication:** Reject duplicate CSV `roll_number`/`email` entries prior to commit; enforce `UNIQUE(participant_id, question_id)` on live `cbt_responses` upserts. | `VoS-27`, `VoS-30` | Phases 4–5 |
@@ -268,9 +268,9 @@ flowchart TD
 | **NFR-11** | **CBT Resilience & Recovery** | Zero lost answered items across simulated network disconnect/refresh cycles; server timer governs expiration reliably. | Phase 5 |
 | **NFR-12** | **Production Hardening** | Rate-limit auth/join/autosave routes, reject default `SECRET_KEY` in production mode, and attach strict HTTP `Content-Security-Policy` headers. | Phase 6 |
 
-### 8.4 Delivered Data Model Extensions (`v3.0`, Alembic Migrations `#5`–`#11`)
+### 8.4 Delivered Data Model Extensions (`v3.0`–`v3.1`, Alembic Migrations `#5`–`#13`)
 
-*Live `10` new ORM tables in `backend/db_models.py` (making **`16` ORM tables total**):* `institutions`, `institution_memberships`, `institution_invites`, `subscription_plans`, `subscriptions`, `audit_logs`, `cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, and `proctor_events`, plus `quizzes.institution_id`, `users.platform_role`, and extended `participants` timer/status fields. See [`docs/roadmap-v3.md`](roadmap-v3.md) §4 and [`docs/database-design.md`](database-design.md).
+*Live `10` new ORM tables in `backend/db_models.py` (making **`16` ORM tables total**):* `institutions`, `institution_memberships`, `institution_invites`, `subscription_plans`, `subscriptions`, `audit_logs`, `cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, and `proctor_events`, plus `questions.topic`, `questions.accepted_answers_json`, `quizzes.institution_id`, `users.platform_role`, and extended `participants` timer/status fields. See [`docs/roadmap-v3.md`](roadmap-v3.md) §4 and [`docs/database-design.md`](database-design.md).
 
 ### 8.5 Verified `v3.0` Traceability Matrix (`VoS-22` – `VoS-33`)
 

@@ -21,8 +21,8 @@ This directory houses the complete **Total Quality Management (TQM)** and **Stat
 
 | Document | Generator Script | Scope & Verification Summary |
 | :--- | :--- | :--- |
-| **[House of Quality Report](hoq.md)** | [`generate_hoq.py`](generate_hoq.py) | QFD prioritization (`EC-01` **14.9%** + `EC-10` **13.7%** + `EC-07` **11.9%** = **40.5%** top engineering leverage) & roof mitigation analysis |
-| **[SIPOC Process Diagrams](sipoc.md)** | — | End-to-end **Supplier → Input → Process → Output → Customer** flows across all 3 lifecycles (Authoring, Ephemeral Live Room, and SaaS + Proctored Real CBT) + `177` verification checks |
+| **[House of Quality Report](hoq.md)** | [`generate_hoq.py`](generate_hoq.py) | QFD prioritization (`EC-01` **14.9%** + `EC-10` **13.7%** + `EC-07` **11.9%** = **40.5%** top engineering leverage) & roof mitigation analysis (`152/152` pytest + `13` PG migrations) |
+| **[SIPOC Process Diagrams](sipoc.md)** | — | End-to-end **Supplier → Input → Process → Output → Customer** flows across all 3 lifecycles (Authoring, Ephemeral Live Room, and SaaS + Proctored Real CBT + Diagnostics) + `188` verification checks |
 | **[FMEA Risk Assessment](fmea.md)** | [`generate_fmea_excel.py`](generate_fmea_excel.py) | Module- and process-mapped FMEA (`FM-01`–`FM-18`): total RPN reduced from **5,830** (`avg 323.9`) to **56** (`avg 3.1`) — **99.04%** reduction |
 | **[Pre-Release QA Pareto (80/20)](pareto.md)** | [`generate_pareto.py`](generate_pareto.py) | Internal QA stratification of **`DEF-001`–`DEF-026`**: UI/Sync (`30.8%`) + Multi-Tenancy (`15.4%`) + Validation/Contracts (`23.1%`) + Cache/CSP (`11.5%`) = **80.8% Top 5** *(pre-release QA only)* |
 | **[Pre-Release QA Fishbone (6M)](fishbone.md)** | [`generate_fishbone.py`](generate_fishbone.py) | Proactive + internal QA 6M breakdown (Man, Method, Machine, Material, Measurement, Milieu) mapped to 4-Tier Poka-Yoke defenses *(pre-release scope)* |

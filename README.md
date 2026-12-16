@@ -54,12 +54,12 @@ flowchart TD
 | Layer | Technology | Purpose |
 |-------|------------|---------|
 | **Web Framework** | **FastAPI** + **Uvicorn** | Asynchronous SSR web & REST backend (`v3.0.0`) |
-| **Frontend & SSR** | **Jinja2 (`31` templates)** + Vanilla JS/CSS | Zero-install responsive EdTech UI, NTA 5-state CBT runner & strict CSP Level 3 (`0` inline handlers) |
+| **Frontend & SSR** | **Jinja2 (`33` templates)** + Vanilla JS/CSS | Zero-install responsive EdTech UI, NTA 5-state CBT runner, Diagnostic Matrix & strict CSP Level 3 (`0` inline handlers) |
 | **Persistence / ORM** | **SQLAlchemy 2.0** (`16` models) | Typed declarative ORM with SQLite WAL / PostgreSQL connection pooling |
-| **Database Migrations** | **Alembic** (`11` revisions) | Automated, cross-DB schema migrations (head: `b7f2d1e4c903`) |
+| **Database Migrations** | **Alembic** (`13` revisions) | Automated, cross-DB schema migrations (head: `f4a9c2e81b15`) |
 | **Security & Auth** | **bcrypt** + **itsdangerous** + **slowapi** | Salted password hashes, HMAC workspace cookies, anti-bfcache `no-store` & `429` rate limits |
-| **Gradebook Exports** | **ReportLab** + RFC-4180 CSV | Official Controller PDF & CSV CBT gradebook generation |
-| **Testing** | **pytest** + **pytest-asyncio** + **httpx** | `143` automated unit, integration, SaaS RBAC, CBT & PG-parity tests (`15` suites) |
+| **Reports & Exports** | **Courier PDF-1.4** + RFC-4180 CSV | Official Controller CBT gradebooks + Student/Topic/Question-Type Assessment Diagnostic Reports |
+| **Testing** | **pytest** + **pytest-asyncio** + **httpx** + **Playwright** | `152` automated tests (`16` suites) + Microsoft Edge E2E & PG-parity checks |
 | **TQM & SQC Tooling** | **OpenPyXL** + **Matplotlib** + **NumPy** | Interactive Excel sheets (Stakeholder, FMEA, HOQ) & 300 DPI SQC visualizations |
 
 ---
@@ -104,7 +104,7 @@ pip install -r requirements.txt
 # 4. Copy environment configuration
 cp .env.example .env
 
-# 5. Apply all 10 database migrations
+# 5. Apply all 13 database migrations
 alembic upgrade head
 
 # 6. Seed local database (choose baseline or full v3.0 demo dataset)
@@ -125,7 +125,7 @@ python -m backend.seed --demo-v3    # Full v3.0: adds Apex Univ, LRN101, CBT101 
 # Start Uvicorn server
 uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 
-# Run full automated regression suite (143 tests across 15 modules)
+# Run full automated regression suite (152 tests across 16 modules)
 pytest tests/ -v
 
 # Generate JUnit XML report
@@ -143,8 +143,8 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```
 ├── .env.example                     # Environment template (DATABASE_URL, SECRET_KEY)
 ├── alembic.ini                      # Alembic migration configuration
-├── alembic/                         # Database schema migration scripts (11 revisions -> b7f2d1e4c903)
-│   └── versions/                    # #1 initial -> #5 3-modes -> #7 billing -> #10 proctor+pg -> #11 INR pricing
+├── alembic/                         # Database schema migration scripts (13 revisions -> f4a9c2e81b15)
+│   └── versions/                    # #1 initial -> #5 3-modes -> #7 billing -> #10 PG -> #11 INR -> #12 aliases -> #13 topics
 ├── backend/
 │   ├── config.py                    # Twelve-factor settings & prod SECRET_KEY (>=32 chars) enforcement
 │   ├── database.py                  # SQLAlchemy 2.0 engine & session factory (SQLite WAL / PostgreSQL)
@@ -156,34 +156,34 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   ├── api/                         # 7 REST API router modules (auth, institutions, super_admin, cbt, quizzes, questions, sessions)
 │   ├── middleware/                  # Signed session/workspace auth cookies & slowapi/sliding-window rate limiter
 │   ├── repositories/                # 7 Persistence repository modules
-│   ├── services/                    # 10 Service modules (Q06 checks, RBAC, quota, CBT runner, proctoring, stats SSOT)
-│   └── utils/                       # pdf_export.py (ReportLab PDF) & money.py (INR en-IN currency formatter)
+│   ├── services/                    # 11 Service modules (Q06 checks, RBAC, quota, CBT, proctoring, stats SSOT, diagnostics)
+│   └── utils/                       # pdf_export.py (block-paginated PDF-1.4) & money.py (INR en-IN formatter)
 ├── frontend/
 │   ├── routes/                      # 6 SSR route handlers (auth, teacher, student, institution, super_admin, controller)
 │   ├── static/
 │   │   ├── css/style.css            # Deep Purple/Cyan responsive EdTech & NTA 5-state palette CSS
 │   │   ├── img/                     # QuizzUp vector logo & favicon SVGs
-│   │   └── js/app.js                # CSP3 event-delegated JS, live sync monitors, 5-state CBT runner, proctor & audio
-│   └── templates/                   # 31 Jinja2 HTML templates (0 inline event handlers)
+│   │   └── js/app.js                # CSP3 event-delegated JS, live sync monitors, diagnostic cross-filters & 5-state CBT runner
+│   └── templates/                   # 33 Jinja2 HTML templates (0 inline event handlers)
 ├── docs/
-│   ├── SRS.md                       # Software Requirements Specification (v3.0 — FR/NFR + §8 SaaS/CBT)
-│   ├── user-manual.md               # End-User Manual & Operating Guide (v3.0)
+│   ├── SRS.md                       # Software Requirements Specification (v3.1 — FR/NFR + §8 SaaS/CBT/Diagnostics)
+│   ├── user-manual.md               # End-User Manual & Operating Guide (v3.1)
 │   ├── stakeholders.md              # 11-Column Stakeholder-to-Module Matrix (25 rows across M01–M13)
 │   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (VoS-01–VoS-33)
 │   ├── roadmap-v3.md                # Phased SaaS & Real CBT Delivery Architecture (Phases 0–6)
-│   ├── architecture.md              # System Architecture Specification (v3.0)
-│   ├── database-design.md           # 16-Table ERD & Schema Spec (11 Alembic migrations)
-│   ├── api-design.md                # REST API Specification (v3.0)
-│   ├── manual-test-plan.md          # 34 Structured Manual Browser Checks (TC-MAN-01–TC-MAN-34)
-│   ├── testing.md                   # Verification & QA Report (143 Automated + 34 Manual = 177 Checks)
+│   ├── architecture.md              # System Architecture Specification (v3.1)
+│   ├── database-design.md           # 16-Table ERD & Schema Spec (13 Alembic migrations)
+│   ├── api-design.md                # REST API Specification (v3.1 incl. Diagnostics CSV/PDF)
+│   ├── manual-test-plan.md          # 36 Structured Manual Browser Checks (TC-MAN-01–TC-MAN-36)
+│   ├── testing.md                   # Verification & QA Report (152 Automated + 36 Manual = 188 Checks)
 │   ├── defect-log.md                # Empirical Defect Register (DEF-001–DEF-026, 0 open)
-│   ├── scope.md                     # Review Scope & Q06 Boundaries (v3.0)
+│   ├── scope.md                     # Review Scope & Q06 Boundaries (v3.1)
 │   └── decisions/                   # 4 Architecture Decision Records (ADR-001–ADR-004)
-├── screenshots/                     # 18 QuizzUp v3.0 UI captures (1280x800) + legacy-web/ baseline archive
+├── screenshots/                     # 19 QuizzUp v3.1 UI captures (1280x800) + legacy-web/ baseline archive
 │   ├── legacy-web/                  # Archived v2.0 Nov 27 baseline captures preserved for Kaizen comparison
 │   └── README.md                    # Visual evidence catalog & gallery mapping
 ├── scripts/
-│   └── capture_screenshots.py       # Playwright Edge automated 18-screen capture script
+│   └── capture_screenshots.py       # Playwright Edge automated 19-screen capture script
 ├── tqm/                             # Review 3 & 4 TQM / SQC Deliverables & Generators
 │   ├── README.md                    # TQM artefact index & regeneration guide
 │   ├── BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx     # 4-Sheet Stakeholder Traceability Excel
@@ -196,15 +196,15 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   ├── fishbone.md & ishikawa_fishbone.png # Pre-Release QA & Design 6M Ishikawa Analysis
 │   ├── pdca.md                      # 5-Cycle Deming PDCA Continuous Improvement Log
 │   └── generate_*.py / excel_styles.py # Reproducible Excel & SQC visual generators
-├── requirements.txt                 # Core FastAPI/SQLAlchemy/Alembic/pytest/ReportLab dependencies
+├── requirements.txt                 # Core FastAPI/SQLAlchemy/Alembic/pytest/Playwright dependencies
 ├── test-results/
-│   └── automated-results.xml        # JUnit XML Test Execution Artifact (143/143 passing)
-└── tests/                           # 15 Automated test suites (143 tests, 100% passing)
+│   └── automated-results.xml        # JUnit XML Test Execution Artifact (152/152 passing)
+└── tests/                           # 16 Automated test suites (152 tests, 100% passing)
 ```
 
 ---
 
-## 7. Application Screenshots & Visual Evidence (`18` Live `v3.0` Screens)
+## 7. Application Screenshots & Visual Evidence (`19` Live `v3.1` Screens)
 
 All live workflows are captured at `1280×800` via Playwright in [`scripts/capture_screenshots.py`](scripts/capture_screenshots.py). Earlier pre-`v3.0` baseline screenshots remain archived under [`screenshots/legacy-web/`](screenshots/legacy-web/) for Kaizen comparison.
 
@@ -253,24 +253,29 @@ All live workflows are captured at `1280×800` via Playwright in [`scripts/captu
 |:---:|:---:|
 | ![NTA 5-State CBT Runner](screenshots/16-cbt-5state-runner.png) | ![CBT Official Result](screenshots/18-cbt-published-scorecard.png) |
 
+| Assessment Diagnostic Report (`/sessions/{id}/diagnostics`) |
+|:---:|
+| ![Assessment Diagnostic Report](screenshots/19-diagnostic-report.png) |
+
 ---
 
 ## 8. Quality Assurance & Testing Summary
 
-All **143 automated tests** across **`15` test modules** execute with a **100% pass rate**, paired with **34 live manual browser checks (`TC-MAN-01`–`TC-MAN-34`)** for **`177` total verified quality checks**:
+All **152 automated tests** across **`16` test modules** execute with a **100% pass rate**, paired with **36 live manual browser checks (`TC-MAN-01`–`TC-MAN-36`)** for **`188` total verified quality checks**:
 
-- `tests/test_api.py` (`14`): REST API quiz/question CRUD, Q06 Search-Before-Add `409`, and updates.
+- `tests/test_api.py` (`15`): REST API quiz/question CRUD, multi-answer `short_answer` aliases, Q06 Search-Before-Add `409`, and updates.
 - `tests/test_auth.py` (`14`): Instructor registration, duplicate email `409`, bcrypt hashing, login, logout, profile updates (`422` blank guard), and password change (`401`/`422`).
 - `tests/test_database.py` (`6`): ORM schema initialization, `ON DELETE CASCADE`, unique session code, `uq_session_participant`, and `func.lower()` case-insensitive index verification.
+- `tests/test_diagnostics.py` (`5`): `Question.topic` normalization/clearing, `<50%`/`50–74%`/`>=75%` diagnostic aggregation & `"General"` fallback, Classroom/Learning & CBT diagnostics (unattempted/negative marks/RBAC `403`/entitlement `402`/CSV & PDF exports), and Alembic Migration `#13` + PG `--sql` parity.
 - `tests/test_entitlements_and_inr_pricing.py` (`5`): Indian (`en-IN`) INR formatting (`₹0`–`₹19,999`), `/institution/billing` INR rendering, non-CBT tier (`free_trial`/`solo`/`starter`) UI hiding + `402` route blocking, clean `SOLO` badge rendering, and Alembic Migration `#11` upgrade/downgrade parity.
 - `tests/test_game_modes.py` (`10`): `learning` vs. `class_test` vs. `cbt` mode rules, streak points, powerup `403` blocks in non-learning modes, 50:50, Double Surge, Spaced Second Chance cooldown, and controller `/controller/cbt` gating.
 - `tests/test_game_service.py` (`12`): Deterministic option shuffling, streak combos, `MAX_POWERUPS = 3` USL, distinct draws without replacement, 3-Q cooldown math, and single-submission SQL `UPDATE`.
-- `tests/test_grading.py` (`4`): Case-insensitive short answer grading, whitespace trimming, and True/False normalization.
-- `tests/test_pages.py` (`29`): SSR workflows, strict CSP Level 3 headers (`0` inline handlers across `31` templates), `no-store` anti-bfcache headers, sticky `/join` recovery, 4s live polling telemetry, 1s `#sessionCodeBadge` copied flash, state-aware Quiz Library buttons, Learning 1.5s auto-advance, dashboard/profile SSOT parity, and whitespace canonicalization.
+- `tests/test_grading.py` (`5`): Case-insensitive short answer grading, multi-alias `accepted_answers` matching, whitespace trimming, and True/False normalization.
+- `tests/test_pages.py` (`30`): SSR workflows, strict CSP Level 3 headers (`0` inline handlers across `33` templates), `no-store` anti-bfcache headers, sticky `/join` recovery, 4s live polling telemetry, 1s `#sessionCodeBadge` copied flash, state-aware Quiz Library buttons, Learning 1.5s auto-advance, SSR multi-alias chips, dashboard/profile SSOT parity, and whitespace canonicalization.
 - `tests/test_phase2_tenancy.py` (`8`): Institution registration, Solo Educator 1-seat tenants, canonical org dedupe (`409`), domain invites, workspace switching, pending member notifications/ordering, suspend/`[Remove]` + `/auth/register` onboarding recovery, and cross-tenant isolation.
 - `tests/test_phase3_billing_superadmin.py` (`5`): Plan quotas (`402`/`403`), Super Admin KYB verification, tenant suspension, and billing webhook `idempotency_key` deduplication.
 - `tests/test_phase4_cbt_roster.py` (`6`): Controller CBT scheduling, `paper_locked` mutation guard (`409`), CSV dry-run Q06 collision preview & atomic commit, Admit Cards, and controller role checks.
-- `tests/test_phase5_cbt_runner.py` (`7`): Authoritative server UTC timer + `5s` grace cutoff auto-finalization, NTA 5-state palette autosave (`cbt_responses` UPSERT), Q4-to-Q1 `Save & Next` wrap, 3-screen live CBT monitors, and single-`Participant` reconnect resume.
+- `tests/test_phase5_cbt_runner.py` (`8`): Authoritative server UTC timer + `5s` grace cutoff auto-finalization, NTA 5-state palette autosave (`cbt_responses` UPSERT), Q4-to-Q1 `Save & Next` wrap, 3-screen live CBT monitors, single-`Participant` reconnect resume, multi-alias `short_answer` CBT grading, and Migration `#12` parity.
 - `tests/test_phase6_proctor_publish_hardening.py` (`4`): Live proctor warnings/time extensions/force-submit + `AuditLog`, delayed CBT scorecard concealment (`403` pre-publish), CSV/PDF exports, rate limiting (`429`), prod `SECRET_KEY`, scoped `/docs` & `/redoc` CSP, and PostgreSQL `alembic upgrade head --sql` parity (`0 NOCASE`).
 - `tests/test_services.py` (`7`): Pydantic whitespace normalization, MCQ option/answer checks (`422`), and Search-Before-Add.
 - `tests/test_sessions.py` (`12`): PIN generation, join duplicate rejection, answer key omission, grading, double-submit block, closed-room write block (`DEF-016`), skipped questions (`DEF-017`), and analytics.

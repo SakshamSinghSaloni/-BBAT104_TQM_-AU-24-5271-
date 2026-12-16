@@ -5,8 +5,8 @@
 **Candidate:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Benchmark:** Wayground (formerly Quizizz) — Functional Quality & Robustness Baseline  
 **Academic Session:** 2026–27  
-**Document Version:** 2.0 (Synchronized with QuizzUp UI, Learning Mode, Live Sync & Security Hardening)  
-**Date:** 2026-12-02  
+**Document Version:** 3.1 (Synchronized with Multi-Tenant SaaS, Real CBT, Multi-Alias Short Answer & Assessment Diagnostics)  
+**Date:** 2026-12-16  
 
 ---
 
@@ -28,9 +28,9 @@ The **Online Quiz Assessment System (QuizzUp)** is a production-grade assessment
 Anchored by **Quality Goal Q06: Reduce Duplicate Entries** (BBAT104 Baseline No. 9), the platform deploys a four-tier defensive architecture covering database constraints, schema sanitization, service-level Search-Before-Add guards, and client-side Poka-Yoke dialogs.
 
 ### 1.2 Target Audiences
-- **Instructors / Teachers:** Register/sign in securely, manage isolated quiz libraries, author MCQ / True-False / Short Answer questions, configure **Assessment Mode** vs. **Learning Mode**, launch 6-character PIN sessions, track real-time auto-updating leaderboards, and manage personal profile settings.
+- **Instructors / Teachers:** Register/sign in securely, manage isolated quiz libraries, author MCQ / True-False / multi-alias Short Answer questions with optional topic tags, configure **Learning Mode**, **Class Test**, or scheduled **Real CBT**, launch 6-character PIN sessions, track real-time auto-updating leaderboards, inspect Student/Topic/Question-Type Assessment Diagnostic Reports with CSV/PDF exports, and manage personal profile settings.
 - **Students / Participants:** Join active rooms in seconds via PIN and Roll Number without needing an account, take exams with deterministic shuffled options, use streaks and spaced recovery powerups in Learning Mode, and review immediate itemized scorecards.
-- **System Administrators & QA Engineers:** Manage all `11` Alembic schema migrations, database seeding (`--demo-v3`), `/health` probes, and run the **134-test automated QA suite** plus **34 manual verification scenarios**.
+- **System Administrators & QA Engineers:** Manage all `13` Alembic schema migrations, database seeding (`--demo-v3`), `/health` probes, and run the **152-test automated QA suite** across `16` modules plus **36 manual verification scenarios**.
 
 ### 1.3 System Architecture & Technology Stack
 The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlchemy 2.0 ORM (PostgreSQL in production or SQLite WAL in local dev/test):
@@ -46,17 +46,16 @@ The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlch
 |                     FastAPI Application & Middleware                     |
 |   - Tamper-Proof Signed HTTP-Only Cookies (itsdangerous)                 |
 |   - Cache-Control Middleware (no-store HTML anti-bfcache; static reval)  |
-|   - SSR Routes (auth_routes, teacher_routes, student_routes)             |
-|   - REST APIs (/api/auth, /api/quizzes, /api/questions, /api/sessions)   |
+|   - SSR Routes (auth, teacher, student, controller, proctor, admin)       |
+|   - REST APIs (/api/auth, /quizzes, /questions, /sessions, /cbt, /health)|
 +------------------------------------+-------------------------------------+
                                      |
                                      v
 +--------------------------------------------------------------------------+
 |                   Domain Service Layer (backend/services/)               |
-|   - AuthService (Bcrypt password verification, onboarding login_count)   |
-|   - QuizService & QuestionService (Search-Before-Add, creator isolation) |
-|   - SessionService (6-char PINs, analytics, get_instructor_stats SSOT)   |
-|   - GradingService (Normalized evaluation) & GameService (Learning Mode) |
+|   - AuthService, QuizService, QuestionService (Topic & Multi-Alias)      |
+|   - SessionService, CBTService, DiagnosticService (<50%/50-74%/>=75%)    |
+|   - GradingService, GameService, InstitutionService, PlanQuota, SuperAdmin|
 +------------------------------------+-------------------------------------+
                                      |
                                      v
@@ -126,9 +125,10 @@ Click **Questions** or **Edit Questions** to open `/quizzes/{id}/questions`:
 
 - **Multiple Choice (MCQ):** Provide 2–4+ options (supports 2–6 options at API level) and mark the correct option radio button.
 - **True / False:** Select `True` or `False`.
-- **Short Answer:** Specify canonical keyword text (graded case-insensitively).
+- **Short Answer (Multi-Alias Support):** Enter the **Expected Answer (Primary)** (e.g. `Ishikawa`) and optionally add up to **10 Alternate Accepted Answers** using `+ Add Variant` chips (e.g. `Fishbone`, `Fishbone Diagram`, `Cause and Effect`, or comma/pipe-separated); grading normalizes case and internal spaces uniformly across all accepted variants.
+- **Topic / Concept Tag (Optional):** Assign a topic or concept (e.g. `FMEA`, `House of Quality (QFD)`, `Pareto & Root Cause`) with autocomplete from existing topics on the quiz; blank tags automatically group under `General` inside Assessment Diagnostic Reports.
 - **Point Value:** Integer weight from `1` to `100` (default `1`).
-- Duplicate question prompts within the same quiz are rejected automatically (`uq_quiz_question_text`), and **Delete** actions are guarded by a **Poka-Yoke confirmation modal**.
+- Duplicate question prompts within the same quiz are rejected automatically (`uq_quiz_question_text_ci`), and **Delete** actions are guarded by a **Poka-Yoke confirmation modal**.
 
 ### 2.5 Launching a Live Assessment Session
 1. From `/dashboard`, `/quizzes`, or `/quizzes/{id}/questions`, click **Launch Session**.
@@ -142,10 +142,15 @@ Instructors inspect live sessions at **`/sessions/{session_id}/results`** (acces
 
 ![Session Leaderboard](../screenshots/11-leaderboard.png)
 
-- **Automated Live Background Sync (`DEF-015`):** While `status == 'active'`, the analytics view polls `/api/sessions/{session_id}/results` every **4 seconds** (automatically pausing when the browser tab is hidden) so new participant joins and score submissions update live without manual `F5` refreshes.
+- **Automated Live Background Sync (`DEF-015`):** While `status == 'active'`, the analytics view polls `/api/sessions/{session_id}/results` (and refreshes the inline Pareto Diagnostic Snapshot card) every **4 seconds** (automatically pausing when the browser tab is hidden) so new participant joins and score submissions update live without manual `F5` refreshes.
 - **Session Statistics:** Total Participants, Completed Tests, Average Score, and Highest Score.
 - **Participant Leaderboard:** Ranked scores with percentage badges and, for Learning Mode sessions, conditional columns for **Peak Streak (🔥)**, **Powerups Used**, and **Retries**.
 - **Item-Wise Accuracy Analytics:** Per-question response ratios and color-coded accuracy progress bars highlighting topics needing classroom review.
+- **Assessment Diagnostic Report (`/sessions/{id}/diagnostics` & `/controller/sessions/{id}/diagnostics`):**
+  ![Assessment Diagnostic Report](../screenshots/19-diagnostic-report.png)
+  - Categorizes mastery into **Struggling (`< 50%`)**, **Developing (`50–74%`)**, and **Proficient (`>= 75%`)** bands across both **Classroom / Learning** and **Real CBT** sessions.
+  - **Trouble by Question Type & Topic (Pareto Worst-First):** Displays how many evaluated students struggled (`< 50%`) per format (`MCQ`, `True / False`, `Short Answer`) and per `topic` tag (`General` fallback). Click any red struggle count badge to cross-filter the Student Matrix below.
+  - **Student Trouble Matrix:** Aligned columns separating **Weak Question Types (`<50%`)** and **Weak Topics (`<50%`)** per student, with live filter pills (`All`, `Struggling Overall`, `Any Trouble Area`), live student/ID search, and one-click **Export Diagnostic CSV** / **Export Diagnostic PDF** (formatted with atomic non-splitting student blocks).
 
 ### 2.7 Terminating an Active Session
 1. Click **End Live Session** on `/sessions/{session_id}/results` (or **End** on `/dashboard`).
@@ -273,7 +278,7 @@ pip install -r requirements.txt
 
 ### 6.2 Database Initialization & Alembic Migrations
 ```powershell
-# Apply all 11 schema migrations (`b7f2d1e4c903` head across 16 ORM tables)
+# Apply all 13 schema migrations (`f4a9c2e81b15` head across 16 ORM tables)
 alembic upgrade head
 ```
 
@@ -296,4 +301,4 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```powershell
 pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```
-- **Current Verified Baseline (`QuizzUp v3.0`):** **143 Automated Tests Passed (`100%`)** + **34 Manual Test Cases Verified (`100%`)** = **177 Total Checks Passing**. Use `python -m backend.seed --demo-v3` to pre-seed `TQM101`, `LRN101`, `CBT101`, `Apex Engineering University`, and `superadmin@quizzup.io` alongside the baseline dataset.
+- **Current Verified Baseline (`QuizzUp v3.1`):** **152 Automated Tests Passed (`100%`)** + **36 Manual Test Cases Verified (`100%`)** = **188 Total Checks Passing**. Use `python -m backend.seed --demo-v3` to pre-seed `TQM101`, `LRN101`, `CBT101`, `Apex Engineering University`, and `superadmin@quizzup.io` alongside the baseline dataset.

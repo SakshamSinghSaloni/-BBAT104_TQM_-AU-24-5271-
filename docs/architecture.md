@@ -1,8 +1,8 @@
 # System Architecture
 
 **Project:** Online Quiz System (**QuizzUp**) — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (Dual Assessment Modes, Learning Engine, Tenant Isolation & Security Hardening)  
-**Date:** 2026-12-02  
+**Version:** 3.1 (Multi-Tenant SaaS, Real CBT, Multi-Answer Short Answer & Assessment Diagnostics)  
+**Date:** 2026-12-16  
 **Stack:** FastAPI + Jinja2 SSR + Vanilla JS (CSP Level 3) | SQLAlchemy 2.0 ORM | PostgreSQL / SQLite  
 
 ---
@@ -22,13 +22,13 @@ flowchart TD
         direction TB
         MW["HTTP Cache-Control & Auth Middleware\n(no-store HTML anti-bfcache, signed cookie, bcrypt)"]
         ROUTER["Web SSR & REST API Layers\n(frontend/routes/* & backend/api/*)"]
-        SVC["Domain Service Layer\n(AuthService, QuizService, QuestionService,\nSessionService, GradingService, GameService)"]
-        REPO["Repository Layer\n(SQLAlchemy 2.0 ORM Queries)"]
+        SVC["Domain Service Layer\n(11 Services: Auth, Quiz, Question, Session,\nGrading, Game, Diagnostic, Institution, Quota, SuperAdmin, CBT)"]
+        REPO["Repository Layer\n(7 SQLAlchemy 2.0 Repositories)"]
     end
 
     subgraph Persistence["Persistence & Relational Integrity"]
         DB[("Database Engine\nPostgreSQL (Production)\nSQLite WAL (Dev/Test)")]
-        ALEMBIC["Alembic Migration Engine\n(11 Versioned DDL Revisions)"]
+        ALEMBIC["Alembic Migration Engine\n(13 Versioned DDL Revisions)"]
     end
 
     TC -->|"HTTP / HTTPS\n(Signed Session Cookie)"| MW
@@ -56,7 +56,7 @@ flowchart TD
 ### 2.1 Web Presentation & Routing Layer (`frontend/`)
 - **Jinja2 Server-Side Templates (`frontend/templates/`):**
   - Base layout (`base.html`) featuring the **QuizzUp** vector logo (`logo.svg`, `favicon.svg`), responsive navbar, flash alerts (`partials/_flash.html`), and Poka-Yoke confirmation modal (`partials/_confirm_modal.html`).
-  - **Instructor Views:** Login/Registration (`auth/`), Onboarding & KPI Dashboard (`dashboard.html`), Quiz Library with Dual Mode radio selector (`quizzes/list.html`), Multi-type Question Editor (`quizzes/questions.html`), Live Session Analytics & Auto-Polling Leaderboard (`sessions/results.html`), and Instructor Profile with 2×2 impact subgrid & progressive-disclosure AJAX forms (`profile.html`).
+  - **Instructor Views:** Login/Registration (`auth/`), Onboarding & KPI Dashboard (`dashboard.html`), Quiz Library with 3-Mode selector (`quizzes/list.html`), Multi-type Question Editor with optional Topic tag & Short-Answer alternate answer chips (`quizzes/questions.html`), Live Session Analytics & Auto-Polling Leaderboard with Pareto Diagnostic Snapshot (`sessions/results.html`), Full Interactive Assessment Diagnostic Report (`/sessions/{id}/diagnostics`, `sessions/diagnostics.html` shared with Real CBT), and Instructor Profile with 2×2 impact subgrid & progressive-disclosure AJAX forms (`profile.html`).
   - **Student Views:** Zero-login Sticky Join Form (`student/join.html`), Dual-Mode Quiz Runner (`student/take.html` supporting both batch Proctored Assessment Mode and interactive Learning Mode stepper/powerup dock), and Itemized Scorecard (`student/results.html`).
 - **Static Assets & CSP Level 3 Compliance (`frontend/static/`):**
   - Deep Purple & Cyan EdTech stylesheet (`css/style.css?v=2.0.10`) with CSS custom properties, mobile/tablet responsive breakpoints, and accessible contrast ratios.
@@ -74,16 +74,17 @@ flowchart TD
 ### 2.3 Domain Service Layer (`backend/services/`)
 - **`AuthService`:** Manages registration, bcrypt credential authentication, onboarding `login_count` tracking, display name updates, and password changes without leaking cross-domain queries (`DEF-012`).
 - **`QuizService`:** Enforces canonical multi-whitespace sanitization, Search-Before-Add uniqueness, `assessment`/`learning` mode persistence, and `creator_id` scoping.
-- **`QuestionService`:** Manages MCQ (2–6 options JSON), True/False, and Short Answer items, verifying answer-in-options integrity and per-quiz unique question text.
-- **`SessionService`:** Generates collision-free 6-character codes (omitting ambiguous `0, O, 1, I`), enforces `status == 'active'` lifecycle locks (`DEF-016`), strips `correct_answer` from student payloads, executes batch grading, aggregates session leaderboards/question stats, and computes unified instructor KPIs (`get_instructor_stats()` SSOT).
-- **`GradingService`:** Performs whitespace-trimmed, case-insensitive (`strip().casefold()`) auto-grading across question types, cleanly grading unattempted items as `0` pts (`DEF-017`).
+- **`QuestionService`:** Manages MCQ (2–6 options JSON), True/False, and Short Answer items (up to 10 normalized `accepted_answers` aliases + optional `topic` metadata tag), verifying answer-in-options integrity, `paper_locked` CBT guards, and per-quiz unique question text.
+- **`SessionService`:** Generates collision-free 6-character codes (omitting ambiguous `0, O, 1, I`), enforces `status == 'active'` lifecycle locks (`DEF-016`), strips `correct_answer` from student payloads, executes batch grading, aggregates session leaderboards/question stats, delegates diagnostic aggregation to `DiagnosticService`, and computes unified instructor KPIs (`get_instructor_stats()` SSOT).
+- **`DiagnosticService` (`backend/services/diagnostic_service.py`):** Unified pure-Python aggregator (`build_assessment_diagnostics()`) shared by `SessionService` and `CBTService` computing `< 50%` Struggling / `50–74%` Developing / `>= 75%` Proficient trouble breakdowns per Student, Topic (`"General"` fallback), and Question Type (Pareto worst-first), plus RFC-4180 CSV and block-paginated Courier PDF exports.
+- **`GradingService`:** Performs whitespace-trimmed, case-insensitive (`strip().casefold()`) auto-grading across question types (matching any canonical alias in `accepted_answers` for `short_answer`), cleanly grading unattempted items as `0` pts (`DEF-017`).
 - **`GameService`:** Powers **Dual Assessment Modes** — deterministic per-participant option shuffling (`get_shuffled_options`), Learning Mode 3-streak powerup rewards (`MAX_POWERUPS = 3`, draw-without-replacement across `fifty_fifty`, `double_surge`, `second_chance` per `DEF-019`), Spaced Retrieval 3-question cooldown + Final Redemption Round, HTTP `403` enforcement against powerups in Assessment Mode, and in-place SQL `UPDATE` on existing `Submission` rows (`uq_participant_question`).
 
 ### 2.4 Data Access & Persistence Layer (`backend/repositories/` & `backend/database.py`)
 - **SQLAlchemy 2.0 ORM:** **16 declarative entities** in `backend/db_models.py` (`User`, `Quiz`, `Question`, `Session`, `Participant`, `Submission`, `Institution`, `InstitutionMembership`, `InstitutionInvite`, `SubscriptionPlan`, `Subscription`, `AuditLog`, `CBTExamConfig`, `CBTRegistration`, `CBTResponse`, `ProctorEvent`) with dialect-safe `func.lower()` functional unique indexes (PostgreSQL + SQLite parity, `0` `COLLATE NOCASE`) and strict foreign key cascading (`ON DELETE CASCADE` / `SET NULL`).
-- **7 Repositories + 10 Domain Services + CSP3 / Rate-Limit Middleware:** Cleanly separated API routers (`7` REST modules), SSR web routes (`6` route modules across `30` templates), rate-limiting (`429`), anti-bfcache headers, and SSOT statistics (`SessionService.get_instructor_stats()`).
+- **7 Repositories + 11 Domain Services + CSP3 / Rate-Limit Middleware:** Cleanly separated API routers (`7` REST modules), SSR web routes (`6` route modules across `33` templates), rate-limiting (`429`), anti-bfcache headers, and SSOT statistics (`SessionService.get_instructor_stats()`).
 - **Engine Interoperability:** Configured for PostgreSQL in production (`DATABASE_URL`) or SQLite in local dev/test with `PRAGMA foreign_keys = ON`, WAL journaling, and thread-check compatibility (`DEF-001`).
-- **Alembic Migrations:** Eleven versioned DDL scripts tracked under `alembic/versions/` (head `b7f2d1e4c903`).
+- **Alembic Migrations:** Thirteen versioned DDL scripts tracked under `alembic/versions/` (head `f4a9c2e81b15`, `0` `COLLATE NOCASE`).
 - **Health Observability:** `GET /health` and `GET /api/health` return JSON readiness status.
 
 ---

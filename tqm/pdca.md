@@ -5,8 +5,8 @@
 **Candidate:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation: Q06 Reduce Duplicate Entries)  
 **Standard:** ISO 9001:2015 Clause 0.3.2 (PDCA Cycle) & ISO 9004:2018  
-**Version:** 3.0 (Synchronized with Multi-Tenant SaaS, INR Billing, Entitlements, Real CBT, 18-Mode FMEA, HOQ & 134-Test Suite)  
-**Last Updated:** 2026-12-12  
+**Version:** 3.1 (Synchronized with Multi-Tenant SaaS, INR Billing, Entitlements, Real CBT, Multi-Answer Short Answer, Diagnostic Reports, 18-Mode FMEA, HOQ & 152-Test Suite)  
+**Last Updated:** 2026-12-16  
 
 ---
 
@@ -173,16 +173,19 @@ flowchart TD
 │          tenancy + Solo Tutors, subscriptions/KYB, CBT roster & paper lock,  │
 │          5-state NTA runner, Proctor console, and PostgreSQL parity.         │
 │                                                                              │
-│ DO:    - Implemented Alembic Migrations #5–#11 (`16` ORM tables + INR currency). │
+│ DO:    - Implemented Alembic Migrations #5–#13 (`16` ORM tables, INR currency, │
+│          multi-alias `short_answer` & `Question.topic` diagnostics).         │
 │        - Delivered CSV Q06 dry-run rosters, 5-state NTA CBT runner, server   │
 │          UTC countdown + auto-submit, live Proctor interventions, Official   │
-│          Controller Publish + CSV/PDF exports, rate limiting & strict CSP.   │
+│          Controller Publish + CSV/PDF gradebooks, unified `DiagnosticService`│
+│          (Student/Topic/Type Pareto + clickable cross-filters & atomic PDF), │
+│          rate limiting & strict CSP.                                         │
 │        - Closed DEF-021..DEF-026 (tier gating, INR UI, copy/actions,      │
 │          live member sync, CBT live monitors, and route-scoped /docs CSP).   │
 │                                                                              │
-│ CHECK: - Verified cross-tenant Proctor scoping and offline `--sql` PostgreSQL│
-│          DDL emission across all 11 migrations (`0 NOCASE` / `lower()` index)│
-│        - Executed full regression + E2E dress-rehearsal suite (143 tests).   │
+│ CHECK: - Verified cross-tenant Proctor & Diagnostics scoping plus offline    │
+│          `--sql` PostgreSQL DDL across all 13 migrations (`0 NOCASE`).       │
+│        - Executed full regression + Edge E2E suite (152 tests + 36 manual).  │
 │                                                                              │
 │ ACT:   - Enforced `func.lower()` functional indexes for SQLite/PostgreSQL    │
 │          parity, prod `SECRET_KEY` check, HOQ & 18-mode FMEA (99.04% drop). │
@@ -199,7 +202,7 @@ flowchart TD
 | **Cycle 2** | Desktop Prototype & Pivot | **Stage 5 (Pre-Pivot)** | `docs/voice-of-stakeholder.md` (21 voices), `ADR-003 (Web Pivot)` |
 | **Cycle 3** | Unified Web App & Q06 Defense | **Stages 5–6** | `ADR-004`, Jinja2 SSR Web App, 4-Tier Q06 Architecture, `DEF-001`–`008` closed |
 | **Cycle 4** | Dual Modes, Hardening & TQM Audit | **Stages 7–9** | Dual Modes + Powerups, QuizzUp UI, **99 Automated + 26 Manual Tests**, 10-Mode FMEA (`98.98%` drop), `DEF-009`–`020` closed |
-| **Cycle 5** | Multi-Tenant SaaS & Real CBT (`v3.0`) | **v3.0 Phases 0–6+** | Migrations `#5`–`#11` (`16` tables, INR pricing), **143 Automated + 34 Manual Tests (`177`)**, `DEF-021`–`026` closed (`26` total), HOQ & 18-Mode FMEA (`99.04%` drop) |
+| **Cycle 5** | Multi-Tenant SaaS, Real CBT & Diagnostics (`v3.1`) | **v3.0–v3.1** | Migrations `#5`–`#13` (`16` tables, INR, multi-alias & topic diagnostics), **152 Automated + 36 Manual Tests (`188`)**, `DEF-021`–`026` closed (`26` total), HOQ & 18-Mode FMEA (`99.04%` drop) |
 
 ---
 
@@ -215,14 +218,14 @@ flowchart TD
 | **Empirical Defect Register** | [`docs/defect-log.md`](../docs/defect-log.md) | **Check** | Documents all **26 closed defects (`DEF-001`–`DEF-026`)** with 5-Whys RCA. |
 | **House of Quality (HOQ)** | [`tqm/hoq.md`](hoq.md) / [`HOQ Excel`](BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx) | **Plan / Check** | `10 × 10` QFD matrix + roof (`EC-01` **14.9%**, `EC-10` **13.7%**, `EC-07` **11.9%** priorities) & 300 DPI diagram. |
 | **Stakeholder Matrix** | [`docs/stakeholders.md`](../docs/stakeholders.md) / [`Stakeholder Excel`](BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx) | **Plan** | 11-column traceability across `SH-01`–`SH-12` (`25` rows, `M01`–`M13`) & `VoS-01`–`VoS-33`. |
-| **QA & Verification Report** | [`docs/testing.md`](../docs/testing.md) | **Check** | **143 automated tests** (`15` modules, JUnit XML) + **34 manual tests** = **177 checks (100% pass)**. |
-| **User Manual** | [`docs/user-manual.md`](../docs/user-manual.md) | **Act / Standardize** | Complete instructor, student, Q06 & admin operating manual (12 screenshots). |
+| **QA & Verification Report** | [`docs/testing.md`](../docs/testing.md) | **Check** | **152 automated tests** (`16` modules, JUnit XML) + **36 manual tests** = **188 checks (100% pass)**. |
+| **User Manual** | [`docs/user-manual.md`](../docs/user-manual.md) | **Act / Standardize** | Complete instructor, student, Q06, diagnostics & admin operating manual (19 screenshots). |
 
 ---
 
 ## 5. Sustained Quality & Future Production Kaizen Roadmap
 
-1. **Automated CI Quality Gates:** Execute all **143 automated tests** (`pytest tests/ -v`) on every commit/PR to block regressions before merge.
+1. **Automated CI Quality Gates:** Execute all **152 automated tests** (`pytest tests/ -v`) on every commit/PR to block regressions before merge.
 2. **Adaptive Live Polling & WebSocket Telemetry:** Upgrade the implemented 4-second live session polling (`DEF-015`) to WebSockets or adaptive backoff for multi-hundred-student exam rooms.
 3. **v2 Powerup Expansion (`Focus Hint`, `Streak Saver`):** Introduce the 2 deferred Kaizen powerups planned in `plan-dual-mode-powerups.md` while maintaining `MAX_POWERUPS = 3` balance controls.
 4. **Automated Session TTL Cleanup:** Schedule periodic expiration of idle sessions (`status='active'` older than 24h) to keep active teacher dashboards focused.

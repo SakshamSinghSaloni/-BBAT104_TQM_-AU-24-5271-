@@ -339,10 +339,10 @@ def build_deck() -> Path:
 
     # 4 Hero Metric Cards
     hero_cards = [
-        ("177 / 177", "QA Checks Passing (100%)\n143 Pytest + 34 Browser Checks", C_ACCENT_E),
+        ("188 / 188", "QA Checks Passing (100%)\n152 Pytest + 36 Browser Checks", C_ACCENT_E),
         ("99.04% Drop", "Module-Mapped FMEA RPN\n5,830 Baseline → 56 Post-Control", C_ACCENT_C),
         ("10 × 10 HOQ", "QFD Top Priority: EC-01 (14.9%)\nDB Uniqueness & func.lower() Parity", C_GOLD_TXT),
-        ("16 ORM / 70+ Git", "11 Alembic PG/SQLite Revisions\n13 Modules (M01–M13) Verified", C_ACCENT_P),
+        ("16 ORM / 78+ Git", "13 Alembic PG/SQLite Revisions\n13 Modules (M01–M13) Verified", C_ACCENT_P),
     ]
     for i, (val, lbl, col) in enumerate(hero_cards):
         cx = 0.75 + i * 3.00
@@ -403,7 +403,7 @@ def build_deck() -> Path:
     stages = [
         ("v1.0 Desktop Baseline", "PySide6 GUI + SQLite\n6 Tables • 29 Unit Tests • Local Only", C_CARD_ALT, C_MUTED),
         ("v2.0 Web Pivot & Streaks", "FastAPI + Jinja2 + QuizzUp UI\n4 Alembic • Learning Mode • 99+26 QA", C_PALE_C, C_HEADER),
-        ("v3.0 SaaS & Real CBT (Now)", "Multi-Tenant RBAC • KYB • 5-State CBT\n16 ORM • 11 PG/SQLite Alembic • 143+34 QA", C_PALE_G, C_ACCENT_E),
+        ("v3.1 SaaS, CBT & Diagnostics", "Multi-Tenant • 5-State CBT • Diagnostics\n16 ORM • 13 PG/SQLite Alembic • 152+36 QA", C_PALE_G, C_ACCENT_E),
     ]
     add_textbox(s2, 0.45, 5.16, 12.4, 0.28, "Verified Engineering Progression Across PDCA Kaizen Cycles:", font_size=11, bold=True, color=C_HEADER)
     for i, (stitle, sbody, sbg, scol) in enumerate(stages):
@@ -458,10 +458,10 @@ def build_deck() -> Path:
     # Left: 4-Layer Architecture
     add_textbox(s4, 0.45, 1.08, 5.4, 0.32, "4-Layer FastAPI + SSR Component Stack", font_size=13, bold=True, color=C_HEADER)
     layers = [
-        ("1. Presentation Layer (frontend/)", "30 Jinja2 templates • Strict CSP3 (0 inline JS)\nResponsive CSS • 5-State CBT & Audio Synth (app.js)", C_ACCENT_P),
+        ("1. Presentation Layer (frontend/)", "33 Jinja2 templates • Strict CSP3 (0 inline JS)\nResponsive CSS • 5-State CBT, Diagnostics & Audio (app.js)", C_ACCENT_P),
         ("2. Routing & Security (main.py / middleware/)", "6 SSR Routers + 7 REST API Routers (/docs)\nslowapi 429 limits • Anti-bfcache no-store • HMAC Cookie", C_ACCENT_C),
-        ("3. Domain Service Layer (backend/services/)", "10 Services: Quiz, Question, Session (SSOT stats), Grading,\nGame, Institution, PlanQuota, SuperAdmin, CBTService", C_ACCENT_E),
-        ("4. Data Access & Alembic (repositories/)", "7 Repositories • SQLAlchemy 2.0 • 11 Alembic revisions\nhead: b7f2d1e4c903 • SQLite WAL / PostgreSQL parity", C_HEADER),
+        ("3. Domain Service Layer (backend/services/)", "11 Services: Quiz, Question, Session (SSOT stats), Grading, Game,\nInstitution, PlanQuota, SuperAdmin, CBT, Diagnostic & Auth", C_ACCENT_E),
+        ("4. Data Access & Alembic (repositories/)", "7 Repositories • SQLAlchemy 2.0 • 13 Alembic revisions\nhead: f4a9c2e81b15 • SQLite WAL / PostgreSQL parity", C_HEADER),
     ]
     for i, (l_t, l_b, l_c) in enumerate(layers):
         ly = 1.48 + i * 1.36
@@ -548,7 +548,7 @@ def build_deck() -> Path:
 
     add_textbox(
         s6, 0.45, 6.78, 12.43, 0.28,
-        "Visual Kaizen Note: All 18 updated v3.0 captures live in screenshots/ while 12 earlier Nov 27 baseline captures are preserved in screenshots/legacy-web/.",
+        "Visual Kaizen Note: All 19 updated v3.1 captures (incl. 19-diagnostic-report.png) live in screenshots/ while 12 earlier Nov 27 captures are in screenshots/legacy-web/.",
         font_size=9.5, bold=True, color=C_MUTED, align=PP_ALIGN.CENTER,
     )
 
@@ -561,13 +561,13 @@ def build_deck() -> Path:
     add_rect(s7, 0.45, 1.12, 12.433, 0.72, C_PALE_C, line_color=C_ACCENT_C, line_pt=1.5, rounded=True)
     add_textbox(
         s7, 0.65, 1.24, 12.0, 0.48,
-        "Repository URL:   https://github.com/SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271-     (Branch: main  |  70+ Empirical Commits)",
+        "Repository URL:   https://github.com/SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271-     (Branch: main  |  78+ Empirical Commits)",
         font_size=12.5, bold=True, color=C_HEADER, valign=MSO_ANCHOR.MIDDLE,
     )
 
     repo_kpis = [
-        ("70+ Commits", "Exceeds >=30 Commit Rubric\nIterative PDCA Traceability", C_ACCENT_E),
-        ("11 Migrations", "alembic upgrade head\nPG & SQLite Parity Verified", C_ACCENT_P),
+        ("78+ Commits", "Exceeds >=30 Commit Rubric\nIterative PDCA Traceability", C_ACCENT_E),
+        ("13 Migrations", "alembic upgrade head\nPG & SQLite Parity Verified", C_ACCENT_P),
         ("3 Excel Sheets", "Stakeholder, FMEA, HOQ\nWith Live Formulas & Charts", C_ACCENT_C),
         ("12 Docs + 4 ADRs", "SRS, Manual, API, Schema\n& 26 Closed Empirical Defects", C_ACCENT_A),
     ]
@@ -576,13 +576,13 @@ def build_deck() -> Path:
 
     add_table(
         s7, 0.45, 3.36, 12.433, 2.78,
-        ["Directory", "Key Contents Updated for QuizzUp v3.0", "Verification Status"],
+        ["Directory", "Key Contents Updated for QuizzUp v3.1", "Verification Status"],
         [
-            ["backend/", "16 ORM tables, 7 API routers, 10 services, 7 repos, manage_admin CLI, seed.py (--demo-v3), pdf_export.py", "143/143 Pytest Verified"],
-            ["frontend/", "6 SSR routes, 31 CSP Level 3 HTML templates (0 inline JS), app.js (5-state CBT, proctor, live sync)", "34/34 Browser Verified"],
-            ["alembic/", "11 sequential migrations (5280994aae39 → b7f2d1e4c903); 0 COLLATE NOCASE clauses", "PG --sql Offline Verified"],
+            ["backend/", "16 ORM tables, 7 API routers, 11 services (incl. DiagnosticService), 7 repos, manage_admin CLI, seed.py, pdf_export.py", "152/152 Pytest Verified"],
+            ["frontend/", "6 SSR routes, 33 CSP Level 3 HTML templates (0 inline JS), app.js (5-state CBT, diagnostics filter, live sync)", "36/36 Browser Verified"],
+            ["alembic/", "13 sequential migrations (5280994aae39 → f4a9c2e81b15); 0 COLLATE NOCASE clauses", "PG --sql Offline Verified"],
             ["tqm/", "3 Excel workbooks (Stakeholder, FMEA, HOQ) + 3 300-DPI charts + 7 Markdown reports + Python generators", "0 Formula Errors"],
-            ["docs/ & screenshots/", "Updated v3.0 README, SRS, Manual, Architecture, Schema, API + 18 v3.0 PNGs (+12 legacy-web/)", "0 Broken Links"],
+            ["docs/ & screenshots/", "Updated v3.1 README, SRS, Manual, Architecture, Schema, API + 19 v3.1 PNGs (+12 legacy-web/)", "0 Broken Links"],
         ],
         col_widths=[2.1, 8.2, 2.133],
         font_size=9.5,
@@ -614,10 +614,10 @@ def build_deck() -> Path:
         ["Modules", "Stakeholder Owner(s)", "Core Functional Scope", "Q06 / Poka-Yoke Controls"],
         [
             ["M01 Auth", "SH-01 Instructor", "Register, login, profile, password", "ix_users_email + bcrypt + cache no-store"],
-            ["M02 Quiz Bank", "SH-01 Instructor", "Quiz CRUD, 3 modes, MCQ/TF/Short", "func.lower() title + spaces + Poka-Yoke del"],
+            ["M02 Quiz Bank", "SH-01 Instructor", "Quiz CRUD, 3 modes, Multi-Alias Short + Topic", "func.lower() title + spaces + Poka-Yoke del"],
             ["M03–M04 Live", "SH-02 Student, SH-04", "PIN join, answer strip, shuffle, grade", "Roll No. modal + uq_session_participant"],
-            ["M05–M06 Game/MIS", "SH-01, SH-02", "Streaks, max 3 powerups, SSOT KPIs", "Draw w/o replacement + SQL UPDATE"],
-            ["M07–M08 Ops/QA", "SH-03 QA, SH-05, SH-06", "CSP3, rate limits, Alembic, TQM", "31/31 CSP3 + 11 PG migrations + 177 QA"],
+            ["M05–M06 Game/MIS", "SH-01, SH-02", "Streaks, max 3 powerups, SSOT + Diagnostics", "Draw w/o replacement + SQL UPDATE + Pareto"],
+            ["M07–M08 Ops/QA", "SH-03 QA, SH-05, SH-06", "CSP3, rate limits, Alembic, TQM", "33/33 CSP3 + 13 PG migrations + 188 QA"],
             ["M09–M10 SaaS", "SH-07 Admin, SH-08, SH-12", "Multi-org/Solo, RBAC, KYB & billing", "Canonical org 409 + idempotency_key"],
             ["M11–M13 CBT", "SH-09, SH-10, SH-11", "CSV roster, 5-state runner, Proctor", "CSV dry-run, paper_locked, UTC timer, AuditLog"],
         ],
@@ -657,10 +657,10 @@ def build_deck() -> Path:
         s9, 9.32, 1.68, 3.42, 5.15,
         [
             ("#1 EC-01 (14.9%, Wt 172):", "DB UNIQUE & func.lower() parity enforces foundational Q06 integrity."),
-            ("#2 EC-10 (13.7%, Wt 159):", "Automated 143-test + PG migration CI gate locks regression stability."),
+            ("#2 EC-10 (13.7%, Wt 159):", "Automated 152-test + 13 PG migrations CI gate locks regression stability."),
             ("#3 EC-07 (11.9%, Wt 138):", "Tenant scoping, CSP3 & no-store headers protect privacy across roles."),
             ("#4 EC-04 (11.5%) & #5 EC-03 (11.2%):", "Poka-Yoke modals & HTTP 409 Search-Before-Add yield 40.5% top-3 leverage."),
-            ("Benchmarking (1–5 Scale):", "QuizzUp v3.0 achieves 5.0/5 vs. Legacy v1.0 (1.7/5) & Uncontrolled (1.3/5)."),
+            ("Benchmarking (1–5 Scale):", "QuizzUp v3.1 achieves 5.0/5 vs. Legacy v1.0 (1.7/5) & Uncontrolled (1.3/5)."),
             ("Roof Trade-Off Mitigated (-):", "EC-08 autosave vs. EC-09 telemetry solved via event-driven save + 429 caps."),
             ("Excel Workbook:", "BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx (SUMPRODUCT + RANK)."),
         ],
@@ -753,7 +753,7 @@ def build_deck() -> Path:
         [
             ("No Fabricated User Data:", "Live-production field Pareto requires real-world deployment over time, so no external user complaint metrics are simulated or claimed."),
             ("Internal QA Documentation:", "tqm/pareto.md and tqm/fishbone.md are explicitly labeled Pre-Release Internal QA Defect Analysis (dev & browser QA DEF-001–DEF-026)."),
-            ("Core Review 3–4 Focus:", "Evaluation relies on verified engineering artefacts: Stakeholder Excel, Module FMEA (RPN), HOQ/QFD & 177 passing QA checks."),
+            ("Core Review 3–4 Focus:", "Evaluation relies on verified engineering artefacts: Stakeholder Excel, Module FMEA (RPN), HOQ/QFD & 188 passing QA checks."),
         ],
         font_size=9.5,
         lead_color=C_HEADER,
@@ -764,7 +764,7 @@ def build_deck() -> Path:
     # SLIDE 12: PDCA CYCLES & FULL VERIFICATION METRICS
     # ------------------------------------------------------------------
     s12 = prs.slides.add_slide(blank_layout)
-    add_header_chrome(s12, "Deming PDCA Continuous Improvement & QA Verification (177 / 177)", "Verification & Release Readiness", 12)
+    add_header_chrome(s12, "Deming PDCA Continuous Improvement & QA Verification (188 / 188)", "Verification & Release Readiness", 12)
 
     add_textbox(s12, 0.45, 1.04, 12.4, 0.30, "5 Iterative Kaizen Cycles (tqm/pdca.md)", font_size=12, bold=True, color=C_HEADER)
     cycles = [
@@ -772,7 +772,7 @@ def build_deck() -> Path:
         ("Cycle 2: Web Pivot", "FastAPI + Jinja2 SSR\nNo PySide6 install", C_ACCENT_C),
         ("Cycle 3: Learning", "Streaks, 3-Q Cooldown\nDraw w/o replacement", C_ACCENT_E),
         ("Cycle 4: Hardening", "CSP3, no-store cache\n99+26 QA • 20 DEFs", C_ACCENT_A),
-        ("Cycle 5: v3.0 SaaS/CBT", "16 tables, 11 PG migs\nINR/CBT + 26 DEFs", C_HEADER),
+        ("Cycle 5: v3.1 SaaS/CBT", "16 tables, 13 PG migs\nCBT/Diag + 26 DEFs", C_HEADER),
     ]
     for i, (ct, cb, cc) in enumerate(cycles):
         cx = 0.45 + i * 2.52
@@ -786,10 +786,10 @@ def build_deck() -> Path:
         s12, 0.45, 3.12, 12.433, 3.78,
         ["Verification Suite", "Scope Verified", "Observed Result"],
         [
-            ["Automated Suite (pytest tests/ -v)", "15 test modules: API (14), Auth (14), DB (6), Entitlements/INR (5), Game (22), Grading (4), Pages (29), Services (7), Sessions (12), Phase 2–6 (30)", "143 / 143 Passed (100%)"],
-            ["Live Browser QA (manual-test-plan.md)", "Suites 1–11 (TC-MAN-01 to TC-MAN-34): Auth, Q06, Learning, SaaS, CSV, 5-State CBT, Proctor, Publish", "34 / 34 Passed (100%)"],
-            ["PostgreSQL & SQLite Parity Gate", "alembic upgrade head --sql (postgres) across all 11 revisions; func.lower() indexes", "0 COLLATE NOCASE Errors"],
-            ["CSP Level 3 & Cache Security Audit", "All 31 HTML templates scanned for inline JS handlers + scoped /docs CSP + HTTP no-store", "0 Inline CSP Violations"],
+            ["Automated Suite (pytest tests/ -v)", "16 test modules: API (15), Auth (14), DB (6), Diag (5), INR (5), Game (22), Grading (5), Pages (30), Svc (7), Sess (12), Phase 2–6 (31)", "152 / 152 Passed (100%)"],
+            ["Live Browser QA (manual-test-plan.md)", "Suites 1–12 (TC-MAN-01 to TC-MAN-36): Auth, Q06, Learning, SaaS, CSV, CBT, Proctor, Aliases, Diagnostics", "36 / 36 Passed (100%)"],
+            ["PostgreSQL & SQLite Parity Gate", "alembic upgrade head --sql (postgres) across all 13 revisions; func.lower() indexes", "0 COLLATE NOCASE Errors"],
+            ["CSP Level 3 & Cache Security Audit", "All 33 HTML templates scanned for inline JS handlers + scoped /docs CSP + HTTP no-store", "0 Inline CSP Violations"],
             ["TQM Excel & Visual Validation", "openpyxl formula validation & 300 DPI diagram inspection across Stakeholder, FMEA & HOQ", "0 Formula Errors"],
         ],
         col_widths=[3.25, 6.75, 2.433],
@@ -805,7 +805,7 @@ def build_deck() -> Path:
     add_textbox(s13, 0.75, 0.65, 11.8, 0.65, "Thank You — Ready for Reviews 3 & 4 Demonstration", font_size=32, bold=True, color=C_WHITE)
     add_textbox(
         s13, 0.75, 1.32, 11.8, 0.42,
-        "Saksham Singh Saloni (Roll No. AU-24-5271)   •   BBAT104 Online Quiz System (QuizzUp v3.0)   •   Q06: Reduce Duplicate Entries",
+        "Saksham Singh Saloni (Roll No. AU-24-5271)   •   BBAT104 Online Quiz System (QuizzUp v3.1)   •   Q06: Reduce Duplicate Entries",
         font_size=14, bold=True, color=C_ACCENT_C,
     )
 
@@ -816,11 +816,11 @@ def build_deck() -> Path:
         s13, 0.98, 2.68, 5.30, 3.70,
         [
             ("Review 1–2 Audit Fixes:", "Incorporated (QuizzUp v3.0, qualified Q06, 1→N ERD)."),
-            ("Working GitHub Repo:", "SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271- (70+ commits)."),
+            ("Working GitHub Repo:", "SakshamSinghSaloni/-BBAT104_TQM_-AU-24-5271- (78+ commits)."),
             ("Stakeholder Excel:", "tqm/BBAT104_Stakeholder_Analysis_[AU-24-5271].xlsx (25 rows)."),
             ("Module FMEA Excel:", "tqm/BBAT104_FMEA_Module_Risk_Matrix_[AU-24-5271].xlsx (5,830→56)."),
             ("House of Quality:", "tqm/BBAT104_House_of_Quality_HOQ_[AU-24-5271].xlsx & hoq_diagram.png."),
-            ("QA Evidence:", "143 Pytest + 34 Manual = 177/177 Passing Checks."),
+            ("QA Evidence:", "152 Pytest + 36 Manual = 188/188 Passing Checks."),
         ],
         font_size=10.5,
         lead_color=C_ACCENT_C,

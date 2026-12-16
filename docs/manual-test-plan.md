@@ -5,14 +5,14 @@
 **Quality Goal:** **Q06 — Reduce Duplicate Entries ($D = 0$)**  
 **Benchmark:** Wayground (formerly Quizizz) — Reliability & Robustness Baseline  
 **Standard Compliance:** ISO/IEC/IEEE 29119 (Software Testing) & AIAG/VDA FMEA  
-**Document Version:** 3.0 (`v3.0` SaaS + Real CBT Sign-Off) | **Date:** 2026-12-03  
+**Document Version:** 3.1 (`v3.1` Multi-Answer Short Answer & Diagnostic Report Sign-Off) | **Date:** 2026-12-16  
 
 ---
 
 ## 1. Executive Summary & Test Strategy
 
 ### 1.1 Objectives
-While our automated testing harness (**143 automated tests** across 15 Unit, Service, Repository, Game Engine, Entitlement/Billing, Multi-Tenant SaaS, Real CBT, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for live browser verification of:
+While our automated testing harness (**152 automated tests** across 16 Unit, Service, Repository, Game Engine, Entitlement/Billing, Multi-Tenant SaaS, Real CBT, Diagnostics, API, and SSR Page modules) guarantees data contract stability and boundary constraints, this **Master Manual Test Plan** defines the authoritative procedure for live browser verification of:
 1. **Interactive Client Experiences:** Real-time feedback banners, question-by-question stepper animations, and audio synthesizer cues.
 2. **Dual Assessment Mode Governance:** Structural divergence between **Assessment Mode** (strict, summative, randomized option order, zero retries) and **Learning Mode** (interactive, formative, streak rewards, powerups, and spaced recovery).
 3. **Spaced Retrieval Engine:** Cooldown constraints (3-question spacing gap), deterministic option reshuffling on retries, and in-place SQL updates preserving Q06 relational integrity.
@@ -38,7 +38,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Application Host** | `http://127.0.0.1:8000` | HTTP GET `/health` & `/api/health` ($< 50\text{ ms}$) |
 | **Supported Browsers** | Google Chrome 90+, Mozilla Firefox 88+, Microsoft Edge 90+, Apple Safari 14+ | Cross-browser interactive execution |
-| **Database Engine** | SQLite 3 (`quiz_system.db`) / PostgreSQL (`DATABASE_URL`) | Schema verified via 11 Alembic migrations (Head: `b7f2d1e4c903`) |
+| **Database Engine** | SQLite 3 (`quiz_system.db`) / PostgreSQL (`DATABASE_URL`) | Schema verified via 13 Alembic migrations (Head: `f4a9c2e81b15`) |
 | **Audio Engine** | Web Audio API (`AudioContext`) — Zero external MP3 downloads | Client audio synthesis verification |
 | **Demo Session PIN** | `TQM101` (Pre-seeded in test database) | Join view entry validation |
 
@@ -434,6 +434,22 @@ flowchart TD
 
 ---
 
+### Suite 12: Multi-Answer Short Answer & Assessment Diagnostic Reports (`v3.1`)
+
+#### TC-MAN-35: Multi-Answer Short Answer Authoring, Chips & Grading
+- **Test Objective:** Verify adding alternate accepted answers (`Fishbone`, `Cause and Effect`) on a `short_answer` question and grading candidate responses against any alias.
+- **Test Steps:** On `/quizzes/{id}/questions`, select `short_answer`, enter `Ishikawa`, add variants `Fishbone` and `Cause and Effect` via `+ Add Variant`, submit a student attempt entering `  fishbone  `, and check official evaluation.
+- **Expected Outcome:** Alternate pills display below the primary answer, `fishbone` grades as correct (full points, matching `GradingService` case/whitespace normalization), and up to `10` canonical aliases are enforced cleanly.
+- **Quality Tier:** `FR-05`, `FR-12` & `NFR-03`.
+
+#### TC-MAN-36: Question Topic Tagging, Assessment Diagnostic Report & Cross-Filter Exports
+- **Test Objective:** Verify optional `topic` tagging (`General` fallback), Student/Topic/Question-Type diagnostic aggregation (`<50%`/`50–74%`/`>=75%`), clickable dimension cross-filters, and CSV/PDF downloads across both Live Sessions and Real CBT.
+- **Test Steps:** Author questions with Topic tags (plus 1 untagged), collect mixed submissions, open `/sessions/{id}/diagnostics` and `/controller/sessions/{id}/diagnostics`, click a red struggle count badge on a Topic/Question Type row, click `Clear Topic / Type Filter`, and download both `CSV` and `PDF` reports.
+- **Expected Outcome:** Summary tables sort worst-first (Pareto order), clicking a red badge scrolls to and filters the Student Matrix with active filter banner, separated Weak Question Types & Weak Topics columns align cleanly, and the exported PDF paginates without splitting any student record mid-block.
+- **Quality Tier:** `FR-14`, `FR-CTRL-02` & CSP Level 3 Compliance.
+
+---
+
 ## 4. Defect Severity & Escalation Matrix
 
 Any defect discovered during manual test execution must be classified according to the following AIAG/VDA FMEA severity criteria:
@@ -462,7 +478,8 @@ Any defect discovered during manual test execution must be classified according 
 | **Suite 9** | Security & Responsiveness | TC-MAN-25 to TC-MAN-26 | **100% PASS** | 0 | 2026-11-29 |
 | **Suite 10** | Multi-Tenant SaaS, `/join` Modal & KYB | TC-27 to TC-29 | **100% PASS** | 0 | 2026-12-03 |
 | **Suite 11** | Real CBT Runner, Proctor & Official Publish | TC-30 to TC-34 | **100% PASS** | 0* | 2026-12-03 |
-| **TOTAL** | **Full `v3.0` Platform Verification** | **34 Test Cases** | **100% PASS** | **0** | **VERIFIED (2026-12-03)** |
+| **Suite 12** | Multi-Answer Short Answer & Diagnostic Reports | TC-35 to TC-36 | **100% PASS** | 0 | 2026-12-16 |
+| **TOTAL** | **Full `v3.1` Platform Verification** | **36 Test Cases** | **100% PASS** | **0** | **VERIFIED (2026-12-16)** |
 
 > \*Two CSS visual polish gaps identified during live `v3.0` screenshot review (`.nav-links a.btn-primary` contrast and missing `.badge-danger` definition) were fixed in `frontend/static/css/style.css` and re-verified clean on hard reload.
 

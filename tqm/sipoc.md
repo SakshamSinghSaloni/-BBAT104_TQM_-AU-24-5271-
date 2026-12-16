@@ -138,7 +138,7 @@ flowchart TD
 | **Assessment Delivery** | Answer-Key Security & Shuffling | $0\%$ Answer Exposure | `correct_answer` stripped + `get_shuffled_options` |
 | **Submission & Spaced Retry** | Single-Row Integrity & Powerup Cap | $1$ row / `(participant_id, question_id)`, $\le 3$ Powerups | `uq_participant_question` + in-place SQL `UPDATE` (`test_game_modes.py`) |
 | **Automated Grading** | Normalization & Skip Tolerance | $100\%$ Grading Accuracy | `strip().casefold()` + blank item `0` pt grading (`test_grading.py`) |
-| **System Verification** | Full QA Suite Pass Rate | **177 / 177 Checks Passing ($100\%$)** | **143 automated tests** (`pytest tests/ -v`) + **34 manual cases** |
+| **System Verification** | Full QA Suite Pass Rate | **188 / 188 Checks Passing ($100\%$)** | **152 automated tests** (`pytest tests/ -v`) + **36 manual cases** |
 
 ---
 
@@ -149,5 +149,5 @@ flowchart TD
 | **Supplier (S)** | Super Admin (`SH-07`), Institution Admin (`SH-08`), Exam Controller (`SH-09`), Proctor (`SH-10`), Billing Ops (`SH-12`) | KYB verification gate (`verified` + `allow_cbt_mode`), `PlanQuotaService`, idempotent webhooks (`UNIQUE(audit_logs.idempotency_key)`) |
 | **Input (I)** | Institution signup / domain invite, CSV candidate roster upload, `CBTExamConfig` UTC schedule + negative marking ratio, browser telemetry beacons | Org canonical dedupe (`409`), consumer email exclusion, CSV dry-run duplicate preview (`uq_cbt_session_user` / `uq_cbt_session_roll`) |
 | **Process (P)** | **Step 1:** Tenant onboarding & KYB plan activation<br>**Step 2:** CBT roster commit, Admit Code issuance & auto `paper_locked=True`<br>**Step 3:** Candidate CBT Runner (`min(server_deadline_utc, scheduled_end_utc)`, 5-state palette, `cbt_responses` UPSERT)<br>**Step 4:** Live Proctor telemetry console (warnings, time extensions, force-submit + `AuditLog`)<br>**Step 5:** Controller moderation & Official Result Publish (`results_published=True`) | Pre-exam edit lock (`409`), authoritative server timer + `5s` grace, single-`Participant` reconnect resume, concealed `/submitted` screen (`403` pre-publish), CSV/PDF exports |
-| **Output (O)** | Verified Admit Cards (`ADM-...`), zero-loss NTA CBT submissions, timestamped `ProctorEvent` + `AuditLog` trails, moderated scorecards & PDFs | Full end-to-end CBT dress rehearsal verified across `test_phase3`–`test_phase6` and `TC-MAN-27`–`TC-MAN-34` |
+| **Output (O)** | Verified Admit Cards (`ADM-...`), zero-loss NTA CBT submissions, timestamped `ProctorEvent` + `AuditLog` trails, moderated scorecards, PDF/CSV gradebooks & Student/Topic/Question-Type Diagnostic Reports | Full end-to-end CBT dress rehearsal & diagnostics verified across `test_phase3`–`test_phase6`, `test_diagnostics`, and `TC-MAN-27`–`TC-MAN-36` |
 | **Customer (C)** | CBT Candidates (`SH-11`), Exam Controllers (`SH-09`), Institution Leadership (`SH-08`), Platform Auditors (`SH-03`) | Zero duplicate CBT seats/responses (`Q06`), immutable moderation ledger, and cross-DB PostgreSQL/SQLite DDL parity |

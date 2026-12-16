@@ -286,6 +286,25 @@ def capture_all() -> None:
             proc_page.wait_for_selector(".table")
             proc_page.screenshot(path=str(SCREENSHOT_DIR / "17-proctor-telemetry.png"))
             proc_ctx.close()
+            # Have candidate 2 (Riya Mehta) complete all 4 items (incl. Short Answer alias 'Fishbone Diagram')
+            # and submit after Proctor capture so Diagnostic Report shows Struggling vs Proficient cohorts
+            cbt2_page.locator("#cbtCard_0 input[type='radio'][value='Severity x Occurrence x Detection']").check()
+            cbt2_page.click("#cbtBtnSaveNext")
+            time.sleep(0.3)
+            cbt2_page.locator("#cbtCard_1 input[type='radio'][value='Search-Before-Add (HTTP 409)']").check()
+            cbt2_page.click("#cbtBtnSaveNext")
+            time.sleep(0.3)
+            cbt2_page.locator("#cbtCard_2 input[type='radio'][value='True']").check()
+            cbt2_page.click("#cbtBtnSaveNext")
+            time.sleep(0.3)
+            cbt2_page.locator("#cbtCard_3 input.cbt-answer-text").fill("Fishbone Diagram")
+            cbt2_page.click("#cbtBtnSaveNext")
+            time.sleep(0.4)
+            cbt2_page.click("#cbtBtnOpenSubmit")
+            cbt2_page.wait_for_selector("#cbtSubmitModal.open")
+            cbt2_page.click("#cbtSubmitConfirm")
+            cbt2_page.wait_for_url("**/cbt/CBT101/submitted**")
+
             cbt2_ctx.close()
 
             # Exam Controller Publish Official Results
@@ -301,10 +320,20 @@ def capture_all() -> None:
             cbt_page.wait_for_selector(".card")
             cbt_page.screenshot(path=str(SCREENSHOT_DIR / "18-cbt-published-scorecard.png"))
 
+            print("Capturing 19-diagnostic-report.png...")
+            ctrl_page.goto(f"{cbt_session_url}/diagnostics")
+            ctrl_page.wait_for_selector("#diagnosticReportPage")
+            ctrl_page.wait_for_selector("#studentDiagnosticTable")
+            time.sleep(0.4)
+            ctrl_page.screenshot(
+                path=str(SCREENSHOT_DIR / "19-diagnostic-report.png"),
+                full_page=True,
+            )
+
             cbt_ctx.close()
             ctrl_ctx.close()
             browser.close()
-            print("\nAll 18 screenshots generated successfully!")
+            print("\nAll 19 screenshots generated successfully!")
     finally:
         for suffix in ("", "-wal", "-shm"):
             p = Path(f"{_TEMP_DB_PATH}{suffix}")

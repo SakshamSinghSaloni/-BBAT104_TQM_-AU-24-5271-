@@ -1,10 +1,10 @@
 # Database Design
 
 **Project:** Online Quiz System — Q06: Reduce Duplicate Entries  
-**Version:** 3.0 (16 ORM Tables, 11 Alembic Migrations, Multi-Tenant SaaS, INR Billing, Real CBT & PostgreSQL `func.lower()` Parity)  
-**Date:** 2026-12-12  
+**Version:** 3.1 (16 ORM Tables, 13 Alembic Migrations, Multi-Tenant SaaS, INR Billing, Multi-Answer Short Answer, Diagnostic Topic Tags & PostgreSQL `func.lower()` Parity)  
+**Date:** 2026-12-16  
 **Persistence Engine:** SQLAlchemy 2.0 ORM (PostgreSQL Production / SQLite Development & Test)  
-**Migrations:** Alembic (`alembic/versions/` — 11 revisions applied; head `b7f2d1e4c903`, zero `COLLATE NOCASE`)  
+**Migrations:** Alembic (`alembic/versions/` — 13 revisions applied; head `f4a9c2e81b15`, zero `COLLATE NOCASE`)  
 
 ---
 
@@ -37,8 +37,10 @@ erDiagram
         integer quiz_id FK "NOT NULL -> Quiz.id"
         string question_text "NOT NULL, func.lower() UNIQUE per quiz"
         string question_type "NOT NULL, default 'mcq'"
+        string topic "Nullable concept tag for diagnostic grouping"
         string options_json "JSON array for MCQ/T-F options"
         string correct_answer "NOT NULL"
+        string accepted_answers_json "Nullable JSON aliases for short_answer"
         integer points "NOT NULL, default 1"
         integer order_index "NOT NULL, default 0"
         string created_at "NOT NULL, ISO 8601"
@@ -124,8 +126,10 @@ erDiagram
 | `quiz_id` | INTEGER | NOT NULL, FK $\rightarrow$ `quizzes(id)` `ON DELETE CASCADE`, INDEX | Parent quiz reference |
 | `question_text` | TEXT | NOT NULL, `func.lower()` UNIQUE per quiz | Prompt of the assessment item (case-insensitive functional unique index `uq_quiz_question_text_ci`) |
 | `question_type` | VARCHAR(50) | NOT NULL, DEFAULT `'mcq'` | `'mcq'`, `'true_false'`, or `'short_answer'` |
+| `topic` | VARCHAR(100) | NULLABLE | Optional topic/concept tag grouped in Assessment Diagnostic Reports (defaults to `'General'`) |
 | `options_json` | TEXT | NULLABLE | JSON array string, e.g. `["Option A", "Option B"]` |
-| `correct_answer` | VARCHAR(500) | NOT NULL | Canonical answer string evaluated by `GradingService` |
+| `correct_answer` | VARCHAR(500) | NOT NULL | Primary canonical answer string evaluated by `GradingService` |
+| `accepted_answers_json` | TEXT | NULLABLE | JSON array of additional normalized accepted answers (up to 10) for `short_answer` |
 | `points` | INTEGER | NOT NULL, DEFAULT `1` | Point weight awarded for correct response |
 | `order_index` | INTEGER | NOT NULL, DEFAULT `0` | Display sequence in quiz |
 | `created_at` | VARCHAR(50) | NOT NULL | ISO 8601 UTC timestamp |
@@ -213,7 +217,7 @@ erDiagram
 
 ## 5. Migration Management with Alembic
 
-Database schema evolution is tracked under `alembic/versions/` across **11 sequential revisions**:
+Database schema evolution is tracked under `alembic/versions/` across **13 sequential revisions**:
 
 | Revision ID | File | Schema Changes Applied |
 | :--- | :--- | :--- |
@@ -228,6 +232,8 @@ Database schema evolution is tracked under `alembic/versions/` across **11 seque
 | `d4e7f1b8c302` | `d4e7f1b8c302_add_cbt_runner_and_responses.py` | Added `cbt_responses` (`uq_cbt_participant_question`) & extended `participants` timer/status fields. |
 | `e9a1c4f2b805` | `e9a1c4f2b805_add_proctor_events_and_pg_parity.py` | Added `proctor_events`, `results_published`, replaced `COLLATE NOCASE` with `func.lower()` PG/SQLite parity indexes. |
 | `b7f2d1e4c903` | `b7f2d1e4c903_add_inr_currency_and_pricing_tiers.py` | Added `subscription_plans.currency` (ISO 4217 `'INR'`) and migrated catalog plan minor units to INR paise (`₹0`–`₹19,999`). |
+| `d8a4c2f9e107` | `d8a4c2f9e107_add_question_accepted_answers.py` | Added nullable `questions.accepted_answers_json` (`TEXT`) supporting up to 10 normalized aliases on `short_answer` questions. |
+| `f4a9c2e81b15` | `f4a9c2e81b15_add_question_topic.py` | Added nullable `questions.topic` (`VARCHAR(100)`) enabling Topic/Concept Pareto diagnostic breakdowns across Classroom, Learning & CBT. |
 
 ### 5.1 `v3.0` SaaS & CBT Tables Summary (Tables `7`–`16`)
 - **`institutions`, `institution_memberships`, `institution_invites`:** Canonical org dedupe (`canonical_name`, `join_code`), KYB `verification_status`, token-rotating invites, and multi-org RBAC (`institution_admin`, `instructor`, `exam_controller`, `proctor`).

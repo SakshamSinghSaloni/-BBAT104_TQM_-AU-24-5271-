@@ -102,14 +102,16 @@
   {
     "question_text": "What is the primary goal of Q06?",
     "question_type": "mcq",
+    "topic": "Quality Goals (Q06)",
     "options": ["Reduce Defective Code", "Reduce Duplicate Entries", "Speed Up UI"],
     "correct_answer": "Reduce Duplicate Entries",
+    "accepted_answers": null,
     "points": 1,
     "order_index": 0
   }
   ```
-- **Q06 Defense:** Validates `2–6` MCQ options and inclusion of `correct_answer` (`422`); Search-Before-Add rejects canonical case-insensitive duplicate prompts within the same quiz (`409 Conflict`).
-- **Response:** `201 Created` with `QuestionResponse`.
+- **Q06 & Schema Guards:** Validates `2–6` MCQ options and inclusion of `correct_answer` (`422`), normalizes optional `topic` (up to `100` chars) and `accepted_answers` aliases (up to `10` normalized unique variants on `short_answer`), and Search-Before-Add rejects canonical case-insensitive duplicate prompts within the same quiz (`409 Conflict`).
+- **Response:** `201 Created` with `QuestionResponse` (including `topic` and `accepted_answers`).
 
 ### `GET /api/quizzes/{quiz_id}/questions` — List Questions
 - **Response:** `200 OK` array of `QuestionResponse`.
@@ -146,6 +148,11 @@
 ### `GET /api/sessions/{session_id}/results` — Live Session Analytics *(Authenticated)*
 - **Purpose:** Aggregated analytics consumed both on SSR page load and by the 4-second client background polling monitor (`DEF-015`).
 - **Response:** `200 OK` returning `session_code`, `status`, `quiz_mode`, `total_participants`, `total_submissions`, `max_score`, `average_score`, `highest_score`, `leaderboard` (including `peak_streak`, `powerups_used`, `retries`), and `question_stats`.
+
+### `GET /api/sessions/{session_id}/diagnostics` — Classroom & Learning Assessment Diagnostic Report *(Authenticated)*
+- **Purpose:** Computes multi-level diagnostic insights (`< 50%` Struggling, `50–74%` Developing, `>= 75%` Proficient) across Student, Topic (Pareto worst-first, untagged defaulting to `"General"`), and Question-Type (`MCQ`, `True / False`, `Short Answer`) breakdowns.
+- **Query Params:** Optional `fmt=csv` (RFC-4180 multi-section CSV attachment) or `fmt=pdf` (block-paginated printable PDF attachment). Returns `400` on unsupported formats; `403` for cross-tenant requests.
+- **Response:** `200 OK` JSON (`summary`, `question_type_diagnostics`, `topic_diagnostics`, `student_diagnostics`) or binary file attachment.
 
 ---
 
@@ -214,7 +221,7 @@
 ### 6.3 Exam Controller, Proctored CBT Runner & Live Proctoring (`backend/api/cbt.py`)
 - **Controller Scheduling & Roster:** `POST /api/controller/cbt/schedule`, `GET /api/controller/cbt/sessions`, `GET /api/controller/cbt/sessions/{session_id}`, `POST /api/controller/cbt/sessions/{session_id}/roster/import` (Q06 CSV dry-run duplicate check + atomic commit), `PUT /api/controller/cbt/sessions/{session_id}/registrations/{registration_id}`.
 - **Candidate Check-In & 5-State CBT Runner:** `POST /api/cbt/sessions/{session_code}/register`, `GET /api/cbt/admit-cards/{admit_code}`, `POST /api/cbt/sessions/{session_code}/checkin`, `POST /api/cbt/sessions/{session_code}/start`, `GET /api/cbt/sessions/{session_code}/state`, `PUT /api/cbt/sessions/{session_code}/response` (`UPSERT` 5-state draft), `POST /api/cbt/sessions/{session_code}/heartbeat`, `POST /api/cbt/sessions/{session_code}/submit`, `GET /api/cbt/sessions/{session_code}/receipt`, `POST /api/cbt/sessions/{session_code}/telemetry`, `GET /api/cbt/sessions/{session_code}/result` (returns `403` until `results_published=True`).
-- **Live Proctor Console & Official Release:** `GET /api/proctor/sessions/{session_id}`, `POST /api/proctor/sessions/{session_id}/participants/{participant_id}/warn`, `/extend-time`, `/force-submit` (mandatory `AuditLog` reason), `GET /api/controller/cbt/sessions/{session_id}/analytics`, `POST /api/controller/cbt/sessions/{session_id}/publish`, `GET /api/controller/cbt/sessions/{session_id}/export` (`csv` or `pdf`).
+- **Live Proctor Console & Official Release:** `GET /api/proctor/sessions/{session_id}`, `POST /api/proctor/sessions/{session_id}/participants/{participant_id}/warn`, `/extend-time`, `/force-submit` (mandatory `AuditLog` reason), `GET /api/controller/cbt/sessions/{session_id}/analytics`, `GET /api/controller/cbt/sessions/{session_id}/diagnostics` (JSON + `?fmt=csv|pdf` Student/Topic/Question-Type CBT diagnostic breakdown guarded by CBT plan entitlement `402` & role `403`), `POST /api/controller/cbt/sessions/{session_id}/publish`, `GET /api/controller/cbt/sessions/{session_id}/export` (`csv` or `pdf`).
 
 ---
 
