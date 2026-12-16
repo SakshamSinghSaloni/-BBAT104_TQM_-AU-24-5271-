@@ -192,7 +192,7 @@ def generate_fishbone():
         y=0.975,
     )
     ax.set_title(
-        "Scope: Proactive Architecture Analysis & Internal QA Defects DEF-001–DEF-022 (Pre-Deployment — Not Field Telemetry)",
+        "Scope: Proactive Architecture Analysis & Internal QA Defects DEF-001–DEF-026 (Pre-Deployment — Not Field Telemetry)",
         fontsize=10.0,
         color="#475569",
         pad=10,

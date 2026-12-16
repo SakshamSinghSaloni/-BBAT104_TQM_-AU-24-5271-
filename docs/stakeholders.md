@@ -167,5 +167,5 @@ All rows and modules in Sections 2–4.1 are **Implemented & Verified in `QuizzU
 - **Voice of Stakeholder & CTQ Trees:** [docs/voice-of-stakeholder.md](voice-of-stakeholder.md) (`VoS-01`–`VoS-33` Verified)
 - **Software Requirements Specification:** [docs/SRS.md](SRS.md)
 - **Relational Schema & Constraints:** [docs/database-design.md](database-design.md) & [backend/db_models.py](../backend/db_models.py)
-- **Verification & QA Evidence (134 Automated + 34 Manual = 168 Checks):** [docs/testing.md](testing.md) & [docs/manual-test-plan.md](manual-test-plan.md)
+- **Verification & QA Evidence (143 Automated + 34 Manual = 177 Checks):** [docs/testing.md](testing.md) & [docs/manual-test-plan.md](manual-test-plan.md)
 - **Defect & Root-Cause Governance:** [docs/defect-log.md](defect-log.md) & [tqm/](../tqm/README.md)

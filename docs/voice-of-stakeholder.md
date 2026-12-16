@@ -163,8 +163,8 @@ flowchart TD
 | **VoS-06** | SH-02 (Student) | Idempotent joins, double-submit protection & sticky form recovery | `FR-Q1`, `FR-10`, `FR-11` |
 | **VoS-07** | SH-02 (Student) | Instant result transparency & scorecard | `FR-13` |
 | **VoS-08** | SH-03 (QA Lead) | TQM pipeline compliance & 11-column traceability | `SRS §1.3`, `SRS §7` |
-| **VoS-09** | SH-03 (QA Lead) | Internal QA defect logging for FMEA & pre-release Pareto (`DEF-001`–`DEF-022`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
-| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (134 + 34 = 168 checks) | `FR-Q1`–`FR-Q7`, `NFR-08` |
+| **VoS-09** | SH-03 (QA Lead) | Internal QA defect logging for FMEA & pre-release Pareto (`DEF-001`–`DEF-026`) | `docs/testing.md`, `docs/defect-log.md`, `tqm/` |
+| **VoS-10** | SH-03 (QA Lead) | Automated & manual Q06 verification (143 + 34 = 177 checks) | `FR-Q1`–`FR-Q7`, `NFR-08` |
 | **VoS-11** | SH-04 (Institution) | Cascade integrity, answer-key omission & option shuffling | `NFR-01`, `FR-Q1`, `FR-16` |
 | **VoS-12** | SH-04 (Institution) | Chronological ISO 8601 audit timestamps | `NFR-02` |
 | **VoS-13** | SH-05 (Engineering) | 3-tier decoupling & strict CSP Level 3 frontend | `NFR-04` |

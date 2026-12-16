@@ -5,7 +5,7 @@
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
 **Milestone:** Stage 7 — Test Results Recording & Defect Logging (Extended through Stage 9)  
 **Standards Compliance:** IEEE 829 / ISO 9001 Defect Tracking Standard  
-**Last Updated:** 2026-12-12  
+**Last Updated:** 2026-12-16  
 
 ---
 
@@ -45,6 +45,10 @@ In accordance with Total Quality Management (TQM) principles and the Deming PDCA
 | **DEF-020** | Medium | Stage 9 / Manual QA | Security / Client Caching | Stale HTML document caching in browser bfcache leaking authenticated state after logout | **CLOSED** |
 | **DEF-021** | Medium | Post-Stage 9 / Walkthrough QA | Multi-Tenancy & Entitlements | Non-CBT plan tiers exposed CBT Controller, Proctor Console, and `mode="cbt"` UI/routes instead of gating cleanly | **CLOSED** |
 | **DEF-022** | Low | Post-Stage 9 / Walkthrough QA | Billing Localization & UI Ergonomics | Hardcoded USD currency in billing tiers, `/mo` price line-wrap, and raw Markdown backticks in controller page | **CLOSED** |
+| **DEF-023** | Medium | Post-Stage 9 / Walkthrough QA | UI / Real-Time Synchronization & Ergonomics | Redundant user navbar pill, overlapping `Copied!` flash, duplicate active session launch affordance, and extra Learning Mode click | **CLOSED** |
+| **DEF-024** | High | Post-Stage 9 / Walkthrough QA | Multi-Tenancy & Data Isolation | Static membership/workspace UI lacking live updates, member remove action, and working Solo/Join onboarding escape from `/auth/register` | **CLOSED** |
+| **DEF-025** | Medium | Post-Stage 9 / Walkthrough QA | UI / Real-Time Synchronization & Ergonomics | Static CBT Controller/Proctor/Receipt screens requiring reload and Q4-to-Q1 `Save & Next` dead-end | **CLOSED** |
+| **DEF-026** | Medium | Post-Stage 9 / Walkthrough QA | HTTP Caching, CSP & Security Headers | Global `STRICT_CSP_HEADER` blocking Swagger UI (`/docs`) and ReDoc (`/redoc`) CDN scripts and inline initializer | **CLOSED** |
 
 ---
 
@@ -869,25 +873,198 @@ Status: CLOSED (Verified)
 ================================================================================
 ```
 
+```
+================================================================================
+DEFECT RECORD DEF-023
+================================================================================
+Title:          Redundant Navbar Badge, Overlapping Copied Flash, Session Duplication & Learning Flow Friction
+Severity:       Medium (P3)
+Category:       UI / Real-Time Synchronization & Ergonomics
+Stage Found:    Post-Stage 9 (Live Platform Walkthrough QA)
+Stage Resolved: Post-Stage 9
+Traceability:   FR-STAT-01, FR-16, NFR-04, SH-01, SH-02
+
+Description:
+Interactive walkthrough testing across Instructor and Learning Mode workflows uncovered four
+high-friction UI defects: (1) navbar displayed a redundant username badge alongside the
+profile link rather than the concise `SOLO` tier badge, (2) clicking `#sessionCodeBadge`
+rendered a static green `"Copied!"` label overlapping the 6-char PIN instead of flashing
+briefly, (3) `/dashboard` and `/quizzes` showed `Launch Session` even when a live session
+was already active, allowing unintentional duplicate active rooms, and (4) Learning Mode
+required a second click after reading answer feedback before advancing to the next question.
+
+Root Cause (5-Whys):
+1. Why did duplicate navbar text appear? `base.html` lacked explicit `SOLO` pill styling
+   separate from profile controls.
+2. Why did `"Copied!"` hide the session PIN? `initSessionCodeCopy()` replaced or covered the
+   badge label permanently rather than toggling a timed class/state.
+3. Why did Quiz Library allow duplicate active launches? Templates did not inspect
+   `active_session` state to render state-aware `View Live` + gated `+ New Session` controls.
+4. Root Cause: Stateful controls lacked concise visual feedback timers and reusable UI partials.
+
+Corrective Action / Resolution:
+1. Topbar Tier Pill (`base.html`, `style.css`, `app.js`): Replaced redundant username badge
+   with concise `SOLO` account-type badge.
+2. Timed Copy Flash (`app.js`, `style.css`): Updated `#sessionCodeBadge` click handler to flash
+   `Copied!` for ~1 s via CSS class toggle before cleanly restoring the canonical session PIN.
+3. State-Aware Quiz Session Actions (`partials/_quiz_session_actions.html`, `dashboard.html`,
+   `quizzes/list.html`, `teacher_routes.py`, `session_service.py`): Surfaced `View Live` when
+   an active session exists and gated `+ New Session` behind `#confirmModal`.
+4. Learning Mode Auto-Advance (`student/take.html`, `app.js`): Automatically advances after a
+   1.5 s feedback display pause following answer submission.
+
+Verification:
+Verified by `test_solo_navbar_shows_account_type_without_stale_username`,
+`test_session_code_copy_resets_via_canonical_code_and_css_class`,
+`test_dashboard_and_quiz_library_surface_live_sessions_and_poka_yoke_guard`, and
+`test_learning_mode_take_page_renders_auto_advance_without_next_button`.
+Status: CLOSED (Verified)
+================================================================================
+```
+
+```
+================================================================================
+DEFECT RECORD DEF-024
+================================================================================
+Title:          Static Membership UI, Missing Member Remove Action & Onboarding Loop on `/auth/register`
+Severity:       High (P2)
+Category:       Multi-Tenancy, Onboarding & Workspace State Machine
+Stage Found:    Post-Stage 9 (Live Platform Walkthrough QA)
+Stage Resolved: Post-Stage 9
+Traceability:   FR-INST-01..04, FR-Q5, SH-01, SH-08
+
+Description:
+During live multi-browser walkthrough testing between Institution Admin and Instructor roles:
+(1) `/institution/members` did not live-poll for incoming join requests or show navbar alert
+indicators, (2) removing or suspending a member offered no `[Remove]` button and left the
+affected user's open dashboard out of sync, and (3) removed users clicking `Open Onboarding ->`
+or `/auth/register?tab=join` could not recover cleanly into joining another university or
+registering as a standalone Solo Educator.
+
+Root Cause (5-Whys):
+1. Why did Admin and Member views diverge? Membership updates modified DB state without
+   periodic client polling or navbar pending counters.
+2. Why was `Open Onboarding ->` blocked? `/auth/register` redirected already-authenticated
+   users or lacked an authenticated Solo Educator workspace provisioning path alongside join.
+3. Root Cause: Missing bidirectional polling synchronization, hard-remove endpoint, and
+   unassigned-user onboarding recovery flow.
+
+Corrective Action / Resolution:
+1. Bidirectional Live Workspace Sync (`institution_routes.py`, `institutions.py`, `app.js`,
+   `institution/members.html`, `dashboard.html`): Added ~4 s visibility-aware polling
+   (`initInstitutionMembersMonitor`, `initAdminPendingMonitor`, `initWorkspaceNotificationBanner`,
+   `initMemberWorkspaceSync`), pending-first row ordering, and `#navPendingMembersBadge`.
+2. Safe Member Removal (`institution_repo.py`, `institution_service.py`, `institution_routes.py`):
+   Implemented `[Remove]` action (`POST /institution/members/{id}/remove`) with confirmation
+   modal and instant removal from cluttered membership rosters.
+3. Onboarding Recovery (`auth_routes.py`, `auth_service.py`, `auth/register.html`): Fixed
+   `/auth/register?tab=join` for signed-in unassigned users and enabled switching/launching a
+   Solo Educator workspace without creating duplicate user accounts.
+
+Verification:
+Verified by `test_admin_pending_notifications_and_live_members_ordering`,
+`test_suspend_remove_member_flow_and_status_sync_banners`, and live two-tab browser tests.
+Status: CLOSED (Verified)
+================================================================================
+```
+
+```
+================================================================================
+DEFECT RECORD DEF-025
+================================================================================
+Title:          Static CBT Controller/Proctor/Receipt Views & Q4-to-Q1 `Save & Next` Dead-End
+Severity:       Medium (P3)
+Category:       UI / Real-Time Synchronization & CBT Workflow
+Stage Found:    Post-Stage 9 (Live Platform Walkthrough QA)
+Stage Resolved: Post-Stage 9
+Traceability:   FR-CBT-04..06, FR-PROCTOR, SH-09, SH-10, SH-11
+
+Description:
+Walkthrough verification of the full CBT lifecycle identified two usability/live-sync gaps:
+(1) on the final CBT question, clicking `Save & Next →` stopped advancing instead of wrapping
+back to Question 1 for quick review, and (2) `/controller/sessions/{id}`, `/proctor/sessions/{id}`,
+and `/cbt/{session_code}/submitted` required manual browser reloads to observe candidate copy/blur
+anomalies, submitted responses, or Official Result publishing.
+
+Root Cause (5-Whys):
+1. Why did `Save & Next →` halt on the last card? `advanceNext()` clamped at `cards.length - 1`
+   instead of wrapping modulo `cards.length`.
+2. Why were all 3 CBT screens static? Unlike `/sessions/{id}/results`, CBT templates lacked
+   visibility-aware differential polling over existing analytics, proctor, and receipt JSON APIs.
+3. Root Cause: Missing wrap-around index arithmetic and scoped differential polling monitors.
+
+Corrective Action / Resolution:
+1. CBT Navigation Wrap (`app.js`): Updated `advanceNext()` inside `initCBTRunner()` to call
+   `showQuestion((currentIdx + 1) % cards.length)`.
+2. Scoped Live CBT Monitors (`controller/session_detail.html`, `proctor/session.html`,
+   `cbt/submitted.html`, `app.js`): Added 4 s visibility-aware polling (`initControllerCbtMonitor`,
+   `initProctorConsoleMonitor`, `initCbtSubmittedMonitor`) reusing existing JSON APIs, including
+   `isProctorInteracting()` (`Updates Waiting` guard preserving focused/dirty moderation forms)
+   and live insertion of `#viewOfficialScorecardBtn` once official results are published.
+
+Verification:
+Verified by `test_cbt_save_and_next_loops_back_to_first_question`,
+`test_cbt_live_sync_anchors_and_monitors_present`, and live 3-context Edge E2E verification.
+Status: CLOSED (Verified)
+================================================================================
+```
+
+```
+================================================================================
+DEFECT RECORD DEF-026
+================================================================================
+Title:          Global `STRICT_CSP_HEADER` Blocking FastAPI Swagger UI (`/docs`) and ReDoc (`/redoc`)
+Severity:       Medium (P3)
+Category:       HTTP Caching, CSP & Security Headers
+Stage Found:    Post-Stage 9 (Live Platform Walkthrough QA)
+Stage Resolved: Post-Stage 9
+Traceability:   NFR-04, FR-API, SH-05, SH-06
+
+Description:
+Navigating to `http://127.0.0.1:8000/docs` rendered a completely blank page in Microsoft Edge.
+Browser developer inspection showed FastAPI's built-in Swagger UI HTML loads external CSS/JS from
+`https://cdn.jsdelivr.net` and invokes an inline `<script>` (`SwaggerUIBundle(...)`), all of
+which were blocked by `STRICT_CSP_HEADER` (`script-src 'self'`).
+
+Root Cause (5-Whys):
+1. Why was `/docs` blank? `SwaggerUIBundle` never loaded or executed.
+2. Why was it blocked? `security_and_cache_middleware` in `backend/main.py` applied
+   `STRICT_CSP_HEADER` globally to every HTTP path, including `/docs` and `/redoc`.
+3. Root Cause: Missing route-scoped CSP exception for interactive OpenAPI documentation paths.
+
+Corrective Action / Resolution:
+1. Route-Scoped Documentation CSP (`backend/main.py`): Added `DOCS_CSP_PATHS` (`{"/docs",
+   "/docs/oauth2-redirect", "/redoc"}`) and `DOCS_CSP_HEADER` allowing CDN assets (`cdn.jsdelivr.net`,
+   Google Fonts, ReDoc blob worker/logo, FastAPI favicon) and Swagger's inline initializer only
+   on documentation routes.
+2. Preserved `STRICT_CSP_HEADER` unchanged across every application, auth, CBT, and REST API endpoint.
+
+Verification:
+Verified by `test_docs_routes_use_scoped_csp_while_app_keeps_strict_csp` and headless Edge inspection
+confirming both `/docs` and `/redoc` render interactively with zero CSP console errors.
+Status: CLOSED (Verified)
+================================================================================
+```
+
 ---
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 22 closed internal QA defects feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md)) and 6M Fishbone classification (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
+These 26 closed internal QA defects feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md)) and 6M Fishbone classification (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
 
 | Defect Category | Count | Percentage | Cumulative % |
 | :--- | :---: | :---: | :---: |
-| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`, `DEF-022`) | 6 | 27.3% | 27.3% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 13.6% | 40.9% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 13.6% | 54.5% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`, `DEF-021`) | 3 | 13.6% | 68.2% |
-| **HTTP Caching & Asset Pipeline** (`DEF-009`, `DEF-020`) | 2 | 9.1% | 77.3% |
-| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 4.5% | 81.8% |
-| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 4.5% | 86.4% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 4.5% | 90.9% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 4.5% | 95.5% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 4.5% | 100.0% |
-| **Total** | **22** | **100.0%** | — |
+| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`, `DEF-022`, `DEF-023`, `DEF-025`) | 8 | 30.8% | 30.8% |
+| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`, `DEF-021`, `DEF-024`) | 4 | 15.4% | 46.2% |
+| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 11.5% | 57.7% |
+| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 11.5% | 69.2% |
+| **HTTP Caching, CSP & Asset Pipeline** (`DEF-009`, `DEF-020`, `DEF-026`) | 3 | 11.5% | 80.8% |
+| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 3.8% | 84.6% |
+| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 3.8% | 88.5% |
+| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 3.8% | 92.3% |
+| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 3.8% | 96.2% |
+| **Environment & Harness Boundary** (`DEF-007`) | 1 | 3.8% | 100.0% |
+| **Total** | **26** | **100.0%** | — |
 
 ### Key TQM Insight
 Empirical defect analysis reveals that UI ergonomics, input validation, interface contracts, and client-side HTTP caching account for the vast majority of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, guaranteed novelty reward engines, active background telemetry, and robust HTTP `no-store` cache boundaries ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

@@ -1,6 +1,6 @@
 """
 Generates high-resolution publication-grade Pareto Chart for TQM Artefacts.
-Synchronized with all 22 empirical defects (DEF-001 through DEF-022) recorded in docs/defect-log.md §3.
+Synchronized with all 26 empirical defects (DEF-001 through DEF-026) recorded in docs/defect-log.md §3.
 """
 
 from __future__ import annotations
@@ -15,20 +15,20 @@ OUTPUT_FILE = OUTPUT_DIR / "pareto_chart.png"
 
 
 def generate_pareto():
-    # 1. Defect Categories and empirical frequencies matching docs/defect-log.md §3 (Total = 22)
+    # 1. Defect Categories and empirical frequencies matching docs/defect-log.md §3 (Total = 26)
     categories = [
-        "UI & Client\nErgonomics",
+        "UI / Real-Time &\nErgonomics",
+        "Multi-Tenancy &\nData Isolation",
         "Input Validation &\nError Handling",
         "Interface &\nContract Mismatch",
-        "Multi-Tenancy &\nData Isolation",
-        "HTTP Caching &\nAsset Pipeline",
+        "HTTP Caching, CSP\n& Asset Pipeline",
         "Game Engine &\nReward Variety",
         "Session Lifecycle\nState Gate",
         "Dependency &\nVersion Conflict",
         "Concurrency &\nDB Locking",
         "Environment &\nHarness Sandbox",
     ]
-    counts = np.array([6, 3, 3, 3, 2, 1, 1, 1, 1, 1])
+    counts = np.array([8, 4, 3, 3, 3, 1, 1, 1, 1, 1])
     total_defects = counts.sum()
 
     # Calculate cumulative percentages
@@ -57,7 +57,7 @@ def generate_pareto():
         zorder=3,
     )
     ax1.set_ylabel("Defect Frequency (Count)", color="#1e1b4b", fontsize=11.5, fontweight="bold", labelpad=10)
-    ax1.set_ylim(0, 7.2)
+    ax1.set_ylim(0, 9.4)
     ax1.yaxis.set_major_locator(ticker.MaxNLocator(integer=True))
     ax1.tick_params(axis="y", labelsize=10, colors="#1e1b4b")
     ax1.tick_params(axis="x", labelsize=8.5, colors="#1e1b4b", rotation=18)
@@ -106,11 +106,11 @@ def generate_pareto():
         ha="right",
     )
 
-    # Data callout at 80% intersection (Top 5 = 77.3%, Top 6 = 81.8%, Top 3 = 54.5%)
+    # Data callout at 80% intersection (Top 4 = 69.2%, Top 5 = 80.8%)
     ax2.annotate(
-        f"Top 5 = {cum_percentages[4]:.1f}% | Top 6 = {cum_percentages[5]:.1f}%\n(Vital Few <= ~80% Threshold)",
-        xy=(5, cum_percentages[5]),
-        xytext=(5.4, 52),
+        f"Top 4 = {cum_percentages[3]:.1f}% | Top 5 = {cum_percentages[4]:.1f}%\n(Vital Few <= ~80% Threshold)",
+        xy=(4, cum_percentages[4]),
+        xytext=(4.6, 52),
         arrowprops=dict(facecolor="#dc2626", shrink=0.06, width=1.5, headwidth=6),
         fontsize=9.2,
         fontweight="bold",
@@ -120,7 +120,7 @@ def generate_pareto():
 
     # Title & Pre-Release QA Scope Subtitle
     fig.suptitle(
-        "Pre-Release Internal QA Defect Pareto (DEF-001 to DEF-022 — Baseline No. 9)",
+        "Pre-Release Internal QA Defect Pareto (DEF-001 to DEF-026 — Baseline No. 9)",
         fontsize=13.5,
         fontweight="bold",
         color="#0f172a",

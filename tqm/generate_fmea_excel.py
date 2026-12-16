@@ -259,9 +259,9 @@ FMEA_ROWS = [
         "Stale client script breaks UI controls (DEF-009) or weak default SECRET_KEY in prod",
         "Missing static revalidation, unthrottled auth endpoints, unvalidated startup secret",
         8, 6, 6,
-        "Security Hardening: Strict CSP Level 3 (0 inline handlers across 30 templates); static no-cache; auth/autosave 429 rate limits; prod SECRET_KEY >=32 check",
+        "Security Hardening: Strict CSP Level 3 (0 inline handlers across 31 templates + scoped /docs CSP); static no-cache; auth/autosave 429 rate limits; prod SECRET_KEY >=32 check",
         3, 1, 1,
-        "test_security_hardening_csp_headers_rate_limiting_and_prod_secret_check, TC-MAN-25",
+        "test_security_hardening_csp_headers_rate_limiting_and_prod_secret_check, test_docs_routes_use_scoped_csp_while_app_keeps_strict_csp, TC-MAN-25",
         "Security / M07",
     ),
     (

@@ -4,8 +4,8 @@
 **Course:** BBAT104 — Fundamentals of Total Quality Management (TQM)  
 **Student:** Saksham Singh Saloni (Roll No: AU-24-5271)  
 **Academic Session:** 2026–27  
-**Version:** 3.0 (Multi-Tenant SaaS, 3 Modes, INR Billing, Proctored Real CBT, PG/SQLite Parity & 134-Test QA Suite)  
-**Date:** 2026-12-12  
+**Version:** 3.0 (Multi-Tenant SaaS, 3 Modes, INR Billing, Proctored Real CBT, PG/SQLite Parity & 143-Test QA Suite)  
+**Date:** 2026-12-16  
 
 ---
 
@@ -21,7 +21,7 @@ The Online Quiz System encompasses:
 - A **backend server** (FastAPI + Uvicorn) owning application routing, relational persistence, tenant ownership checks, multi-tier Q06 validation, auto-grading, and gamified Learning Mode mechanics.
 - A **relational persistence layer** (SQLAlchemy 2.0 ORM + `11` Alembic migrations over PostgreSQL/SQLite WAL) enforcing primary keys, dialect-safe `func.lower()` unique indexes (`0 NOCASE`), and foreign key cascading rules.
 - A **web-based SSR & interactive interface** (**QuizzUp** via Jinja2 templates, Deep Purple/Cyan CSS3, and CSP Level 3 compliant Vanilla JS) supporting zero-install desktop and mobile participation.
-- An **automated and manual QA verification harness** (**134 automated pytest tests across `15` modules + `34` manual browser scenarios = `168` verified checks**).
+- An **automated and manual QA verification harness** (**143 automated pytest tests across `15` modules + `34` manual browser scenarios = `177` verified checks**).
 
 ### 1.3 Stakeholder Foundation & Voice Traceability
 In alignment with Stages 1 and 2 of the TQM pipeline, all requirements trace from **12 registered stakeholder groups (`SH-01`–`SH-12`)** and **33 verified stakeholder voices (`VoS-01`–`VoS-33`)** across **13 implemented modules (`M01`–`M13`)** (`§8` specifies Phases 1–6 multi-tenant SaaS & Real CBT extensions delivered in `v3.0`):
@@ -202,8 +202,8 @@ flowchart TD
 | **VoS-06** | SH-02 (Student) | `FR-10`, `FR-11`, `FR-Q1` | `backend/services/session_service.py`, `student_routes.py` | `test_q06_unique_participant_per_session_constraint`, `test_duplicate_submission_rejected`, `test_join_form_duplicate_preserves_student_name_and_clears_id` | ✅ Verified |
 | **VoS-07** | SH-02 (Student) | `FR-13` | `frontend/templates/student/results.html` | `test_student_web_flow`, `test_session_results_analytics`, `TC-MAN-24` | ✅ Verified |
 | **VoS-08** | SH-03 (QA Lead) | `SRS §1.3`, `SRS §7` | `docs/` (`stakeholders.md` $\rightarrow$ `SRS.md`) | Bidirectional document consistency & traceability audit | ✅ Verified |
-| **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 22 closed QA defects (`DEF-001`–`DEF-022`), HOQ, FMEA, pre-release QA Pareto/Fishbone, PDCA | ✅ Verified |
-| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (134 automated tests across 15 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**134/134 passed**, **34/34 manual**) | ✅ Verified |
+| **VoS-09** | SH-03 (QA Lead) | Empirical TQM Data | `docs/testing.md`, `docs/defect-log.md`, `tqm/` | JUnit XML (`automated-results.xml`), 26 closed QA defects (`DEF-001`–`DEF-026`), HOQ, FMEA, pre-release QA Pareto/Fishbone, PDCA | ✅ Verified |
+| **VoS-10** | SH-03 (QA Lead) | `NFR-08` | `tests/` (143 automated tests across 15 modules) | `pytest tests/ --junitxml=test-results/automated-results.xml -v` (**143/143 passed**, **34/34 manual**) | ✅ Verified |
 | **VoS-11** | SH-04 (Institution) | `NFR-01`, `FR-16` | `backend/db_models.py`, `backend/services/session_service.py` | `test_foreign_key_cascade_deletion`, `test_get_session_questions_omits_answers`, `test_deterministic_option_shuffling` | ✅ Verified |
 | **VoS-12** | SH-04 (Institution) | `NFR-02` | `backend/db_models.py`, `backend/repositories/` | `test_tables_created_successfully` (schema inspection across all `16` ORM tables) | ✅ Verified |
 | **VoS-13** | SH-05 (Engineering) | `NFR-04` | `backend/` & `frontend/static/js/app.js` | Architectural audit + `TC-MAN-25` (CSP Level 3 zero violations) | ✅ Verified |

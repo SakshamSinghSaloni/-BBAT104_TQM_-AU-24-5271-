@@ -4,12 +4,12 @@
 **Course:** BBAT104 — Fundamentals of Total Quality Management  
 **Baseline:** Baseline No. 9 (Quality Goal Implementation)  
 **Milestone:** Stage 8+ — Pre-Release QA Root Cause & Design Prevention Synthesis  
-**Scope Notice:** *Proactive design-stage failure analysis paired with internal QA bugs `DEF-001`–`DEF-022`. Not post-launch real-world production telemetry.*  
+**Scope Notice:** *Proactive design-stage failure analysis paired with internal QA bugs `DEF-001`–`DEF-026`. Not post-launch real-world production telemetry.*  
 **Standard:** ISO 9001:2015 Clause 10.2 (Nonconformity and Corrective Action)  
-**Last Updated:** 2026-12-12
+**Last Updated:** 2026-12-16
 
 > [!NOTE]
-> **Methodological Scope Clarification:** Unlike a post-deployment customer-incident Fishbone, this 6M Ishikawa model combines **proactive design-time risk mapping** with **internal development and browser QA bugs (`DEF-001`–`DEF-022`)** observed while hardening Goal Q06 (Reduce Duplicate Entries). It feeds directly into the Module-Mapped FMEA ([`fmea.md`](fmea.md)) and 4-Tier Architecture rather than claiming live production field statistics.  
+> **Methodological Scope Clarification:** Unlike a post-deployment customer-incident Fishbone, this 6M Ishikawa model combines **proactive design-time risk mapping** with **internal development and browser QA bugs (`DEF-001`–`DEF-026`)** observed while hardening Goal Q06 (Reduce Duplicate Entries). It feeds directly into the Module-Mapped FMEA ([`fmea.md`](fmea.md)) and 4-Tier Architecture rather than claiming live production field statistics.  
 
 ---
 

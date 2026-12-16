@@ -296,4 +296,4 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```powershell
 pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```
-- **Current Verified Baseline (`QuizzUp v3.0`):** **134 Automated Tests Passed (`100%`)** + **34 Manual Test Cases Verified (`100%`)** = **168 Total Checks Passing**. Use `python -m backend.seed --demo-v3` to pre-seed `TQM101`, `LRN101`, `CBT101`, `Apex Engineering University`, and `superadmin@quizzup.io` alongside the baseline dataset.
+- **Current Verified Baseline (`QuizzUp v3.0`):** **143 Automated Tests Passed (`100%`)** + **34 Manual Test Cases Verified (`100%`)** = **177 Total Checks Passing**. Use `python -m backend.seed --demo-v3` to pre-seed `TQM101`, `LRN101`, `CBT101`, `Apex Engineering University`, and `superadmin@quizzup.io` alongside the baseline dataset.

@@ -63,16 +63,16 @@ Under Kaizen Cycle 2 and `ADR-003`, the architecture transitioned from a standal
 | AIAG/VDA Module FMEA & HOQ | **18 module-mapped failure modes** (`FM-01`–`FM-18`, `M01`–`M13`); **99.04% aggregate RPN reduction** (`5,830` $\rightarrow$ `56`) + **10×10 HOQ** + 3 Excel workbooks | ✅ Complete |
 | SIPOC Process Flowcharts | High-level and detailed SIPOC workflows covering Authoring, Assessment, and Learning Mode lifecycles | ✅ Complete |
 | Voice of Stakeholder & CTQ Flowdown | Systematic translation of **21 stakeholder voices** (`VoS-01`–`VoS-21`) across 11-column module traceability matrix | ✅ Complete |
-| Empirical Defect Register | IEEE 829 / ISO 9001 tracking across **22 closed defects** (`DEF-001`–`DEF-022`) with 5-Why root cause analysis | ✅ Complete |
+| Empirical Defect Register | IEEE 829 / ISO 9001 tracking across **26 closed defects** (`DEF-001`–`DEF-026`) with 5-Why root cause analysis | ✅ Complete |
 
 ### Review 4: SQC & Continuous Improvement (15 marks)
 
 | Deliverable | Description | Status |
 |-------------|------------|:------:|
-| Pre-Release QA Pareto (`DEF-001`–`022`) | Internal dev & browser QA Pareto (`tqm/pareto.md` / `pareto_chart.png` — pre-release QA only) | ✅ Complete |
+| Pre-Release QA Pareto (`DEF-001`–`026`) | Internal dev & browser QA Pareto (`tqm/pareto.md` / `pareto_chart.png` — pre-release QA only) | ✅ Complete |
 | Pre-Release 6M Ishikawa Diagram | Proactive design & internal QA cause-and-effect map (`tqm/fishbone.md` / `ishikawa_fishbone.png`) | ✅ Complete |
-| Deming PDCA Improvement Cycle | **4 evolutionary Kaizen cycles** tracing progression from Cycle 1 schema to Cycle 4 governance & Stage 9 hardening | ✅ Complete |
-| Automated & Manual QA Suite | **134 automated pytest tests** (`15` modules) + **34 manual test cases** = **168 verified checks (100% passing)** | ✅ Complete |
+| Deming PDCA Improvement Cycle | **5 evolutionary Kaizen cycles** tracing progression from Cycle 1 schema to Cycle 5 Multi-Tenant SaaS & walkthrough hardening | ✅ Complete |
+| Automated & Manual QA Suite | **143 automated pytest tests** (`15` modules) + **34 manual test cases** = **177 verified checks (100% passing)** | ✅ Complete |
 
 ### Final Demonstration & Viva (10 marks)
 
