@@ -23,7 +23,7 @@
 
 ---
 
-## 1. Authentication & Profile Endpoints (`/api/auth`)
+## 1. Authentication, Profile & Workspace Endpoints (`/api/auth`)
 
 ### `POST /api/auth/register` — Register Teacher
 - **Purpose:** Create an instructor account (`role="teacher"`, initial `login_count=0`).
@@ -58,6 +58,10 @@
 - **Security Defense:** Verifies `current_password` with `bcrypt` before hashing and storing the new password ($\ge 6$ chars).
 - **Response:** `200 OK` with `{"message": "Password updated successfully."}`.
 - **Errors:** `401 Unauthorized` if current password is incorrect; `422 Unprocessable Entity` if new password fails length bounds.
+
+### `POST /api/auth/switch-workspace` — Switch Active Tenant Workspace
+- **Purpose:** Switch the signed HTTP-only cookie (`quiz_session`) between multiple approved `InstitutionMembership` workspaces or the user's Solo workspace without re-entering credentials.
+- **Response:** `200 OK` updating the bound `institution_id` context.
 
 ---
 
@@ -202,30 +206,31 @@
 
 ---
 
-## 6. Multi-Tenant SaaS, Billing & Real CBT Endpoints (`v3.0`)
-
-### 6.1 Workspace Auth & Multi-Institutional RBAC (`/api/auth` & `/api/institutions`)
-- `POST /api/auth/switch-workspace` — Switch active HMAC-bound workspace cookie between multiple approved memberships or Solo workspace.
+## 6. Multi-Tenant Institution & RBAC Endpoints (`/api/institutions`)
 - `POST /api/institutions/register` — Atomically create an `Institution` (with Q06 canonical name dedupe `409`), initial trial `Subscription`, and `institution_admin` membership.
 - `POST /api/institutions/join-by-code` — Submit a join request using the tenant's Join Code (pending admin approval).
 - `GET /api/institutions/invites/preview` & `POST /api/institutions/invites/accept` — Preview/accept tokenized staff invites without privilege escalation.
 - `GET /api/institutions/current`, `GET /api/institutions/current/members`, `GET /api/institutions/current/pending-count`, `POST /api/institutions/current/invites`, `PUT /api/institutions/current/members/{membership_id}`, `DELETE /api/institutions/current/members/{membership_id}`, `POST /api/institutions/current/join-code/rotate` — Tenant member management, live pending badge count, member removal, and invite token rotation.
 - `GET /api/institutions/current/subscription` & `POST /api/institutions/current/subscription/upgrade` — Plan quota status and upgrade actions.
 
-### 6.2 Platform Billing & Super Admin Control Plane (`/api/billing` & `/api/super-admin`)
+---
+
+## 7. INR Billing Plans, Quotas & Super Admin Endpoints (`/api/billing` & `/api/super-admin`)
 - `GET /api/billing/plans` — Public/tenant catalog of `SubscriptionPlan` limits in INR (`free_trial`, `solo`, `starter`, `institutional_pro`, `enterprise`) with `currency`, `price_monthly_minor`, and localized `formatted_price` (`₹0`–`₹19,999`).
 - **Entitlement Enforcement:** Non-CBT tiers (`free_trial`, `solo`, `starter`) block `POST/PUT /api/quizzes` with `mode="cbt"`, `/api/controller/cbt/*`, and `/api/proctor/*` (`HTTP 402 Payment Required`).
 - `POST /api/billing/webhooks/payment` — Idempotent webhook handler guarded by `UNIQUE(audit_logs.idempotency_key)` preventing duplicate plan upgrades.
 - `GET /api/super-admin/institutions`, `POST /api/super-admin/institutions/{institution_id}/verify`, `/status`, `/allocate-plan`, `GET /api/super-admin/audit-logs` — Out-of-band `super_admin` KYB verification (required for Real CBT), tenant suspension, plan overrides, and audit inspection.
 
-### 6.3 Exam Controller, Proctored CBT Runner & Live Proctoring (`backend/api/cbt.py`)
+---
+
+## 8. Scheduled Real CBT, Proctoring & Controller Endpoints (`backend/api/cbt.py`)
 - **Controller Scheduling & Roster:** `POST /api/controller/cbt/schedule`, `GET /api/controller/cbt/sessions`, `GET /api/controller/cbt/sessions/{session_id}`, `POST /api/controller/cbt/sessions/{session_id}/roster/import` (Q06 CSV dry-run duplicate check + atomic commit), `PUT /api/controller/cbt/sessions/{session_id}/registrations/{registration_id}`.
 - **Candidate Check-In & 5-State CBT Runner:** `POST /api/cbt/sessions/{session_code}/register`, `GET /api/cbt/admit-cards/{admit_code}`, `POST /api/cbt/sessions/{session_code}/checkin`, `POST /api/cbt/sessions/{session_code}/start`, `GET /api/cbt/sessions/{session_code}/state`, `PUT /api/cbt/sessions/{session_code}/response` (`UPSERT` 5-state draft), `POST /api/cbt/sessions/{session_code}/heartbeat`, `POST /api/cbt/sessions/{session_code}/submit`, `GET /api/cbt/sessions/{session_code}/receipt`, `POST /api/cbt/sessions/{session_code}/telemetry`, `GET /api/cbt/sessions/{session_code}/result` (returns `403` until `results_published=True`).
 - **Live Proctor Console & Official Release:** `GET /api/proctor/sessions/{session_id}`, `POST /api/proctor/sessions/{session_id}/participants/{participant_id}/warn`, `/extend-time`, `/force-submit` (mandatory `AuditLog` reason), `GET /api/controller/cbt/sessions/{session_id}/analytics`, `GET /api/controller/cbt/sessions/{session_id}/diagnostics` (JSON + `?fmt=csv|pdf` Student/Topic/Question-Type CBT diagnostic breakdown guarded by CBT plan entitlement `402` & role `403`), `POST /api/controller/cbt/sessions/{session_id}/publish`, `GET /api/controller/cbt/sessions/{session_id}/export` (`csv` or `pdf`).
 
 ---
 
-## 7. Living Documentation
+## 9. Living Documentation
 
 Interactive API explorers are served directly from the running backend:
 - **Swagger UI:** `http://127.0.0.1:8000/docs`

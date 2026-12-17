@@ -13,10 +13,11 @@
 ## Table of Contents
 1. [System Overview](#1-system-overview)
 2. [Instructor Guide](#2-instructor-guide)
-3. [Student Guide](#3-student-guide)
-4. [Quality Goal Q06: Anti-Duplicate Defense Operations](#4-quality-goal-q06-anti-duplicate-defense-operations)
-5. [Troubleshooting & Frequently Asked Questions (FAQ)](#5-troubleshooting--frequently-asked-questions-faq)
-6. [Administrator & Operations Setup Guide](#6-administrator--operations-setup-guide)
+3. [Student & Real CBT Candidate Guide](#3-student--real-cbt-candidate-guide)
+4. [Multi-Tenant SaaS, Exam Controller & Proctor Guide](#4-multi-tenant-saas-exam-controller--proctor-guide)
+5. [Quality Goal Q06: Anti-Duplicate Defense Operations](#5-quality-goal-q06-anti-duplicate-defense-operations)
+6. [Troubleshooting & Frequently Asked Questions (FAQ)](#6-troubleshooting--frequently-asked-questions-faq)
+7. [Administrator & Operations Setup Guide](#7-administrator--operations-setup-guide)
 
 ---
 
@@ -28,9 +29,9 @@ The **Online Quiz Assessment System (QuizzUp)** is a production-grade assessment
 Anchored by **Quality Goal Q06: Reduce Duplicate Entries** (BBAT104 Baseline No. 9), the platform deploys a four-tier defensive architecture covering database constraints, schema sanitization, service-level Search-Before-Add guards, and client-side Poka-Yoke dialogs.
 
 ### 1.2 Target Audiences
-- **Instructors / Teachers:** Register/sign in securely, manage isolated quiz libraries, author MCQ / True-False / multi-alias Short Answer questions with optional topic tags, configure **Learning Mode**, **Class Test**, or scheduled **Real CBT**, launch 6-character PIN sessions, track real-time auto-updating leaderboards, inspect Student/Topic/Question-Type Assessment Diagnostic Reports with CSV/PDF exports, and manage personal profile settings.
-- **Students / Participants:** Join active rooms in seconds via PIN and Roll Number without needing an account, take exams with deterministic shuffled options, use streaks and spaced recovery powerups in Learning Mode, and review immediate itemized scorecards.
-- **System Administrators & QA Engineers:** Manage all `13` Alembic schema migrations, database seeding (`--demo-v3`), `/health` probes, and run the **152-test automated QA suite** across `16` modules plus **36 manual verification scenarios**.
+- **Instructors / Teachers & Org Admins:** Register an institution, Solo workspace, or staff invite; manage isolated quiz libraries, author MCQ / True-False / multi-alias Short Answer questions with optional topic tags, configure **Learning Mode**, **Class Test**, or scheduled **Real CBT**, launch 6-character PIN sessions, track real-time auto-updating leaderboards, inspect Student/Topic/Question-Type Assessment Diagnostic Reports with CSV/PDF exports, and manage org members/quotas.
+- **Students & CBT Candidates:** Join classroom rooms in seconds via PIN and Roll Number (`learning` / `class_test` with Roll No. confirm modal) without needing an account, or check in to scheduled high-stakes Real CBT exams with an issued Admit Code (`/cbt/checkin`, NTA 5-state palette, UTC server timer, and official delayed scorecard).
+- **Exam Controllers, Proctors & Super Admins:** Import candidate CSV rosters with Q06 dry-run preview, schedule and paper-lock Real CBT windows, monitor live browser proctoring telemetry (`warn`, `extend time`, `force submit`), publish official scorecards/gradebooks, verify institutional KYB (`/super-admin`), manage all `13` Alembic migrations, and run all **152 automated + 36 manual QA checks**.
 
 ### 1.3 System Architecture & Technology Stack
 The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlchemy 2.0 ORM (PostgreSQL in production or SQLite WAL in local dev/test):
@@ -167,7 +168,7 @@ Click your badge `👤 [Your Name]` in the navigation bar to open `/profile`:
 
 ---
 
-## 3. Student Guide
+## 3. Student & Real CBT Candidate Guide
 
 ### 3.1 Joining a Live Assessment (PIN Entry)
 Students require zero accounts or installations.
@@ -204,23 +205,51 @@ Upon finishing, `/session/{code}/results?participant_id={id}` displays Total Sco
 
 ![Student Scorecard](../screenshots/10-scorecard.png)
 
-### 3.5 Multi-Tenant SaaS, Proctored Real CBT & Governance Consoles (`v3.0–v3.1`)
+### 3.5 Taking a Scheduled Real CBT Exam (Candidate Guide)
+![CBT 5-State Runner](../screenshots/16-cbt-5state-runner.png)
 
-![Onboarding Tabs](../screenshots/13-onboarding-tabs.png)
-
-- **Multi-Path Registration (`/auth/register`) & Workspace Switcher:** Users can register as a **Solo Educator** (1-seat `inst_type="solo"` workspace), **Register an Institution** (atomic org + trial subscription + `Institution Admin`), or **Join via Code / Invite** (`/auth/accept-invite`). Members belonging to 2+ organizations switch contexts cleanly via the top-navbar **Workspace Switcher**.
-- **Institution Members & INR Billing (`/institution/members`, `/institution/billing`):** `Institution Admin` users send/resend token-rotating invites, approve pending join requests (live 4s navbar badge sync), remove members, rotate join codes, and monitor INR plan quotas (`free_trial` ₹0 to `enterprise` ₹19,999).
-- **Platform Super Admin (`/super-admin`):** CLI-provisioned `super_admin` operators (`python -m backend.manage_admin`) verify institutions (KYB gate unlocking Real CBT), toggle tenant status, override plans, and inspect immutable `AuditLog` entries.
-- **Exam Controller & Candidate CBT Flow (`/controller/cbt`, `/cbt/checkin`, `/cbt/{code}/take`):**
-  ![Controller CBT Roster](../screenshots/15-cbt-controller-roster.png)
-  Controllers schedule `cbt` quizzes (`paper_locked=True`), dry-run import candidate CSV rosters, issue Admit Cards (`/cbt/admit-card/{code}`), and inspect provisional grades (`-0.25x` negative marking) and **Diagnostic Reports** (`/controller/sessions/{id}/diagnostics`) before clicking **Publish Official Results** and exporting CSV/PDF gradebooks. Candidates check in with Admit Code + Roll No., answer inside the **NTA 5-State Palette** with continuous server autosave/reload resume, and see scores only after official release.
-- **Live Proctor Console (`/proctor`, `/proctor/sessions/{id}`):** Proctors monitor live candidate connection statuses (`ONLINE`, `STALE`, `SUBMITTED`, `NOT_STARTED`), `tab_blur` / `fullscreen_exit` / `copy_attempt` flags, and execute Poka-Yoke guarded **`Warn`**, **`Extend Time`**, and **`Force Submit`** interventions recorded in `AuditLog`.
+1. **Check-In & Admit Card Verification (`/cbt/checkin`):** Unlike zero-login classroom PINs (`/join`), high-stakes Real CBT exams require a verified roster entry or approved self-registration (`/cbt/{code}/register`). Enter **Session Code**, **Admit Code** (`ADM-...`), and **Roll Number** to view your verified exam briefing and launch `/cbt/{code}/take`.
+2. **Authoritative Server UTC Countdown & NTA 5-State Palette:** Answers autosave asynchronously (`PUT /api/cbt/sessions/{code}/response`) across all 5 states (`Not Visited`, `Not Answered`, `Answered`, `Marked for Review`, and `Answered & Marked for Review`—counted toward your score). Clicking **Save & Next** on the final item wraps cleanly to Question 1 (`DEF-025`).
+3. **Reconnect Resume & Official Result Concealment:** Reloading or switching tabs resumes seamlessly from your remaining server UTC time without creating duplicate participant rows. Submitting lands on `/cbt/{code}/submitted` with results intentionally concealed (`HTTP 403` on `/result`) until the Exam Controller publishes official scorecards:
+   ![CBT Published Official Scorecard](../screenshots/18-cbt-published-scorecard.png)
 
 ---
 
-## 4. Quality Goal Q06: Anti-Duplicate Defense Operations
+## 4. Multi-Tenant SaaS, Exam Controller & Proctor Guide
 
-### 4.1 The 4-Tier Defensive Hierarchy
+### 4.1 Multi-Path Registration & Workspace Switcher (`/auth/register`)
+![Onboarding Tabs](../screenshots/13-onboarding-tabs.png)
+
+- **Three Onboarding Paths:** Users register as a **Solo Educator** (1-seat `inst_type="solo"` workspace), **Register an Institution** (atomic org + trial subscription + `Institution Admin`), or **Join Existing Institution** (Join Code or tokenized invite `/auth/accept-invite`).
+- **Workspace Switcher:** Members belonging to two or more tenants switch active contexts cleanly from the top navbar **Workspace Switcher** (re-issuing the signed cookie with the active `institution_id`).
+
+### 4.2 Institution Members & INR Billing (`/institution/members`, `/institution/billing`)
+- **Member Roster & Live Sync (`DEF-024`):** `Institution Admin` users send/resend token-rotating invites, approve pending join requests (with live 4-second navbar pending badge sync), remove members cleanly, and rotate join codes.
+- **India-First INR Plan Quotas:** View live seat, quiz, and candidate quota meters across tiers (`free_trial` ₹0 to `enterprise` ₹19,999). Non-CBT tiers hide CBT/Proctor tabs cleanly and return `HTTP 402` if accessed directly (`DEF-021`, `DEF-022`).
+
+### 4.3 Exam Controller CBT Console & Diagnostics (`/controller/cbt`)
+![Controller CBT Roster](../screenshots/15-cbt-controller-roster.png)
+
+- Schedule `cbt` time windows (`scheduled_start_utc`..`scheduled_end_utc`), duration, and negative marking ratio (`-0.25x`), automatically setting `paper_locked=True` to block mid-exam edits (`HTTP 409`).
+- Bulk-import candidate CSV rosters with Q06 dry-run duplicate preview (`roll_number`/`email`) and issue Admit Cards (`/cbt/admit-card/{code}`).
+- Review live provisional scores (`4s` monitor), inspect **Diagnostic Reports** (`/controller/sessions/{id}/diagnostics`), confirm **Publish Official Results**, and export official CSV/PDF gradebooks.
+
+### 4.4 Live Proctor Telemetry & Moderation (`/proctor`, `/proctor/sessions/{id}`)
+![Live Proctor Console](../screenshots/17-proctor-telemetry.png)
+
+- Proctors monitor real-time connection status (`ONLINE`, `STALE`, `OFFLINE`, `SUBMITTED`, `NOT_STARTED`), `tab_blur`, `fullscreen_exit`, and `copy_attempt` flags with form-focus polling guards (`DEF-025`).
+- Execute Poka-Yoke confirmed **`Warn`**, audited **`Extend Time` (+min)**, and **`Force Submit` / `DQ`** interventions permanently recorded in `AuditLog`.
+
+### 4.5 Platform Super Admin KYB Control Plane (`/super-admin`)
+![Super Admin Console](../screenshots/14-super-admin-console.png)
+
+- Out-of-band `super_admin` operators (created exclusively via CLI `python -m backend.manage_admin`) approve Institutional **KYB verification** (the second required key unlocking Real CBT), toggle tenant suspension, override plans, and audit governance/billing events.
+
+---
+
+## 5. Quality Goal Q06: Anti-Duplicate Defense Operations
+
+### 5.1 The 4-Tier Defensive Hierarchy
 
 ```
 +--------------------------------------------------------------------------+
@@ -250,30 +279,30 @@ Upon finishing, `/session/{code}/results?participant_id={id}` displays Total Sco
 +--------------------------------------------------------------------------+
 ```
 
-### 4.2 Duplicate Enrollment Handling (Roll Number Collision)
+### 5.2 Duplicate Enrollment Handling (Roll Number Collision)
 If `STU-1001` already joined session `TQM101`, a second attempt (`stu-1001` or `STU-1001`) is uppercased, detected by `SessionService.join_session`, blocked by `uq_session_participant`, and rejected with HTTP `409` (API) or a sticky danger alert on `/join`.
 
-### 4.3 Duplicate Answer Submission Interception & Back-Button Shield
+### 5.3 Duplicate Answer Submission Interception & Back-Button Shield
 ![Duplicate Rejection Alert](../screenshots/12-duplicate-rejection.png)
 
 - **Double-Click:** Disabled immediately by `app.js` double-submit prevention.
 - **Browser Back-Button Re-Submission:** Server checks `submissions` for existing rows belonging to `participant_id`; if found, `/take` redirects straight to `/session/{code}/results` and `/submit` returns `HTTP 409 Conflict`.
 
-### 4.4 Case-Insensitive Normalization
+### 5.4 Case-Insensitive Normalization
 `GradingService.evaluate_answer` trims surrounding whitespace and normalizes casing via `strip().casefold()`, so `"Japan"`, `"  japan  "`, and `"JAPAN"` are evaluated identically with zero false negatives.
 
 ---
 
-## 5. Troubleshooting & Frequently Asked Questions (FAQ)
+## 6. Troubleshooting & Frequently Asked Questions (FAQ)
 
-### 5.1 Instructor Troubleshooting
+### 6.1 Instructor Troubleshooting
 | Symptom | Probable Cause | Corrective Action |
 | :--- | :--- | :--- |
 | **"A quiz with title '...' already exists."** | Existing quiz matches in the current tenant after collapsing spaces and ignoring case (`func.lower()`). | Choose a distinct quiz title (e.g. append Section or Term). |
 | **HTTP 403 when opening a quiz or deleting.** | Quiz belongs to a different instructor account (`Quiz.creator_id`). | Ensure you are logged into the account that authored the quiz. |
 | **Students cannot join or get redirected to `/join?ended=...`.** | Session code mistyped or instructor already ended the session. | Check `/dashboard` to verify session status is `active` and share exact 6-char code. |
 
-### 5.2 Student Troubleshooting
+### 6.2 Student Troubleshooting
 | Symptom | Probable Cause | Corrective Action |
 | :--- | :--- | :--- |
 | **"Student ID '...' has already joined session."** | Your Roll Number is already registered in this room. | Check for typos in your Roll Number (the form keeps your Name filled in) or ask your instructor. |
@@ -282,29 +311,29 @@ If `STU-1001` already joined session `TQM101`, a second attempt (`stu-1001` or `
 
 ---
 
-## 6. Administrator & Operations Setup Guide
+## 7. Administrator & Operations Setup Guide
 
-### 6.1 System Prerequisites & Environment Setup
+### 7.1 System Prerequisites & Environment Setup
 ```powershell
 cd "d:\AU\Notes\Semester 5\TQM\Project\BBAT104_TQM_[AU-24-5271]"
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 6.2 Database Initialization & Alembic Migrations
+### 7.2 Database Initialization & Alembic Migrations
 ```powershell
 # Apply all 13 schema migrations (`f4a9c2e81b15` head across 16 ORM tables)
 alembic upgrade head
 ```
 
-### 6.3 Database Seeding
+### 7.3 Database Seeding
 ```powershell
 python -m backend.seed
 ```
 - **Default Seeded Teacher:** `teacher@university.edu` / `password123` (`Prof. Alex Smith`)
 - **Sample Quiz & Active Room Code:** `"TQM Quality Fundamentals Midterm"`, session PIN **`TQM101`**
 
-### 6.4 Launching the Web Server & Health Probes
+### 7.4 Launching the Web Server & Health Probes
 ```powershell
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
@@ -312,7 +341,7 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 - **Health Probes:** `http://127.0.0.1:8000/health` & `/api/health`
 - **Swagger / ReDoc:** `http://127.0.0.1:8000/docs` & `/redoc`
 
-### 6.5 Running Automated Tests
+### 7.5 Running Automated Tests
 ```powershell
 pytest tests/ --junitxml=test-results/automated-results.xml -v
 ```

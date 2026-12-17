@@ -322,13 +322,15 @@ erDiagram
 
 ## 3. Relational Cascading Rules
 
-| Parent Record Deleted | Cascade Effect on Dependents |
-|----------------------|------------------------------|
-| **User** | Referenced `quizzes.creator_id` set to `NULL` (`ON DELETE SET NULL`) so historical quiz records remain intact |
-| **Quiz** | Cascades delete to all child `questions` and child `sessions` (and downstream `participants` / `submissions`) |
-| **Session** | Cascades delete to all child `participants` and their `submissions` |
-| **Question** | Cascades delete to all child `submissions` referencing that question |
-| **Participant** | Cascades delete to all child `submissions` by that participant |
+| **Parent Record Deleted** | **Cascade / Foreign-Key Effect on Dependents** |
+|---|---|
+| **Institution** | Cascades delete to `institution_memberships`, `institution_invites`, `quizzes`, `subscriptions`, `audit_logs`, and `cbt_registrations` (`ON DELETE CASCADE`) |
+| **User** | Referenced `quizzes.creator_id`, `participants.user_id`, `institution_memberships.invited_by_user_id`, `institution_invites.invited_by_user_id`, `audit_logs.actor_user_id`, and `cbt_exam_configs.approved_by_controller_id` set to `NULL` (`SET NULL`); owned `institution_memberships` and `cbt_registrations` cascade delete |
+| **SubscriptionPlan** | Protected via `ON DELETE RESTRICT` while referenced by active `subscriptions` |
+| **Quiz** | Cascades delete to all child `questions` and child `sessions` (and downstream `participants` / `submissions` / CBT tables) |
+| **Session** | Cascades delete to `participants`, `cbt_exam_configs`, `cbt_registrations`, `proctor_events`, and downstream responses |
+| **Question** | Cascades delete to child `submissions` and `cbt_responses` referencing that question |
+| **Participant** | Cascades delete to child `submissions`, `cbt_responses`, and `proctor_events` for that participant |
 
 *Implementation:* Configured at both ORM level (`cascade="all, delete-orphan"`) and DDL level (`ondelete="CASCADE"` / `ondelete="SET NULL"`). In SQLite environments, `PRAGMA foreign_keys = ON` and WAL journaling mode are automatically activated on connection via SQLAlchemy event hooks (`backend/database.py`).
 
@@ -365,10 +367,7 @@ Database schema evolution is tracked under `alembic/versions/` across **13 seque
 | `d8a4c2f9e107` | `d8a4c2f9e107_add_question_accepted_answers.py` | Added nullable `questions.accepted_answers_json` (`TEXT`) supporting up to 10 normalized aliases on `short_answer` questions. |
 | `f4a9c2e81b15` | `f4a9c2e81b15_add_question_topic.py` | Added nullable `questions.topic` (`VARCHAR(100)`) enabling Topic/Concept Pareto diagnostic breakdowns across Classroom, Learning & CBT. |
 
-### 5.1 `v3.0` SaaS & CBT Tables Summary (Tables `7`–`16`)
-- **`institutions`, `institution_memberships`, `institution_invites`:** Canonical org dedupe (`canonical_name`, `join_code`), KYB `verification_status`, token-rotating invites, and multi-org RBAC (`institution_admin`, `instructor`, `exam_controller`, `proctor`).
-- **`subscription_plans`, `subscriptions`, `audit_logs`:** Commercial quotas (`currency`, `price_monthly_cents` integer minor units/paise, `max_instructors`, `max_quizzes`, `max_concurrent_candidates`, `allow_cbt_mode`, `allow_proctoring`), webhook idempotency (`ix_audit_logs_idempotency_key`), and tamper-evident Super Admin / Proctor audit logs.
-- **`cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, `proctor_events`:** Real CBT UTC schedules, negative marking, paper lock, delayed publish, verified Admit Codes, idempotent 5-state autosave drafts, and live telemetry events.
+*(Detailed schemas, foreign keys, and indexes for all 16 tables appear in Section 2 above.)*
 
 - **Configuration:** `alembic.ini` / `alembic/env.py` configured with `render_as_batch=True` to support SQLite constraint and column alterations cleanly.
-- **Execution Command:** `alembic upgrade head`
+- **Execution Command:** `alembic upgrade head` (verified with `alembic upgrade head --sql` in PostgreSQL offline dialect mode with `0 COLLATE NOCASE` clauses).

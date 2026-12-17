@@ -57,7 +57,7 @@ flowchart LR
 
 ## 4. Phased Implementation Plan
 
-### Phase 0 — Spec-First Governance & Documentation Baseline *(Current Phase)*
+### Phase 0 — Spec-First Governance & Documentation Baseline *(Completed)*
 - **Scope:** Author [`docs/roadmap-v3.md`](roadmap-v3.md) and synchronize Planned (`v3.0`) specifications cleanly alongside Implemented (`v2.0`) baselines in [`docs/stakeholders.md`](stakeholders.md), [`docs/voice-of-stakeholder.md`](voice-of-stakeholder.md), [`docs/scope.md`](scope.md), and [`docs/SRS.md`](SRS.md).
 - **Exit Criteria:** Cross-document links verified; clear separation between live `v2.0` and planned `v3.0` behavior; zero codebase mutations.
 

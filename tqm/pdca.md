@@ -210,10 +210,10 @@ flowchart TD
 
 | Kaizen Cycle | Focus & Scope | Mapped Stages | Key Verified Outputs |
 | :---: | :--- | :---: | :--- |
-| **Cycle 1** | Schema Architecture & Persistence | **Stages 1–4** | `docs/database-design.md`, `ADR-002`, 4 Alembic SQLite/PostgreSQL migrations |
-| **Cycle 2** | Desktop Prototype & Pivot | **Stage 5 (Pre-Pivot)** | `docs/voice-of-stakeholder.md` (21 voices), `ADR-003 (Web Pivot)` |
+| **Cycle 1** | Schema Architecture & Persistence | **Stages 1–4** | `docs/database-design.md`, `ADR-002`, initial Alembic baseline (`5280994aae39`), WAL pragmas |
+| **Cycle 2** | Desktop Prototype & Pivot | **Stage 5 (Pre-Pivot)** | `docs/voice-of-stakeholder.md` (21 voices), `29` legacy unit tests, `ADR-003 (Web Pivot)` |
 | **Cycle 3** | Unified Web App & Q06 Defense | **Stages 5–6** | `ADR-004`, Jinja2 SSR Web App, 4-Tier Q06 Architecture, `DEF-001`–`008` closed |
-| **Cycle 4** | Dual Modes, Hardening & TQM Audit | **Stages 7–9** | Dual Modes + Powerups, QuizzUp UI, **99 Automated + 26 Manual Tests**, 10-Mode FMEA (`98.98%` drop), `DEF-009`–`020` closed |
+| **Cycle 4** | Dual Modes, Hardening & TQM Audit | **Stages 7–9** | Dual Modes + Powerups, QuizzUp UI, Alembic `#2`–`#4`, **99 Automated + 26 Manual Tests**, 10-Mode FMEA (`98.98%` drop), `DEF-009`–`020` closed |
 | **Cycle 5** | Multi-Tenant SaaS, Real CBT & Diagnostics (`v3.1`) | **v3.0–v3.1** | Migrations `#5`–`#13` (`16` tables, INR, multi-alias & topic diagnostics), **152 Automated + 36 Manual Tests (`188`)**, `DEF-021`–`026` closed (`26` total), HOQ & 18-Mode FMEA (`99.04%` drop) |
 
 ---

@@ -241,7 +241,7 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_submit_answers_with_unanswered_questions_succeeds` | Permits partial submissions with skipped items (`DEF-017`). | Blank Items = 0 pts | **PASS** |
 | `test_session_results_analytics` | Computes average, min, max, and question-level accuracy. | Accurate Aggregation | **PASS** |
 
-### 3.3 Server-Side Rendered (SSR) Web Pages (`tests/test_pages.py` — 30 Tests)
+### 3.3 Server-Side Rendered (SSR) Web Pages (`tests/test_pages.py` — 30 Tests, incl. 6 `v3.0–v3.1` Cases)
 *Validates full web page rendering, HTTP cache-control security, multi-instructor tenant isolation, and end-to-end browser form workflows.*
 
 | Test Function | Description | Verification Check | Status |
@@ -366,19 +366,18 @@ venv\Lib\site-packages\fastapi\testclient.py:1
 | `test_assessment_mode_strictly_forbids_powerups_and_retries` *(param: `class_test`, `assessment`, `cbt`)* | Non-learning Mode enforcement | Raises `HTTPException(403)` on powerup or retry across all 3 aliases. | **PASS** |
 | `test_consecutive_streaks_award_distinct_powerups` | Distinct powerup drops across streaks (drawing without replacement) | Consecutive 3-streaks award distinct powerups (`50:50`, `Double Surge`, `Second Chance`). | **PASS** |
 
-### 3.10 Multi-Tenant SaaS, Billing, CBT Roster, 5-State Runner, Proctor & Diagnostics (`v3.0–v3.1`)
-*Validates multi-tenant RBAC, India-first INR billing quotas, plan-gated CBT/Proctor entitlements, live workspace/CBT synchronization, CSV roster Q06 checks, server timer, proctoring, `/docs` scoped CSP, multi-alias grading, Assessment Diagnostic Reports, and PostgreSQL parity (`53` new tests added since the `99`-test `v2.0` baseline: `41` across `7` new modules + `12` in existing modules = `152/152` across `16` test modules):*
+### 3.10 Multi-Tenant SaaS, INR Entitlements, Proctored CBT & Diagnostics (`7` New Modules — `41` Tests)
+*Validates multi-tenant RBAC, India-first INR billing quotas, plan-gated CBT/Proctor entitlements, live workspace/CBT synchronization, CSV roster Q06 checks, server timer, proctoring, `/docs` scoped CSP, multi-alias grading, Assessment Diagnostic Reports, and PostgreSQL parity (`9` modules / `111` tests in §3.1–§3.9 + `7` new modules / `41` tests here = **`152` tests across `16` test modules**):*
 
 | Suite / Module | Tests | Key Verified Behaviors | Status |
 | :--- | :---: | :--- | :---: |
-| `tests/test_diagnostics.py` (`v3.1` new) | 5 | Question `topic` normalization (`<= 80` chars), `DiagnosticService` `< 50%` / `50–74%` / `>= 75%` rubric & Pareto ordering, Classroom + CBT REST/SSR diagnostics + unattempted counts, RFC-4180 CSV & block-paginated PDF downloads, Alembic Migration `#13` (`f4a9c2e81b15`) & PG `--sql` parity | **PASS** |
-| `tests/test_pages.py` (`v3.0–v3.1` additions) | 6 | `/join` `#confirmModal` (`TC-MAN-28`), Solo CBT gating (`402`), 1 s `#sessionCodeBadge` copy flash, `View Live` / `+ New Session` guard, Learning 1.5 s auto-advance (`DEF-023`), SSR multi-alias Short Answer authoring | **PASS** |
-| `tests/test_entitlements_and_inr_pricing.py` | 5 | Indian (`en-IN`) INR formatting (`₹0`–`₹19,999`), `/institution/billing` `white-space: nowrap` INR UI, non-CBT tier (`free_trial`/`solo`/`starter`) UI hiding + `402` blocks + `<code>/join</code>`, `SOLO` badge sync (`DEF-023`), Migration `#11` | **PASS** |
-| `tests/test_phase2_tenancy.py` | 8 | Org creation + canonical `409` dedupe, scoped titles, invite rotation, join code RBAC, Solo 1-seat, admin pending badges/ordering, suspend/`[Remove]`/sync + `/auth/register` onboarding recovery (`DEF-024`), Migration `#6` | **PASS** |
-| `tests/test_phase3_billing_superadmin.py` | 5 | Seeded plans, hard quota caps (`402`/`403`), Super Admin KYB + suspension, webhook `idempotency_key`, Migration `#7` | **PASS** |
-| `tests/test_phase4_cbt_roster.py` | 6 | CBT schedule KYB/trial gates, `paper_locked` edit block (`409`), CSV dry-run Q06 preview, open reg, time window, Migration `#8` | **PASS** |
-| `tests/test_phase5_cbt_runner.py` | 8 | Negative marking & NTA 5-state rules, autosave + reload resume, server UTC grace auto-finalize, `403` pre-publish, Q4-to-Q1 `Save & Next` wrap, 3-screen live CBT sync (`DEF-025`), CBT multi-alias `short_answer` scoring & Migration `#12` (`d8a4c2f9e107`) | **PASS** |
-| `tests/test_phase6_proctor_publish_hardening.py` | 4 | Full E2E dress rehearsal (Proctor warn/extend/force-submit + Publish + CSV/PDF), PG `--sql` parity (`0 NOCASE`, Migration `#10`), CSP3/`429`/prod secret, scoped `/docs` & `/redoc` CSP (`DEF-026`) | **PASS** |
+| `tests/test_diagnostics.py` (`v3.1`) | 5 | Question `topic` normalization (`<= 80` chars), `DiagnosticService` `< 50%` / `50–74%` / `>= 75%` rubric & Pareto ordering, Classroom + CBT REST/SSR diagnostics + unattempted counts, RFC-4180 CSV & block-paginated PDF downloads, Alembic Migration `#13` (`f4a9c2e81b15`) & PG `--sql` parity | **PASS** |
+| `tests/test_entitlements_and_inr_pricing.py` (`v3.1`) | 5 | Indian (`en-IN`) INR formatting (`₹0`–`₹19,999`), `/institution/billing` `white-space: nowrap` INR UI, non-CBT tier (`free_trial`/`solo`/`starter`) UI hiding + `402` blocks + `<code>/join</code>`, `SOLO` badge sync (`DEF-023`), Migration `#11` | **PASS** |
+| `tests/test_phase2_tenancy.py` (`v3.0`) | 8 | Org creation + canonical `409` dedupe, scoped titles, invite rotation, join code RBAC, Solo 1-seat, admin pending badges/ordering, suspend/`[Remove]`/sync + `/auth/register` onboarding recovery (`DEF-024`), Migration `#6` | **PASS** |
+| `tests/test_phase3_billing_superadmin.py` (`v3.0`) | 5 | Seeded plans, hard quota caps (`402`/`403`), Super Admin KYB + suspension, webhook `idempotency_key`, Migration `#7` | **PASS** |
+| `tests/test_phase4_cbt_roster.py` (`v3.0`) | 6 | CBT schedule KYB/trial gates, `paper_locked` edit block (`409`), CSV dry-run Q06 preview, open reg, time window, Migration `#8` | **PASS** |
+| `tests/test_phase5_cbt_runner.py` (`v3.0`–`v3.1`) | 8 | Negative marking & NTA 5-state rules, autosave + reload resume, server UTC grace auto-finalize, `403` pre-publish, Q4-to-Q1 `Save & Next` wrap, 3-screen live CBT sync (`DEF-025`), CBT multi-alias `short_answer` scoring & Migration `#12` (`d8a4c2f9e107`) | **PASS** |
+| `tests/test_phase6_proctor_publish_hardening.py` (`v3.0`–`v3.1`) | 4 | Full E2E dress rehearsal (Proctor warn/extend/force-submit + Publish + CSV/PDF), PG `--sql` parity (`0 NOCASE`, Migration `#10`), CSP3/`429`/prod secret, scoped `/docs` & `/redoc` CSP (`DEF-026`) | **PASS** |
 
 ---
 

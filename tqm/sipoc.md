@@ -27,36 +27,36 @@ Both lifecycles embed the **4-Tier Q06 Anti-Duplicate Defense Architecture**, mu
 ```mermaid
 flowchart LR
     subgraph S["1. SUPPLIERS"]
-        S1["Instructors / Faculty (SH-01)"]
-        S2["QA & Institution Governance (SH-03, SH-04)"]
-        S3["Enrolled Students (SH-02)"]
+        S1["Instructors & Org Admins (SH-01, SH-08)"]
+        S2["Super Admin, Controller & Proctor (SH-07, SH-09, SH-10, SH-12)"]
+        S3["Students & CBT Candidates (SH-02, SH-11, SH-03, SH-04)"]
     end
 
     subgraph I["2. INPUTS"]
-        I1["Credentials & Profile Settings"]
-        I2["Quizzes, Mode (Assessment/Learning) & Items"]
-        I3["Student Names & Roll Numbers + PIN"]
-        I4["Exam Responses & Powerup Triggers"]
+        I1["Auth, Tenant Signup & INR Plan Quotas"]
+        I2["Quizzes (3 Modes), Multi-Alias Items & Topics"]
+        I3["PIN + Roll No. OR CSV Roster & UTC Window"]
+        I4["Responses, Powerups & Browser Telemetry"]
     end
 
-    subgraph P["3. PROCESS (QuizzUp Core)"]
-        P1["Auth, Tenant Scoping & Profile SSOT"]
-        P2["Canonical Sanitization & Pydantic Guard"]
-        P3["Search-Before-Add & Collation Check"]
-        P4["Dual-Mode Delivery, Powerups & Grading"]
+    subgraph P["3. PROCESS (QuizzUp v3.1 Core)"]
+        P1["RBAC, KYB Gate & Profile SSOT"]
+        P2["Canonical Sanitization & Pydantic Bounds"]
+        P3["Search-Before-Add 409, CSV Dry-Run & Paper Lock"]
+        P4["3-Mode Delivery, 5-State CBT UPSERT & Proctoring"]
     end
 
     subgraph O["4. OUTPUTS"]
-        O1["Signed Auth Cookies & Isolated Library"]
-        O2["Collision-Free 6-Char Room PINs"]
-        O3["Graded Scorecards & In-Place Retries"]
-        O4["Auto-Polling Leaderboard & SQC Accuracy"]
+        O1["Scoped Quiz Banks & Collision-Free PINs"]
+        O2["Admit Cards & Deterministic Auto-Grades"]
+        O3["Live Monitor, Diagnostic Pareto & AuditLogs"]
+        O4["Delayed Official Scorecards, CSV & PDF Exports"]
     end
 
     subgraph C["5. CUSTOMERS"]
-        C1["Participating Students (SH-02)"]
-        C2["Course Instructors (SH-01)"]
-        C3["Institution & QA Governance (SH-03, SH-04)"]
+        C1["Students & CBT Examinees (SH-02, SH-11)"]
+        C2["Faculty, Controllers & Proctors (SH-01, SH-09, SH-10)"]
+        C3["Institution, QA & Platform Auditors (SH-03, SH-04, SH-08)"]
     end
 
     S --> I
@@ -110,11 +110,11 @@ flowchart TD
 
 ---
 
-## 4. Lifecycle 2: Student Dual-Mode Participation & Auto-Grading
+## 4. Lifecycle 2: Student Classroom & Learning Participation (`class_test` & `learning`)
 
 ### 4.1 Process Boundaries
-- **Start Trigger:** Student visits `/join` (zero login required) and submits Name, Roll Number, and 6-character PIN.
-- **Stop Trigger:** Student completes either Proctored **Assessment Mode** (batch submit) or Gamified **Learning Mode** (stepper + streaks + Spaced Second Chance) and receives their instant scorecard (`/session/{code}/results`).
+- **Start Trigger:** Student visits `/join` (zero login required), enters Name, Roll Number, and 6-character PIN, and confirms in the Roll No. Poka-Yoke modal.
+- **Stop Trigger:** Student completes either summative **Class Test Mode** (`class_test`, batch submit; powerups blocked `403`) or interactive **Learning Mode** (`learning`, stepper + streaks + Spaced Second Chance) and receives their instant scorecard (`/session/{code}/results`).
 
 ### 4.2 SIPOC Matrix Table
 
@@ -128,15 +128,21 @@ flowchart TD
 
 ---
 
-## 5. Lifecycle 3: Multi-Tenant SaaS Onboarding & Proctored Real CBT (`v3.0–v3.1`)
+## 5. Lifecycle 3: Multi-Tenant SaaS Onboarding & Proctored Real CBT (`v3.0`–`v3.1`)
 
-| SIPOC Element | Process Details | Verification / Governance |
+### 5.1 Process Boundaries
+- **Start Trigger:** Institution Admin / Solo Educator onboards via `/auth/register`, Super Admin completes KYB verification (`/super-admin`), and Exam Controller schedules a Real CBT window (`/controller/cbt`) with Q06 CSV candidate import and `paper_locked=True`.
+- **Stop Trigger:** Verified CBT Candidates check in via Admit Code (`/cbt/checkin`), complete the 5-state runner under live browser proctoring (`/proctor`), and Exam Controller publishes official scorecards, CSV/PDF gradebooks, and Assessment Diagnostic Reports (`/controller/sessions/{id}/diagnostics`).
+
+### 5.2 SIPOC Matrix Table
+
+| Element | Component | Detailed Specifications & Criteria |
 | :--- | :--- | :--- |
-| **Supplier (S)** | Super Admin (`SH-07`), Institution Admin (`SH-08`), Exam Controller (`SH-09`), Proctor (`SH-10`), Billing Ops (`SH-12`) | KYB verification gate (`verified` + `allow_cbt_mode`), `PlanQuotaService`, idempotent webhooks (`UNIQUE(audit_logs.idempotency_key)`) |
-| **Input (I)** | Institution signup / domain invite, CSV candidate roster upload, `CBTExamConfig` UTC schedule + negative marking ratio, browser telemetry beacons | Org canonical dedupe (`409`), consumer email exclusion, CSV dry-run duplicate preview (`uq_cbt_session_user` / `uq_cbt_session_roll`) |
-| **Process (P)** | **Step 1:** Tenant onboarding & KYB plan activation<br>**Step 2:** CBT roster commit, Admit Code issuance & auto `paper_locked=True`<br>**Step 3:** Candidate CBT Runner (`min(server_deadline_utc, scheduled_end_utc)`, 5-state palette, `cbt_responses` UPSERT)<br>**Step 4:** Live Proctor telemetry console (warnings, time extensions, force-submit + `AuditLog`)<br>**Step 5:** Controller moderation & Official Result Publish (`results_published=True`) | Pre-exam edit lock (`409`), authoritative server timer + `5s` grace, single-`Participant` reconnect resume, concealed `/submitted` screen (`403` pre-publish), CSV/PDF exports |
-| **Output (O)** | Verified Admit Cards (`ADM-...`), zero-loss NTA CBT submissions, timestamped `ProctorEvent` + `AuditLog` trails, moderated scorecards, PDF/CSV gradebooks & Student/Topic/Question-Type Diagnostic Reports | Full end-to-end CBT dress rehearsal & diagnostics verified across `test_phase3`–`test_phase6`, `test_diagnostics`, and `TC-MAN-27`–`TC-MAN-36` |
-| **Customer (C)** | CBT Candidates (`SH-11`), Exam Controllers (`SH-09`), Institution Leadership (`SH-08`), Platform Auditors (`SH-03`) | Zero duplicate CBT seats/responses (`Q06`), immutable moderation ledger, and cross-DB PostgreSQL/SQLite DDL parity |
+| **Suppliers (S)** | • Super Software Admin (`SH-07`)<br>• Institution Admin (`SH-08`)<br>• Exam Controller (`SH-09`)<br>• Proctor / Invigilator (`SH-10`)<br>• Billing Ops (`SH-12`) | KYB verification gate (`verified` + `allow_cbt_mode`), `PlanQuotaService` INR entitlement limits, and idempotent payment webhooks (`UNIQUE(audit_logs.idempotency_key)`). |
+| **Inputs (I)** | • Institution signup / domain invite (`Institution`, `InstitutionInvite`)<br>• Candidate CSV roster (`roll_number`, `email`, `name`)<br>• `CBTExamConfig` UTC schedule + negative marking ratio (`-0.25x`)<br>• Browser telemetry beacons (`tab_blur`, `fullscreen_exit`, `copy_attempt`, heartbeat) | Canonical org dedupe (`409`), free email domain exclusion, CSV dry-run duplicate preview (`uq_cbt_session_user` / `uq_cbt_session_roll`), and rate-limited telemetry payloads. |
+| **Process (P)** | **Step 1:** Tenant onboarding & KYB + INR plan activation<br>**Step 2:** CBT roster commit, Admit Code generation & auto `paper_locked=True` (`409` on paper edits)<br>**Step 3:** Candidate CBT Runner (`min(server_deadline_utc, scheduled_end_utc)` + `5s` grace, NTA 5-state palette, `cbt_responses` UPSERT)<br>**Step 4:** Live Proctor telemetry console (warnings, audited time extensions & force-submit + `AuditLog`)<br>**Step 5:** Controller review, Diagnostic Pareto analysis & Official Result Publish (`results_published=True`) | Pre-exam edit lock, authoritative server timer, single-`Participant` reconnect resume, concealed `/submitted` screen (`HTTP 403` pre-publish), and cross-tenant isolation. |
+| **Outputs (O)** | • Verified Admit Cards (`/cbt/admit-card/{code}`)<br>• Zero-loss NTA CBT submissions (`uq_cbt_participant_question`)<br>• Timestamped `ProctorEvent` & `AuditLog` trails<br>• Official Negative-Marked Scorecards, CSV/PDF Gradebooks & Topic/Type Diagnostic Reports | Full end-to-end CBT dress rehearsal & diagnostics verified across `test_phase3`–`test_phase6`, `test_diagnostics`, and `TC-MAN-27`–`TC-MAN-36`. |
+| **Customers (C)** | • CBT Candidates (`SH-11`)<br>• Exam Controllers (`SH-09`)<br>• Institution Leadership (`SH-08`)<br>• Quality & Platform Auditors (`SH-03`) | Zero duplicate CBT seats/responses (`Q06`), immutable moderation ledger, and cross-DB PostgreSQL/SQLite DDL parity (`0 NOCASE`). |
 
 ---
 
