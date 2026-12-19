@@ -33,42 +33,13 @@ Anchored by **Quality Goal Q06: Reduce Duplicate Entries** (BBAT104 Baseline No.
 - **Students & CBT Candidates:** Join classroom rooms in seconds via PIN and Roll Number (`learning` / `class_test` with Roll No. confirm modal) without needing an account, or check in to scheduled high-stakes Real CBT exams with an issued Admit Code (`/cbt/checkin`, NTA 5-state palette, UTC server timer, and official delayed scorecard).
 - **Exam Controllers, Proctors & Super Admins:** Import candidate CSV rosters with Q06 dry-run preview, schedule and paper-lock Real CBT windows, monitor live browser proctoring telemetry (`warn`, `extend time`, `force submit`), publish official scorecards/gradebooks, verify institutional KYB (`/super-admin`), manage all `13` Alembic migrations, and run all **152 automated + 36 manual QA checks**.
 
-### 1.3 System Architecture & Technology Stack
-The platform runs as a unified FastAPI + Jinja2 SSR web server backed by SQLAlchemy 2.0 ORM (PostgreSQL in production or SQLite WAL in local dev/test):
+### 1.3 Access Portals & Technical Reference
+QuizzUp delivers **three dedicated browser portals** on a single FastAPI + Jinja2 server:
+1. **Student & CBT Candidate Portals (`/join`, `/cbt/checkin`):** Account-free PIN entry with a Roll No. confirmation pop-up (`learning` / `class_test`) and Admit-Code Real CBT runner (`cbt`) with live server countdown, NTA 5-state palette, continuous autosave, and delayed official results.
+2. **Instructor, Exam Controller & Proctor Workspaces (`/dashboard`, `/quizzes`, `/controller/cbt`, `/proctor`):** Multi-tenant quiz/question authoring, 6-char live session control, Topic/Type Diagnostic Reports + CSV/PDF exports, CSV candidate roster dry-run imports, paper locking, and live browser-telemetry moderation.
+3. **Platform & Org Administration (`/institution/members`, `/institution/billing`, `/super-admin`, `/health`):** Workspace RBAC switching, INR subscription quota meters, CLI-only Super Admin KYB verification, and readiness monitoring.
 
-```
-+--------------------------------------------------------------------------+
-|                        Client Web Browsers (QuizzUp UI)                  |
-|    (Desktop, Tablet, Mobile — Deep Purple CSS3 / CSP Level 3 Vanilla JS) |
-+------------------------------------+-------------------------------------+
-                                     |  HTTP / REST / AJAX Requests
-                                     v
-+--------------------------------------------------------------------------+
-|                     FastAPI Application & Middleware                     |
-|   - Tamper-Proof Signed HTTP-Only Cookies (itsdangerous)                 |
-|   - Cache-Control Middleware (no-store HTML anti-bfcache; static reval)  |
-|   - SSR Routes (auth, teacher, student, controller, proctor, admin)       |
-|   - REST APIs (/api/auth, /quizzes, /questions, /sessions, /cbt, /health)|
-+------------------------------------+-------------------------------------+
-                                     |
-                                     v
-+--------------------------------------------------------------------------+
-|                   Domain Service Layer (backend/services/)               |
-|   - AuthService, QuizService, QuestionService (Topic & Multi-Alias)      |
-|   - SessionService, CBTService, DiagnosticService (<50%/50-74%/>=75%)    |
-|   - GradingService, GameService, InstitutionService, PlanQuota, SuperAdmin|
-+------------------------------------+-------------------------------------+
-                                     |
-                                     v
-+--------------------------------------------------------------------------+
-|                  Persistence & Relational ORM Layer                      |
-|   - SQLAlchemy 2.0 Models (16 Entities: Users, Institutions,             |
-|     Memberships, Invites, Plans, Subscriptions, AuditLogs, Quizzes,      |
-|     Questions, Sessions, Participants, Submissions, CBT Configs/Regs/    |
-|     Responses & Proctor Events)                                          |
-|   - Dialect-safe func.lower() UNIQUE Indices, Composite Keys & CASCADE FKs   |
-+--------------------------------------------------------------------------+
-```
+*(Developers looking for the 3-tier `API → Service → Repository` layer diagram, data flows, or the `16`-table relational schema should see [`docs/architecture.md`](architecture.md) and [`docs/database-design.md`](database-design.md).)*
 
 ### 1.4 Hardware & Browser Requirements
 
@@ -249,35 +220,13 @@ Upon finishing, `/session/{code}/results?participant_id={id}` displays Total Sco
 
 ## 5. Quality Goal Q06: Anti-Duplicate Defense Operations
 
-### 5.1 The 4-Tier Defensive Hierarchy
+### 5.1 What Users Experience on Screen (4-Tier Safeguards)
+QuizzUp intercepts duplicates and accidental clicks cleanly in the UI while enforcing strict constraints under the hood:
+- **Poka-Yoke Confirmations & Button Locks:** Destructive deletes, session endings, `/join` Roll No. checks (`#confirmModal`), CBT force-submits, and official publishing require modal confirmation; submit buttons lock immediately during network requests to prevent double-submissions.
+- **Canonical Feedback & Sticky Recovery (`HTTP 409` / `422`):** Duplicate quiz titles, prompts, emails, org names, or student Roll Nos. surface immediate inline alerts while preserving form fields where helpful (`DEF-014` on `/join`).
+- **Pre-Commit CSV Dry-Run:** Exam Controllers preview exact duplicate row conflicts before committing Real CBT candidate rosters.
 
-```
-+--------------------------------------------------------------------------+
-|  Tier 4: Client-Side Poka-Yoke & UX Safeguards                           |
-|  - Confirmation modals on deletes, session close & quiz submission       |
-|  - Double-submit button disabling & sticky duplicate-join recovery       |
-+------------------------------------+-------------------------------------+
-                                     v
-+--------------------------------------------------------------------------+
-|  Tier 2: Pre-Add Input Boundary Sanitization (Pydantic v2)               |
-|  - Multi-whitespace collapsing (" ".join(v.split())) & blank rejection   |
-|  - Option count bounds (2-6) & MCQ answer-key inclusion enforcement      |
-+------------------------------------+-------------------------------------+
-                                     v
-+--------------------------------------------------------------------------+
-|  Tier 3: Service-Layer Search-Before-Add (SBA) Guards                    |
-|  - Canonical pre-queries checking email, quiz title, prompt & roll no.   |
-|  - HTTP 409 Conflict early exits + active session status enforcement     |
-+------------------------------------+-------------------------------------+
-                                     v
-+--------------------------------------------------------------------------+
-|  Tier 1: Relational Storage Constraints (PostgreSQL / SQLite ORM)        |
-|  - UNIQUE users(email), sessions(session_code), tenant lower(quizzes.title) |
-|  - Composite uq_quiz_question_text_ci(quiz_id, lower(question_text))        |
-|  - Composite uq_session_participant(session_id, student_identifier)      |
-|  - Composite uq_participant_question(participant_id, question_id)        |
-+--------------------------------------------------------------------------+
-```
+*(For the full 4-tier technical breakdown across Pydantic, Service, UI, and PostgreSQL/SQLite storage constraints, see [`docs/architecture.md` §4](architecture.md#4-q06-anti-duplicate-defense-traceability).)*
 
 ### 5.2 Duplicate Enrollment Handling (Roll Number Collision)
 If `STU-1001` already joined session `TQM101`, a second attempt (`stu-1001` or `STU-1001`) is uppercased, detected by `SessionService.join_session`, blocked by `uq_session_participant`, and rejected with HTTP `409` (API) or a sticky danger alert on `/join`.

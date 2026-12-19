@@ -39,19 +39,18 @@ flowchart LR
 
 ---
 
-## 3. Stakeholder-to-Module & Phase Allocation (`v3.0`)
+## 3. Stakeholder-to-Module & Phase Allocation (`v3.0`–`v3.1`)
 
-| Stakeholder ID | Role | Primary Ownership Scope | Modules | Target Phases |
-| :--- | :--- | :--- | :--- | :--- |
-| **SH-07** | **Super Software Admin** | Institution KYB verification, plan overrides, billing audits, tenant suspension | `M10` | Phase 2, Phase 3, Phase 6 |
-| **SH-08** | **Institution Admin** | Institute onboarding, canonical org uniqueness, staff invites/approvals, billing quotas | `M09`, `M10`, `M11` | Phase 2, Phase 3, Phase 4 |
-| **SH-09** | **Exam Controller** | CBT time windows, question paper locking, CSV roster Q06 import, delayed result release | `M11`, `M13` | Phase 4, Phase 5, Phase 6 |
-| **SH-01** | **Teacher / Instructor** *(incl. Solo Tutors)* | Quiz & question authoring (`learning`, `class_test`, draft `cbt`), live class monitoring | `M01`–`M06`, `M09` | Phase 1, Phase 2, Phase 4 |
-| **SH-10** | **Proctor / Invigilator** | Live CBT candidate telemetry grid, warnings, audited time extensions, force-submits | `M13` | Phase 2, Phase 6 |
-| **SH-02** | **Learner / Class Student** (`learning` / `class_test`) | Frictionless PIN join, Roll No. confirmation modal, interactive learning or clean class test | `M03`–`M05` | Phase 1 |
-| **SH-11** | **CBT Candidate** (`cbt`) | Verified exam login, server timer, 5-state palette, disconnect resume, delayed scorecards | `M11`, `M12` | Phase 4, Phase 5, Phase 6 |
-| **SH-12** | **Billing / Finance Ops** | Subscription tier rules, plan lifecycle state machine, idempotent payment webhooks | `M10` | Phase 3 |
-| **SH-03** / **SH-05** / **SH-06** | **QA / Engineering / Platform Ops** | Spec traceability, FMEA/Q06 audits, PostgreSQL collation parity, CI verification | `M07`, `M08`, All | Phase 0 – Phase 6 |
+Per Single Source of Truth documentation rules, the complete 12-stakeholder register (`SH-01`–`SH-12`), 25-row matrix, and `M01`–`M13` code/phase ownership architecture live in **[`docs/stakeholders.md` (§2–§4)](stakeholders.md#4-complete-module-allocation-architecture-m01--m13)**.
+
+Across Sections 2 and 4 of this roadmap, phased delivery maps to those modules as follows:
+- **Phase 0 *(Completed)*:** Documentation & SSOT Baseline ([`docs/`](SRS.md))
+- **Phase 1 (`M03`–`M05`):** 3-Mode Classification & `/join` Roll No. Confirmation Modal (`SH-01`, `SH-02`)
+- **Phase 2 (`M09`):** Multi-Tenant Orgs, Solo Workspaces & Membership RBAC (`SH-01`, `SH-07`, `SH-08`, `SH-10`)
+- **Phase 3 (`M10`):** Commercial Plans, Hard Quotas & Super Admin KYB (`SH-07`, `SH-08`, `SH-12`)
+- **Phase 4 (`M11`):** Real CBT CSV Rosters, Scheduling & Paper Locking (`SH-08`, `SH-09`, `SH-11`)
+- **Phase 5 (`M12`):** Server-Timed NTA 5-State Exam Runner, Autosave & Resume (`SH-09`, `SH-11`)
+- **Phase 6 & `v3.1` (`M06`–`M08`, `M13`):** Proctor Console, Controller Official Publish, INR Tiers, Multi-Alias Short Answer, Topic Diagnostics & PG Parity (`SH-03`, `SH-05`, `SH-06`, `SH-09`, `SH-10`, `SH-11`)
 
 ---
 

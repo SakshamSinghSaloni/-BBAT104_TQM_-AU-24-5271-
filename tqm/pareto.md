@@ -24,7 +24,7 @@ By aggregating every closed empirical defect logged in [docs/defect-log.md](../d
 
 ## 2. Empirical Defect Distribution (All 26 Closed Defects)
 
-The complete **26 empirical defects (`DEF-001` through `DEF-026`)** logged across development and pre-release QA map identically to [docs/defect-log.md §3](../docs/defect-log.md#3-defect-metrics--empirical-distribution):
+The complete **26 empirical defects (`DEF-001` through `DEF-026`)** logged across development and pre-release QA consolidate the verified closure records from [docs/defect-log.md](../docs/defect-log.md#2-detailed-empirical-defect-records) (see summary in [§3](../docs/defect-log.md#3-defect-metrics--empirical-distribution)):
 
 | Rank | Defect Category | Defect IDs | Frequency ($f$) | Relative % | Cumulative % | Juran Classification |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: |

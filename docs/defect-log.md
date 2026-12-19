@@ -1050,21 +1050,13 @@ Status: CLOSED (Verified)
 
 ## 3. Defect Metrics & Empirical Distribution
 
-These 26 closed internal QA defects feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md)) and 6M Fishbone classification (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
+These **26 closed internal QA defects (`DEF-001`–`DEF-026`)** feed our **Pre-Release Internal QA Defect Pareto** ([`tqm/pareto.md`](../tqm/pareto.md#2-empirical-defect-distribution-all-26-closed-defects)) and [6M Fishbone Analysis](../tqm/fishbone.md) (pre-deployment dev/browser QA scope only — not post-launch field telemetry):
 
-| Defect Category | Count | Percentage | Cumulative % |
-| :--- | :---: | :---: | :---: |
-| **UI / Real-Time Synchronization & Ergonomics** (`DEF-010`, `DEF-014`, `DEF-015`, `DEF-017`, `DEF-018`, `DEF-022`, `DEF-023`, `DEF-025`) | 8 | 30.8% | 30.8% |
-| **Multi-Tenancy & Data Isolation** (`DEF-011`, `DEF-012`, `DEF-021`, `DEF-024`) | 4 | 15.4% | 46.2% |
-| **Input Validation & Error Handling** (`DEF-004`, `DEF-006`, `DEF-013`) | 3 | 11.5% | 57.7% |
-| **Interface & Contract Mismatch** (`DEF-003`, `DEF-005`, `DEF-008`) | 3 | 11.5% | 69.2% |
-| **HTTP Caching, CSP & Asset Pipeline** (`DEF-009`, `DEF-020`, `DEF-026`) | 3 | 11.5% | 80.8% |
-| **Game Engine & Reward Distribution** (`DEF-019`) | 1 | 3.8% | 84.6% |
-| **Session Lifecycle & State Machine** (`DEF-016`) | 1 | 3.8% | 88.5% |
-| **Dependency & Library Incompatibility** (`DEF-002`) | 1 | 3.8% | 92.3% |
-| **Concurrency & Storage Locking** (`DEF-001`) | 1 | 3.8% | 96.2% |
-| **Environment & Harness Boundary** (`DEF-007`) | 1 | 3.8% | 100.0% |
-| **Total** | **26** | **100.0%** | — |
+- **Resolution Status:** `26 / 26` Closed (`100.0%` verified fixed; `0` open critical/blocking defects)
+- **Vital Few (`80.8%` — `21` defects):** Top 5 categories (`UI / Real-Time Synchronization & Ergonomics` `8`, `Multi-Tenancy & Data Isolation` `4`, `Input Validation & Error Handling` `3`, `Interface & Contract Mismatch` `3`, `HTTP Caching, CSP & Asset Pipeline` `3`)
+- **Useful Many (`19.2%` — `5` defects):** Bottom 5 categories (`Game Engine`, `Session Lifecycle`, `Dependency Incompatibility`, `Concurrency & Storage Locking`, `Environment & Harness Boundary` — `1` each)
+
+> **Canonical Statistical Breakdown & Chart:** The full 10-category Pareto table, cumulative percentages, and 300 DPI Pareto chart live in [`tqm/pareto.md`](../tqm/pareto.md#2-empirical-defect-distribution-all-26-closed-defects) (`tqm/pareto_chart.png`).
 
 ### Key TQM Insight
 Empirical defect analysis reveals that UI ergonomics, input validation, interface contracts, and client-side HTTP caching account for the vast majority of discovered defects. Implementing strict canonical ingress filters, Poka-Yoke UI constraints, centralized domain services, storage-level collations, sticky form error recovery, guaranteed novelty reward engines, active background telemetry, and robust HTTP `no-store` cache boundaries ensures prevention rather than cure, aligning with Philip Crosby's principle of "Zero Defects" and Deming's continuous improvement cycle.

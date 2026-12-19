@@ -21,35 +21,17 @@
 
 ## 2. Implemented Functional & Engineering Scope (`M01` – `M13`)
 
-### 2.1 Classroom, Learning Mode & Q06 Core Scope (`M01` – `M08`)
+All project capabilities trace cleanly across **five functional boundaries**, with Quality Goal **Q06 (Reduce Duplicate Entries)** baked into every data ingress path:
 
-| Module | Core Operations | Entities |
-|--------|-----------------|----------|
-| Authentication & Profile (`M01`) | Register, Login (`login_count` tracking), Logout (`no-store` anti-bfcache), Profile Name & Password Update | `User` |
-| Question & Quiz Management (`M02`) | Tenant-scoped Quiz CRUD, 3 Modes (`class_test` / `learning` / `cbt`), MCQ/T-F/Short Answer (up to 10 `accepted_answers`), optional `topic` tags | `Quiz`, `Question` |
-| Live Sessions & Student Join (`M03`) | 6-char collision-free session PINs, Roll No. Poka-Yoke modal (`/join`), termination guard (`DEF-016`), sticky error recovery (`DEF-014`) | `Session`, `Participant` |
-| Evaluation & Gamified Runner (`M04`–`M05`) | Deterministic option shuffling, normalized multi-key auto-grading, Learning Mode streaks, 3 distinct powerups (`50:50`, `Double Surge`, `Second Chance` with 3-Q cooldown) | `Question`, `Participant`, `Submission` |
-| Live Analytics & Diagnostic Reporting (`M06`) | Real-time `4s` polling leaderboard, item accuracy bars, SSOT instructor stats, and Topic/Type Diagnostic Reports + CSV/PDF export | `Quiz`, `Session`, `Participant`, `Submission` |
-| Data Integrity & Operations (`M07`–`M08`) | 4-tier Q06 defense, CSP Level 3 (`33` HTML templates), `slowapi` rate limiting (`429`), **13 Alembic migrations** (`f4a9c2e81b15`) with PG/SQLite parity | All 16 ORM Entities |
+- **Classroom & Formative Learning Scope (`M01`–`M05`):** Instructor authentication, tenant-isolated Quiz & Question authoring (MCQ, True/False, Short Answer with up to `10` canonical aliases & optional `topic` tag), 3-mode assessment split (`learning`, `class_test`, draft `cbt`), 6-char collision-free live PIN sessions, frictionless `/join` with Roll No. confirmation modal, and Learning Mode gamified streaks/powerups (`MAX_POWERUPS = 3`, draw-without-replacement, Spaced Second Chance in-place `UPDATE`).
+- **Live Analytics & Diagnostic Reporting (`M06`):** Real-time `4s` session leaderboards, SSOT instructor impact metrics (`get_instructor_stats()`), and Student/Topic/Question-Type **Assessment Diagnostic Reports** (`< 50%` / `50–74%` / `>= 75%` rubric) with interactive Pareto filters and RFC-4180 CSV / block-paginated PDF exports.
+- **Multi-Tenant SaaS, INR Plans & Super Admin KYB (`M09`–`M10`):** Organization registration, invite/join-code onboarding, 1-seat Solo Educator workspaces, INR subscription tiers (`₹0`–`₹19,999`) with quota enforcement (`402`/`403`), webhook idempotency keys, and CLI-only Super Admin KYB approval unlocking Real CBT.
+- **Proctored Real CBT Lifecycle (`M11`–`M13`):** Pre-commit Q06 CSV candidate roster dry-run, Admit Cards (`/cbt/checkin`), paper locking (`paper_locked = True`), server UTC countdowns, NTA 5-state continuous autosave & resume, browser-telemetry proctoring (`tab_blur`, `fullscreen_exit`, `copy_attempt`), and delayed Controller official result publication.
+- **Platform Security, Storage & QA Governance (`M07`–`M08`):** 3-tier API $\rightarrow$ Service $\rightarrow$ Repository separation, strict CSP Level 3 (`33` Jinja2 templates, `0` inline scripts), `no-store` anti-bfcache HTML headers, rate limiting (`429`), **16 SQLAlchemy 2.0 ORM tables** across **13 Alembic migrations** (PostgreSQL & SQLite parity), and **188/188 verified QA checks** (`152` pytest + `36` manual).
 
-### 2.2 Delivered Multi-Tenant SaaS, Real CBT & `v3.1` Scope (`M09` – `M13`)
-
-| Delivered Capability | Module / Phase | Key Highlights |
-|---|---|---|
-| Multi-Institutional Onboarding, **Solo Educator** Workspaces & RBAC | `M09` / Phase 2 | Register Institute, Join via Invite/Code, 1-seat Solo workspace, tenant-scoped `UNIQUE(institution_id, lower(title))` |
-| Commercial INR Plans, Quotas & Super Admin Control Plane | `M10` / Phase 3 + `v3.1` | INR tiers (`₹0`–`₹19,999`), hard quota gates (`402`/`403`), Super Admin KYB verification gating Real CBT, webhook `idempotency_key` |
-| Real CBT Roster, Exam Scheduling & Paper Locking | `M11` / Phase 4 | Q06 CSV dry-run duplicate check, Admit Cards (`/cbt/admit-card/{code}`), UTC windows, `paper_locked=True` edit block (`409`) |
-| 5-State NTA Exam Runner, Autosave & Disconnect Resume | `M12` / Phase 5 | Authoritative UTC timer, continuous `cbt_responses` UPSERT, reconnect resume, negative marking (`FLOAT`) |
-| Live Proctor Console, Controller Official Publish & CBT Diagnostics | `M13` / Phase 6 + `v3.1` | Tab/fullscreen telemetry, audited warn/extend-time/force-submit, delayed official publish (`403` prior), official CSV/PDF & Diagnostics |
-
-### 2.3 Q06 Quality Goal Defense Architecture (4 Tiers)
-
-| # | Quality Feature | Enforced Controls |
-|---|-----------------|-------------------|
-| 1 | **Unique ID Constraints** | Database PKs, dialect-safe `func.lower()` unique titles/questions (PG + SQLite parity), unique emails/codes, composite unique keys (`uq_quiz_question_text_ci`, `uq_session_participant`, `uq_participant_question`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`), and webhook `ix_audit_logs_idempotency_key` |
-| 2 | **Pre-add Validation** | Pydantic v2 validation collapsing multi-whitespace (`" ".join(v.split())`), trimming blank strings, enforcing bounds (`1–100` pts, `2–6` options, `<=10` aliases), and excluding free email domains from org domain matching |
-| 3 | **Search Before Add** | Canonical service-layer duplicate checks prior to inserts/updates returning `HTTP 409 Conflict` early (plus dry-run CSV collision preview) |
-| 4 | **Confirmation Dialogs** | Accessible Poka-Yoke modals (`_confirm_modal.html`) and double-submit button locks for deletes, session ends, `/join` roll confirmation, CBT force-submits, and official publishing |
+> **Canonical Scope References:**
+> - **Module & Code-File Ownership (`M01`–`M13`):** [`docs/stakeholders.md` §4](stakeholders.md#4-complete-module-allocation-architecture-m01--m13)
+> - **4-Tier Q06 Defense Matrix:** [`docs/architecture.md` §4](architecture.md#4-q06-anti-duplicate-defense-traceability) *(Per-entity duplicate rules live in §5 below.)*
 
 ---
 

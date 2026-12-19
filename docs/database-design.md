@@ -336,14 +336,15 @@ erDiagram
 
 ---
 
-## 4. Q06 Anti-Duplicate Defense Architecture
+## 4. Q06 Storage-Layer Enforcement (Tier 1 Constraints)
 
-| Tier | Quality Defense Layer | Database / Persist Implementation |
-|------|-----------------------|-----------------------------------|
-| **Tier 1 (Storage)** | Primary, Unique & Functional Keys | `ix_users_email`, `uq_institution_quiz_title_ci`, `uq_unscoped_quiz_title_ci`, `ix_sessions_session_code`, `uq_quiz_question_text_ci`, `uq_session_participant`, `uq_participant_question`, `uq_user_institution_membership`, `uq_institution_invite_email`, `ix_audit_logs_idempotency_key`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`. |
-| **Tier 2 (Schema/Validation)** | Pydantic Models | Multi-whitespace collapsing (`" ".join(v.split())`), trimmed non-empty strings, bounds validation, MCQ option inclusion checks in `backend/models.py`. |
-| **Tier 3 (Service Layer)** | Search-Before-Add | Explicit canonical pre-insert queries (`find_by_title`, `find_duplicate_in_quiz`, `get_by_email`, `get_participant_by_session_and_identifier`) raising HTTP `409 Conflict` prior to `INSERT`. |
-| **Tier 4 (Presentation)** | Poka-Yoke Dialogs & Locks | Modal confirmation dialogs (`_confirm_modal.html`) and double-submit button disabling in `frontend/static/js/app.js`. |
+Database persistence anchors **Tier 1** of QuizzUp's anti-duplicate architecture across all `16` entities via dialect-safe declarative unique constraints and functional `func.lower()` indexes (`0 COLLATE NOCASE`):
+
+- **Identity, Tenancy & Billing Keys:** `ix_users_email`, `institutions.canonical_name` / `slug` / `official_domain` / `join_code`, `uq_user_institution_membership`, `uq_institution_invite_email`, `subscription_plans.code`, `subscriptions.institution_id`, `ix_audit_logs_idempotency_key`
+- **Assessment & Question Bank Keys:** `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci`, `uq_quiz_question_text_ci`, `ix_sessions_session_code`
+- **Live Participation & Real CBT Keys:** `uq_session_participant`, `uq_participant_question` (updated in place by Learning Second Chance retries), `cbt_exam_configs.session_id`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `cbt_registrations.admit_code`, `uq_cbt_participant_question` (`UPSERT` autosave)
+
+*(Upstream application defenses — **Tier 2** Pydantic canonicalization, **Tier 3** Search-Before-Add `HTTP 409` checks, and **Tier 4** UI Poka-Yoke modals/locks — guard writes before persistence and are documented in [`docs/architecture.md` §4](architecture.md#4-q06-anti-duplicate-defense-traceability).)*
 
 ---
 

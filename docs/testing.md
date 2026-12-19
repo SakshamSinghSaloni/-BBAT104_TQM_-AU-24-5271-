@@ -431,33 +431,15 @@ All 36 structured manual test cases specified in `docs/manual-test-plan.md` were
 
 ## 5. Requirements Traceability Matrix
 
-| Requirement ID | Specification | Automated Test | Manual Test | Verification Status |
-| :--- | :--- | :--- | :---: | :---: |
-| **VoS-21 / FR-AUTH-01** | Instructor Registration & Onboarding Greeting | `test_register_teacher_success`, `test_registration_greeting_and_empty_dashboard_isolation` | `TC-MAN-01` | **VERIFIED** |
-| **VoS-21 / FR-AUTH-02** | Duplicate Email Rejection & Signed Auth | `test_register_duplicate_email_rejected`, `test_returning_instructor_login_greeting` | `TC-MAN-02` | **VERIFIED** |
-| **VoS-21 / FR-AUTH-03** | Tamper-Proof Cookie & Anti-bfcache Security | `test_auth_me_endpoint`, `test_logout`, `test_html_and_static_cache_control_headers` | `TC-MAN-25` | **VERIFIED** |
-| **VoS-18 / FR-15** | Profile Settings, Password Change & Stats SSOT | `test_update_profile_success`, `test_dashboard_and_profile_stats_consistency_with_activity` | `TC-MAN-03` | **VERIFIED** |
-| **VoS-01 / FR-01** | Quiz Creation, Canonical Whitespace & Tenant Isolation | `test_create_quiz_web_form`, `test_quiz_title_whitespace_canonicalization`, `test_multi_instructor_quiz_authorization_guard` | `TC-MAN-04` | **VERIFIED** |
-| **VoS-01 / FR-Q3** | Duplicate Quiz Title Rejection (Multi-Space/Case) | `test_q06_search_before_add_quiz_duplicate_detection`, `test_quiz_creation_rejects_multi_space_and_casing_duplicates` | `TC-MAN-05` | **VERIFIED** |
-| **VoS-02 / FR-05** | Multi-Type Question Authoring & Validation | `test_add_question_web_form`, `test_q06_pre_add_validation_mcq_requires_options` | `TC-MAN-06` | **VERIFIED** |
-| **VoS-02 / FR-Q3** | Scoped Duplicate Prompt Rejection | `test_q06_search_before_add_question_duplicate_in_quiz`, `test_question_creation_rejects_multi_space_and_casing_duplicates` | `TC-MAN-06` | **VERIFIED** |
-| **VoS-03 / FR-Q4** | Deletion & Termination Modal Confirmation | `test_api_delete_quiz`, `test_api_delete_question` + DOM handler audit | `TC-MAN-07` | **VERIFIED** |
-| **VoS-06 / FR-09** | Unique Session PIN & Closed-Session Eviction | `test_q06_unique_session_code_constraint`, `test_take_page_and_submit_redirects_when_session_ended` | `TC-MAN-08`, `TC-MAN-09` | **VERIFIED** |
-| **VoS-06 / FR-10** | Ephemeral Student Join & Sticky Collision Guard | `test_student_join_session_success`, `test_student_join_duplicate_rejected`, `test_join_form_duplicate_preserves_student_name_and_clears_id` | `TC-MAN-09`, `TC-MAN-10` | **VERIFIED** |
-| **VoS-11 / NFR-01** | Hidden Answer Keys & Deterministic Shuffling | `test_get_session_questions_omits_answers`, `test_deterministic_option_shuffling`, `test_foreign_key_cascade_deletion` | `TC-MAN-11` | **VERIFIED** |
-| **VoS-05 / FR-12** | Automated Normalized & Skip-Tolerant Grading | `test_submit_answers_and_auto_grading`, `test_short_answer_case_insensitivity`, `test_submit_answers_with_unanswered_questions_succeeds` | `TC-MAN-12` | **VERIFIED** |
-| **VoS-06 / FR-11** | Duplicate Submission Block | `test_duplicate_submission_rejected` | `TC-MAN-12` | **VERIFIED** |
-| **VoS-04 / FR-14** | Live Sync Session Analytics & Leaderboard | `test_session_results_analytics`, `test_session_results_page_renders_live_sync_monitor` | `TC-MAN-23` | **VERIFIED** |
-| **VoS-19 / FR-16** | Dual Assessment Modes (Learning vs Assessment) | `test_quiz_creation_with_modes`, `test_assessment_mode_strictly_forbids_powerups_and_retries` | `TC-MAN-13`, `TC-MAN-14`, `TC-MAN-16` | **VERIFIED** |
-| **VoS-20 / FR-17** | Gamified Powerups & Spaced Retrieval Engine | `test_api_answer_submission_streak_rewards`, `test_consecutive_streaks_award_distinct_powerups`, `test_api_second_chance_cooldown_and_single_submission` | `TC-MAN-15`, `TC-MAN-17`–`22` | **VERIFIED** |
-| **VoS-07 / FR-13** | Student Scorecard & Evaluation Breakdown | `test_student_web_flow` | `TC-MAN-24` | **VERIFIED** |
-| **VoS-22 / FR-MODE-01** | 3-Mode Taxonomy & `/join` Roll No. Confirmation Modal | `test_join_page_renders_roll_no_confirmation_modal_hooks`, `test_cbt_mode_adhoc_pin_launch_requires_controller_scheduling` | `TC-MAN-28` | **VERIFIED** |
-| **VoS-23..24 / FR-INST-01..04** | Multi-Tenant Org & Solo Onboarding, Invites & Scoped Titles | `tests/test_phase2_tenancy.py` (`8` tests) | `TC-MAN-27` | **VERIFIED** |
-| **VoS-25..26 / FR-SUB-01..03** | Super Admin KYB Gate, Plan Quotas & Webhook Idempotency | `tests/test_phase3_billing_superadmin.py` (`5` tests) | `TC-MAN-29` | **VERIFIED** |
-| **VoS-27..28 / FR-CBT-01..03** | CSV Dry-Run Q06 Roster, Admit Cards & Pre-Exam Paper Lock | `tests/test_phase4_cbt_roster.py` (`6` tests) | `TC-MAN-30` | **VERIFIED** |
-| **VoS-29..30 / FR-CBT-04..06** | Server UTC Timer, NTA 5-State Palette, Autosave & Aliases | `tests/test_phase5_cbt_runner.py` (`8` tests), `test_short_answer_multiple_accepted_aliases_and_whitespace` | `TC-MAN-31`, `TC-MAN-35` | **VERIFIED** |
-| **VoS-31..33 / FR-PROCTOR & NFR-10** | Live Proctor Telemetry, Official Publish, Exports & PG Parity | `tests/test_phase6_proctor_publish_hardening.py` (`4` tests) | `TC-MAN-32..34` | **VERIFIED** |
-| **FR-14 / FR-CTRL-02** | Assessment Diagnostic Report & CSV/PDF Pareto Exports | `tests/test_diagnostics.py` (`5` tests, incl. Migration `#13` PG `--sql`) | `TC-MAN-36` | **VERIFIED** |
+All automated regression suites (`152` pytest cases across `16` modules in §2–§3) and live Chromium/Edge QA scenarios (`36` manual tests `TC-MAN-01`–`36` in §4) achieve **100% pass verification (`188/188` checks)** across every requirement family:
+
+- **Core Classroom, Auth, Modes & Gamification:** `FR-AUTH-01`–`03`, `FR-01`–`17`, `FR-MODE-01`, `FR-Q1`–`Q4`, `NFR-01`–`08`
+- **Multi-Tenant SaaS, INR Subscriptions & Super Admin KYB:** `FR-INST-01`–`04`, `FR-SUB-01`–`03`, `FR-Q5`–`Q6`, `NFR-09`
+- **Real CBT Runner, Proctoring, Diagnostics & PostgreSQL Parity:** `FR-CBT-01`–`06`, `FR-PROCTOR-01`–`02`, `FR-CTRL-01`–`02`, `FR-Q7`, `NFR-10`–`12`
+
+> **Canonical Traceability & Test Plans:**
+> - **End-to-End Traceability Matrix (`VoS-01`–`VoS-33` → `SRS` → `Code` → `Tests`):** [`docs/SRS.md` §7](SRS.md#7-end-to-end-requirements-traceability-matrix-vos-01--vos-33) *(Single Source of Truth)*
+> - **Step-by-Step Browser QA Scripts (`TC-MAN-01`–`36`):** [`docs/manual-test-plan.md`](manual-test-plan.md)
 
 ---
 

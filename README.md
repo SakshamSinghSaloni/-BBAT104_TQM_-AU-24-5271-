@@ -166,7 +166,7 @@ pytest tests/ --junitxml=test-results/automated-results.xml -v
 │   │   └── js/app.js                # CSP3 event-delegated JS, live sync monitors, diagnostic cross-filters & 5-state CBT runner
 │   └── templates/                   # 33 Jinja2 HTML templates (0 inline event handlers)
 ├── docs/
-│   ├── SRS.md                       # Software Requirements Specification (v3.1 — FR/NFR + §8 SaaS/CBT/Diagnostics)
+│   ├── SRS.md                       # Software Requirements Specification (v3.1 — FR/NFR, SaaS/CBT/Diagnostics & Traceability)
 │   ├── user-manual.md               # End-User Manual & Operating Guide (v3.1)
 │   ├── stakeholders.md              # 11-Column Stakeholder-to-Module Matrix (25 rows across M01–M13)
 │   ├── voice-of-stakeholder.md      # VoS Analysis & CTQ Flowdown (VoS-01–VoS-33)

@@ -25,24 +25,11 @@ The platform encompasses:
 
 ### 1.3 Stakeholder Foundation & Voice Traceability
 All requirements trace directly from **12 registered stakeholder groups (`SH-01`–`SH-12`)** and **33 verified stakeholder voices (`VoS-01`–`VoS-33`)** across **13 implemented modules (`M01`–`M13`)**:
-- **Reference Document 1:** [Stakeholder Register & Module Matrix (docs/stakeholders.md)](stakeholders.md) (`SH-01`–`SH-12`, Rows `1`–`25`, `M01`–`M13`)
-- **Reference Document 2:** [Voice of the Stakeholder & CTQ Translation (docs/voice-of-stakeholder.md)](voice-of-stakeholder.md) (`VoS-01`–`VoS-33`)
-- **Reference Document 3:** [QuizzUp v3.0–v3.1 Implementation Roadmap (docs/roadmap-v3.md)](roadmap-v3.md)
+- **Canonical Stakeholder & Module Matrix:** [Stakeholder Register & Module Matrix (`docs/stakeholders.md` §2–§4)](stakeholders.md#2-complete-stakeholder-register-sh-01--sh-12) (`SH-01`–`SH-12`, Originating `VoS-*` index, Rows `1`–`25`, `M01`–`M13`)
+- **Canonical Voice-to-CTQ Breakdown:** [Voice of the Stakeholder & CTQ Translation (`docs/voice-of-stakeholder.md` §2)](voice-of-stakeholder.md#2-voice-to-ctq-translation-matrices-grouped-by-stakeholder-sh-01--sh-12) (`VoS-01`–`VoS-33` grouped under `SH-01`–`SH-12`)
+- **Phased Execution & Architectural Decisions:** [QuizzUp v3.0–v3.1 Implementation Roadmap (`docs/roadmap-v3.md`)](roadmap-v3.md)
 
-| Stakeholder ID | Role | Key TQM Interest | Originating Voices |
-| :--- | :--- | :--- | :--- |
-| **SH-01** | Teacher / Instructor | Auth & profile privacy; tenant-scoped quiz/question dedupe; deletion safety nets; live analytics & diagnostics | `VoS-01`–`04`, `VoS-18`, `VoS-19`, `VoS-21`, `VoS-24` |
-| **SH-02** | Student / Participant | Frictionless `/join` + Roll No. confirm modal; fair normalized grading; idempotent submits; Learning Mode streaks & recovery | `VoS-05`–`07`, `VoS-20`, `VoS-22` |
-| **SH-03** | Quality Manager / QA Lead | TQM traceability; empirical defect register (`DEF-001`–`DEF-026`); HOQ, FMEA, Pareto/Fishbone & `188/188` QA gates | `VoS-08`, `VoS-09`, `VoS-10` |
-| **SH-04** | Institution / Exam Governance | Relational cascade integrity; ISO 8601 UTC audit timestamps; answer-key stripping & option shuffling | `VoS-11`, `VoS-12` |
-| **SH-05** | Software Engineering Team | 3-tier decoupling; canonical Pydantic pre-add validation; CSP Level 3 & `no-store` security headers | `VoS-13`, `VoS-14` |
-| **SH-06** | System Administrator / Platform Ops | Multi-user concurrency; 13 reproducible PG/SQLite Alembic migrations (`func.lower()`); `/health` probes | `VoS-15`, `VoS-16`, `VoS-17`, `VoS-33` |
-| **SH-07** | Super Software Admin | Platform-wide tenant supervision (`/super-admin`), KYB CBT verification gate, suspension & audit log | `VoS-25` |
-| **SH-08** | Institution Admin | Org & 1-seat Solo registration, token-rotating staff invites, join-code approvals & quota visibility | `VoS-23`, `VoS-24` |
-| **SH-09** | Exam Controller | CBT scheduling, CSV dry-run roster import, Admit Cards, `paper_locked`, delayed official publish & CSV/PDF diagnostics | `VoS-27`, `VoS-28`, `VoS-32` |
-| **SH-10** | Proctor / Invigilator | Live browser telemetry monitoring (`tab_blur`, `fullscreen_exit`, `copy_attempt`), warnings & audited interventions | `VoS-31` |
-| **SH-11** | CBT Candidate | Verified Admit Code check-in, authoritative UTC countdown, NTA 5-state palette & reconnect resume | `VoS-29`, `VoS-30`, `VoS-32` |
-| **SH-12** | Billing / Finance Operations | INR subscription tiers (`₹0`–`₹19,999`), plan feature/seat quotas & webhook `idempotency_key` enforcement | `VoS-26` |
+*(Per Single Source of Truth documentation rules, the full `SH-01`–`SH-12` register and `SH → VoS` index live in [`docs/stakeholders.md`](stakeholders.md#2-complete-stakeholder-register-sh-01--sh-12), while end-to-end `VoS → FR/NFR → Code → Tests` links are consolidated in [§7 below](#7-end-to-end-requirements-traceability-matrix-vos-01--vos-33).)*
 
 ### 1.4 Definitions and Abbreviations
 | Term | Definition |
@@ -221,35 +208,19 @@ flowchart TD
 
 ---
 
-## 6. Data Model & Integrity Constraints (`backend/db_models.py` — 16 ORM Tables)
+## 6. Data Model & Integrity Invariants (`backend/db_models.py` — 16 ORM Tables)
 
-### 6.1 Core Classroom Assessment Tables (Tables `1`–`6`)
+QuizzUp's relational schema spans **16 SQLAlchemy 2.0 ORM tables** managed across **13 Alembic revisions** (`5280994aae39` $\rightarrow$ `f4a9c2e81b15`) with full PostgreSQL / SQLite parity (`0` `COLLATE NOCASE`).
 
-| Table Name | Primary Key | Foreign Keys & Cascade Rules | Uniqueness Constraints (Q06 Tier 1) | Key Columns & Modifiers |
-| :--- | :--- | :--- | :--- | :--- |
-| `users` | `id` (INTEGER PK) | None | `ix_users_email` (`email` UNIQUE) | `password_hash`, `name`, `role`, `platform_role` (`'user'`\|`'super_admin'`), `login_count` (`0`), `created_at` |
-| `quizzes` | `id` (INTEGER PK) | `creator_id` $\rightarrow$ `users(id)` `SET NULL`, `institution_id` $\rightarrow$ `institutions(id)` `CASCADE` | `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci` | `description`, `mode` (`learning`\|`class_test`\|`cbt`, default `'class_test'`), `created_at`, `updated_at` |
-| `questions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `CASCADE` | `uq_quiz_question_text_ci` (`quiz_id`, `func.lower(question_text)`) | `question_type`, `topic`, `options_json`, `correct_answer`, `accepted_answers_json`, `points`, `order_index` |
-| `sessions` | `id` (INTEGER PK) | `quiz_id` $\rightarrow$ `quizzes(id)` `CASCADE` | `ix_sessions_session_code` (`session_code` UNIQUE) | `status` (`'active'`\|`'scheduled'`\|`'ended'`), `started_at`, `ended_at` |
-| `participants`| `id` (INTEGER PK) | `session_id` $\rightarrow$ `sessions(id)` `CASCADE`, `user_id` $\rightarrow$ `users(id)` `SET NULL` | `uq_session_participant` (`session_id`, `student_identifier`) | `student_name`, `joined_at`, `game_state_json`, `server_deadline_utc`, `last_heartbeat_at`, `attempt_status`, `time_extension_minutes` |
-| `submissions` | `id` (INTEGER PK) | `participant_id` $\rightarrow$ `participants(id)` `CASCADE`, `question_id` $\rightarrow$ `questions(id)` `CASCADE` | `uq_participant_question` (`participant_id`, `question_id`) | `answer_text`, `is_correct`, `points_awarded` (`FLOAT`, default `0.0`), `submitted_at` |
+- **Core Classroom Tables (`1`–`6`):** `users`, `quizzes`, `questions`, `sessions`, `participants`, `submissions`
+- **Multi-Tenant SaaS & Billing Tables (`7`–`12`):** `institutions`, `institution_memberships`, `institution_invites`, `subscription_plans`, `subscriptions`, `audit_logs`
+- **Proctored Real CBT Tables (`13`–`16`):** `cbt_exam_configs`, `cbt_registrations`, `cbt_responses`, `proctor_events`
 
-### 6.2 Multi-Tenant SaaS & Real CBT Tables (Tables `7`–`16`, Migrations `#5`–`#13`)
+### Architectural Data Requirements
+- **Q06 Storage Uniqueness (Tier 1):** All entity uniqueness bounds are enforced via dialect-safe declarative `UniqueConstraint`s and functional `func.lower()` indexes (`ix_users_email`, `uq_institution_quiz_title_ci` / `uq_unscoped_quiz_title_ci`, `uq_quiz_question_text_ci`, `ix_sessions_session_code`, `uq_session_participant`, `uq_participant_question`, `institutions.canonical_name`/`slug`/`join_code`, `uq_user_institution_membership`, `uq_institution_invite_email`, `ix_audit_logs_idempotency_key`, `uq_cbt_session_user`, `uq_cbt_session_roll`, `uq_cbt_participant_question`).
+- **Referential Integrity & Audit Trails:** Child entities enforce explicit `ON DELETE CASCADE` / `SET NULL` / `RESTRICT` rules alongside non-nullable ISO 8601 UTC audit timestamps.
 
-| Table Name | Role / Domain | Foreign Keys | Key Q06 Constraints & `v3.0–v3.1` Columns |
-| :--- | :--- | :--- | :--- |
-| `institutions` | Tenant org / Solo workspace | — | `canonical_name`, `slug`, `official_domain`, `join_code` UNIQUE; `inst_type`, `verification_status` |
-| `institution_memberships` | Scoped user-to-org RBAC | `user_id`, `institution_id` (`CASCADE`), `invited_by_user_id` (`SET NULL`) | `uq_user_institution_membership` (`user_id`, `institution_id`), `role`, `status` |
-| `institution_invites` | Token-rotating staff invites | `institution_id` (`CASCADE`), `invited_by_user_id` (`SET NULL`) | `uq_institution_invite_email` (`institution_id`, `email`), `token_hash` UNIQUE |
-| `subscription_plans` | INR commercial tiers | — | `code` UNIQUE, `currency` (`'INR'`), `price_monthly_cents`, quota caps, `allow_cbt_mode`, `allow_proctoring` |
-| `subscriptions` | Active tenant plan | `institution_id` (`CASCADE`), `plan_id` (`RESTRICT`) | `institution_id` UNIQUE, `status`, `starts_at`, `ends_at` |
-| `audit_logs` | Webhook / Admin / Proctor ledger | `actor_user_id` (`SET NULL`), `institution_id` (`CASCADE`) | `ix_audit_logs_idempotency_key` (`idempotency_key` UNIQUE nullable), `action`, `details_json` |
-| `cbt_exam_configs` | CBT window, lock & publish | `session_id` (`CASCADE`), `approved_by_controller_id` (`SET NULL`) | `session_id` UNIQUE, `scheduled_start_utc`, `scheduled_end_utc`, `paper_locked`, `results_published`, `negative_marking_ratio` |
-| `cbt_registrations` | Verified roster & Admit Cards | `session_id`, `institution_id`, `user_id` (`CASCADE`) | `uq_cbt_session_user`, `uq_cbt_session_roll`, `admit_code` UNIQUE |
-| `cbt_responses` | Live 5-state autosave drafts | `participant_id`, `question_id` (`CASCADE`) | `uq_cbt_participant_question` (`participant_id`, `question_id`), `palette_state`, `selected_answer` |
-| `proctor_events` | Browser integrity telemetry | `session_id`, `participant_id` (`CASCADE`) | `event_type`, `details_json`, `occurred_at` |
-
-*(Full column-level schema, ERD, and migration history live in [`docs/database-design.md`](database-design.md).)*
+> **Canonical Schema Owner:** Full column definitions, PK/FK constraints, ERD, and migration history are maintained in [`docs/database-design.md`](database-design.md).
 
 ---
 
